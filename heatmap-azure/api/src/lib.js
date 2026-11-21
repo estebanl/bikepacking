@@ -1,6 +1,7 @@
 // Shared helpers for the managed API.
 //
-// Identity comes from an Auth0 JWT access token in the Authorization header,
+// Identity comes from an Auth0 JWT access token in the X-Auth-Token header
+// (Azure Static Web Apps overwrites Authorization before reaching Managed Functions),
 // verified against the tenant's JWKS endpoint. An Auth0 Post-Login Action
 // injects the user's roles into a custom claim; only users with the "rider"
 // role are allowed.
@@ -45,12 +46,12 @@ async function principal(request) {
   if (!domain || !audience) {
     return { status: 503, error: 'Auth0 is not configured.' };
   }
-  const auth = request.headers.get('authorization') || '';
-  const m = auth.match(/^Bearer\s+(.+)$/i);
-  if (!m) return { status: 401, error: 'Sign in required.' };
+  const raw = (request.headers.get('x-auth-token') || '').trim();
+  const token = raw.replace(/^Bearer\s+/i, '');
+  if (!token) return { status: 401, error: 'Sign in required.' };
   let payload;
   try {
-    ({ payload } = await jwtVerify(m[1], getJwks(domain), {
+    ({ payload } = await jwtVerify(token, getJwks(domain), {
       issuer: `https://${domain}/`,
       audience,
     }));

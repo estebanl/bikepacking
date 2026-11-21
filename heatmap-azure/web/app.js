@@ -178,7 +178,7 @@ async function api(path, opts = {}) {
   if (auth0Client) {
     try {
       const token = await auth0Client.getTokenSilently();
-      headers.Authorization = `Bearer ${token}`;
+      headers['X-Auth-Token'] = token;
     } catch (e) {
       if (e && (e.error === 'login_required' || e.error === 'consent_required' || e.error === 'missing_refresh_token')) {
         return { status: 401, body: { error: 'Session expired.' } };
