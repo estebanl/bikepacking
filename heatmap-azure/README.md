@@ -245,9 +245,14 @@ first), or in the Auth0 Dashboard:
    Access* with `rides:read`.
 2. **Tenant settings → Advanced.** Turn on **Resource Parameter Compatibility
    Profile** (the apps send the MCP URL as the OAuth `resource`; this makes it
-   the token audience), **Client ID Metadata Document Registration** with
-   **Dynamic CIMD Registration** (Claude and ChatGPT prefer this), and
-   **Dynamic Client Registration (DCR)** (Gemini, and the fallback for the others).
+   the token audience) and **Dynamic Client Registration (DCR)**, which all
+   three apps use. Leave **Client ID Metadata Document Registration** off unless
+   the tenant is on an Enterprise plan: ChatGPT's CIMD document asks for
+   Private Key JWT, which Auth0 allows only on Enterprise, and with CIMD
+   advertised its sign-in fails with "Unknown client".
+   Each connector attempt registers a new third-party app, and the tenant caps
+   how many it holds: when DCR answers `too_many_entities`, delete the stale
+   ones under *Applications*.
 3. **Promote the login connection to domain level** (*Authentication →
    Database → Username-Password-Authentication*, or whichever connection riders
    use → *Promote Connection to Domain Level*). Apps registered through
