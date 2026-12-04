@@ -42,7 +42,7 @@ jobs:
           python-version: '3.12'
       - name: MCP connector tests
         run: |
-          pip install "PyJWT[crypto]>=2.8"
+          pip install -r heatmap-azure/mcp/requirements.txt
           python -m unittest discover -s heatmap-azure/tests -v
       - name: Route catalog is up to date
         run: |

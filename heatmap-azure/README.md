@@ -248,7 +248,7 @@ These menus move often; the URL plus "sign in through Auth0" is what stays the s
 ### Local test
 
 ```bash
-pip install "PyJWT[crypto]"
+pip install -r heatmap-azure/mcp/requirements.txt
 python3 -m unittest discover -s heatmap-azure/tests
 ```
 

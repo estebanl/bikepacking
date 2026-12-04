@@ -1,5 +1,5 @@
 """Tests for the MCP connector (protocol, tools, token checks). Run:
-    pip install "PyJWT[crypto]"
+    pip install -r heatmap-azure/mcp/requirements.txt
     python3 -m unittest discover -s heatmap-azure/tests
 No Azure services needed: storage is faked and tokens are signed with a local key.
 """
