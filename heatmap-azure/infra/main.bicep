@@ -8,8 +8,9 @@
 //                            heatmaps and the public wrap key.
 //   Key Vault (RBAC)       : one secret per rider's Garmin key + an RSA key the
 //                            API uses to encrypt keys before they leave it.
-//   GitHub OIDC identity   : user-assigned identity with a federated credential
-//                            for this repo's main branch (no client secrets).
+//
+// Deployed by GitHub Actions (.github/workflows/heatmap-azure.yml). The CI
+// identities themselves live in ci-identity.bicep, applied once by an Owner.
 
 @description('Region for storage, Key Vault and the Function App.')
 param location string = resourceGroup().location
@@ -17,12 +18,6 @@ param location string = resourceGroup().location
 @description('Region for the Static Web App (Free tier is offered in a few regions only).')
 @allowed(['centralus', 'eastus2', 'westus2', 'westeurope', 'eastasia'])
 param swaLocation string = 'eastus2'
-
-@description('GitHub repository allowed to deploy via OIDC, as owner/name.')
-param githubRepo string
-
-@description('Branch allowed to deploy via OIDC.')
-param githubBranch string = 'main'
 
 @description('Auth0 tenant domain, e.g. dev-xxxx.us.auth0.com.')
 param auth0Domain string = ''
@@ -291,15 +286,9 @@ resource mcpApp 'Microsoft.Web/sites@2024-04-01' = {
 }
 
 // ---------------------------------------------------------------- RBAC for the worker identity
-var roles = {
-  blobOwner: 'b7e6dc6d-f1e8-4753-8033-0f276bb0955b'        // Storage Blob Data Owner
-  blobReader: '2a2b9908-6ea1-4ae2-8e65-a410df84e7d1'       // Storage Blob Data Reader
-  queueContributor: '974c5e8b-45b9-4653-ba55-5f855dd0fb88' // Storage Queue Data Contributor
-  tableContributor: '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3' // Storage Table Data Contributor
-  kvSecretsOfficer: 'b86a8fe4-44ce-4948-aee5-eccb2c155cd7' // Key Vault Secrets Officer
-  kvCryptoUser: '12338af0-0e69-4776-bea7-57ae8d297424'     // Key Vault Crypto User
-  contributor: 'b24988ac-6180-42a0-ab88-20f7382dd24c'      // Contributor
-}
+// Every role this template assigns. ci-identity.bicep reads the same file to
+// limit which roles the CI identity may assign, so add new ones here.
+var roles = loadJsonContent('roles.json')
 
 resource storageRoles 'Microsoft.Authorization/roleAssignments@2022-04-01' = [for r in [roles.blobOwner, roles.queueContributor, roles.tableContributor]: {
   scope: storage
@@ -344,34 +333,6 @@ resource mcpHostRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
-// ---------------------------------------------------------------- GitHub Actions OIDC identity
-resource github 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
-  name: 'id-${prefix}-github-${suffix}'
-  location: location
-  tags: tags
-}
-
-resource githubFederation 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = {
-  parent: github
-  name: 'github-${githubBranch}'
-  properties: {
-    issuer: 'https://token.actions.githubusercontent.com'
-    subject: 'repo:${githubRepo}:ref:refs/heads/${githubBranch}'
-    audiences: ['api://AzureADTokenExchange']
-  }
-}
-
-// Contributor on this resource group only: deploy function code, read the SWA
-// deployment token at run time. Cannot grant roles or touch other groups.
-resource githubRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(resourceGroup().id, github.id, roles.contributor)
-  properties: {
-    principalId: github.properties.principalId
-    principalType: 'ServicePrincipal'
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.contributor)
-  }
-}
-
 output swaName string = swa.name
 output swaHostname string = swa.properties.defaultHostname
 output functionAppName string = worker.name
@@ -379,6 +340,5 @@ output mcpFunctionAppName string = mcpApp.name
 output mcpUrl string = empty(mcpResourceUrl) ? 'https://${mcpApp.properties.defaultHostName}/mcp' : mcpResourceUrl
 output storageName string = storage.name
 output keyVaultName string = vault.name
-output githubClientId string = github.properties.clientId
 output tenantId string = subscription().tenantId
 output subscriptionId string = subscription().subscriptionId
