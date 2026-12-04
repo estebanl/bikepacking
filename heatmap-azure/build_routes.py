@@ -10,8 +10,8 @@ Run it from anywhere after adding or changing a GPX file, and commit the output:
 Standard library only.
 """
 import json
-import math
 import os
+import re
 import sys
 import xml.etree.ElementTree as ET
 
@@ -87,6 +87,10 @@ def main():
             path = os.path.join(dirpath, f)
             rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
             rid = f[:-4]
+            if not re.fullmatch(r"[a-z0-9_]{1,64}", rid) or rid == "index":
+                sys.exit(f"{rel}: GPX file names must be lowercase snake_case (a-z, 0-9, _) to become route ids")
+            if f"{rid}.json" in written:
+                sys.exit(f"{rel}: route id {rid!r} is used by another GPX file; rename one of them")
             region = os.path.relpath(dirpath, GPX_DIR).replace(os.sep, "/")
             name, link, pts, eles, wpts = parse(path)
             km = sum(haversine_km(a, b) for a, b in zip(pts, pts[1:]))

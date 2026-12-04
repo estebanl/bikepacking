@@ -127,12 +127,28 @@ sequenceDiagram
 **Token check (`mcp_auth.verify`).** Every request, including the first one,
 must carry a valid token:
 
-- RS256 signature against the tenant's JWKS (`/.well-known/jwks.json`, keys cached for an hour)
-- `iss` = `https://<AUTH0_DOMAIN>/`, `aud` includes the MCP URL, `exp` not passed (30 s leeway)
-- the roles claim contains `rider`, otherwise **403** with `error="insufficient_scope"`
+- RS256 signature against the tenant's JWKS (`/.well-known/jwks.json`). Keys are
+  cached for an hour. A token with an unknown `kid` can trigger at most **one
+  refetch per minute** (5 s timeout), so unauthenticated callers can't use
+  random `kid`s to hammer Auth0 or tie up instances.
+- `iss` = `https://<AUTH0_DOMAIN>/`, `aud` includes the MCP URL, `exp` not passed (30 s leeway), `sub` a non-empty string
+- the `scope` claim contains `rides:read`, otherwise **403** with
+  `error="insufficient_scope", scope="rides:read"` so the app can ask for it
+- the roles claim contains `rider`, otherwise **403** with no OAuth challenge
+  (signing in again can't add a role, so the app shouldn't loop on consent)
 
 Missing, malformed or expired tokens get **401** with the
-`WWW-Authenticate` challenge, which tells the app to refresh or sign in again.
+`WWW-Authenticate` challenge (which also names `scope="rides:read"`), telling
+the app to refresh or sign in again. Blank settings never switch a check off:
+an empty `MCP_REQUIRED_ROLE`, `MCP_REQUIRED_SCOPE` or `AUTH0_ROLES_CLAIM` falls
+back to its default.
+
+**Request limits.** Bodies over 64 KiB get **413**. JSON-RPC batches (only
+used by 2024-11-05 / 2025-03-26 clients) must hold 1 to 10 messages. A request
+carrying an `Origin` header is refused (403) unless it is one of the AI apps
+(`https://claude.ai`, `https://chatgpt.com`, `https://gemini.google.com`) or
+listed in `MCP_ALLOWED_ORIGINS`; the apps call from their servers and normally
+send no `Origin` at all.
 
 **Rider identity.** The storage id is `sha256("auth0:" + sub)[:32]`, the same
 function the heatmap API uses in `api/src/lib.js`. The same Auth0 user
@@ -140,9 +156,12 @@ therefore sees the same blobs through the site and through any AI app, and
 can only see their own: the uid comes from the verified token, never from a
 tool argument.
 
-**Tool call.** `mcp_server.handle` validates the arguments (types, dates,
-numeric ride ids, known route ids, so no argument can reach another blob
-path), runs the tool, and returns the data twice: as `structuredContent` (a
+**Tool call.** `mcp_server.handle` checks the JSON-RPC shape (string
+`method`, string or integer `id`) and the arguments (types, `fullmatch`
+dates and years, numeric ride ids, known route ids), so malformed input gets a
+JSON-RPC or tool error rather than a 500, and no argument can reach another
+blob path. `RideStore` checks the uid, ride id and year again before building
+a blob name, runs the tool, and returns the data twice: as `structuredContent` (a
 JSON object) and as a JSON `text` block for clients that only read text. Bad
 input comes back as a tool result with `isError: true`, which the model can
 read and correct. A storage failure is logged and reported the same way
@@ -202,7 +221,9 @@ regenerates it, and CI fails if it is out of date with `gpx/`.
 
 - **Read-only.** No tool writes anything. The Function App identity's existing storage roles are unchanged.
 - **Per-rider isolation.** The uid comes only from the verified token. Ride ids must be numeric and route ids must match a catalog entry, so arguments can't build other blob paths.
-- **Invite-only.** Open client registration lets any app *ask* to connect, but a person still needs an Auth0 account (sign-ups off) and the `rider` role to get a usable token.
+- **Invite-only.** Open client registration lets any app *ask* to connect, but a person still needs an Auth0 account (sign-ups off), the `rider` role and the `rides:read` scope to get a usable token.
+- **Open registration, on purpose.** Dynamic Client Registration exposes an unauthenticated `POST /oidc/register` on the tenant, so anyone can create third-party clients (clutter, or a look-alike consent screen). Gemini needs it today; Claude and ChatGPT use CIMD instead. Mitigations: Auth0 always shows a consent screen for third-party clients (leave it on), review *Applications* now and then and delete clients you don't recognise, and once Gemini works without it re-run `ENABLE_DCR=0 ./setup-auth0-mcp.sh …` and turn the DCR toggle off (Gemini can then use a pre-registered client id/secret under its *Advanced* options).
+- **Third-party text.** Route names and waypoint notes come from RideWithGPS/Trailforks GPX files and go to the model as data. Skim new GPX waypoint text for anything instruction-like before committing it.
 - **No new secrets.** The server holds no client secrets or keys. It trusts Auth0's public signing keys and uses the managed identity for storage.
 - **Token audience.** Tokens for the heatmap site (`aud = https://ride-heatmap-api`) are rejected at `/mcp`, and `/mcp` tokens aren't accepted by the site API.
 
@@ -214,7 +235,9 @@ regenerates it, and CI fails if it is out of date with `gpx/`.
 | `MCP_RESOURCE_URL` | `https://$WEBSITE_HOSTNAME/mcp` | The MCP URL. Also the token audience and the Auth0 API identifier |
 | `MCP_EXTRA_AUDIENCES` | empty | Comma-separated extra audiences to accept (e.g. during a domain move) |
 | `AUTH0_ROLES_CLAIM` | `https://ride-heatmap/roles` | Claim holding the roles |
-| `MCP_REQUIRED_ROLE` | `rider` | Role needed to use the connector |
+| `MCP_REQUIRED_ROLE` | `rider` | Role needed to use the connector (blank = default) |
+| `MCP_REQUIRED_SCOPE` | `rides:read` | Scope the token must carry (blank = default) |
+| `MCP_ALLOWED_ORIGINS` | the three AI app origins | Comma-separated browser origins allowed to send an `Origin` header |
 | `ROUTES_SITE_URL`, `ROUTES_RAW_URL` | GitHub Pages / raw.githubusercontent.com | Base URLs for route links |
 
 ## Testing

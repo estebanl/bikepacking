@@ -122,11 +122,38 @@ def _num(args, key):
     return float(v)
 
 
+def _str(args, key, default=None, max_len=200):
+    v = args.get(key, default)
+    if v is None:
+        return None
+    if not isinstance(v, str):
+        raise ToolError(f"{key} must be a string")
+    if len(v) > max_len:
+        raise ToolError(f"{key} is too long (max {max_len} characters)")
+    return v
+
+
+def _bool(args, key, default=False):
+    v = args.get(key, default)
+    if not isinstance(v, bool):
+        raise ToolError(f"{key} must be true or false")
+    return v
+
+
+def _id(args, key):
+    v = args.get(key)
+    if isinstance(v, int) and not isinstance(v, bool):
+        v = str(v)
+    if not isinstance(v, str):
+        raise ToolError(f"{key} is required")
+    return v.strip()
+
+
 def _date(args, key):
     v = args.get(key)
     if v is None:
         return None
-    if not isinstance(v, str) or not DATE.match(v):
+    if not isinstance(v, str) or not DATE.fullmatch(v):
         raise ToolError(f"{key} must be YYYY-MM-DD")
     return v
 
@@ -180,16 +207,16 @@ def list_rides(store, args):
         rides = [r for r in rides if (r.get("date") or "") >= lo]
     if hi:
         rides = [r for r in rides if (r.get("date") or "")[:len(hi)] <= hi]
-    q = args.get("query")
+    q = _str(args, "query")
     if q:
-        q = str(q).lower()
+        q = q.lower()
         rides = [r for r in rides if q in (r.get("name") or "").lower() or q in (r.get("location") or "").lower()]
     mn, mx = _num(args, "min_km"), _num(args, "max_km")
     if mn is not None:
         rides = [r for r in rides if (r.get("km") or 0) >= mn]
     if mx is not None:
         rides = [r for r in rides if (r.get("km") or 0) <= mx]
-    sort = args.get("sort", "date_desc")
+    sort = _str(args, "sort", "date_desc")
     keys = {
         "date_desc": (lambda r: (r.get("date") or "", r.get("start") or ""), True),
         "date_asc": (lambda r: (r.get("date") or "", r.get("start") or ""), False),
@@ -209,8 +236,8 @@ def list_rides(store, args):
 
 
 def get_ride(store, args):
-    rid = str(args.get("ride_id", "")).strip()
-    if not RIDE_ID.match(rid):
+    rid = _id(args, "ride_id")
+    if not RIDE_ID.fullmatch(rid):
         raise ToolError("ride_id must be a numeric ride id from list_rides")
     ride = next((r for r in store.rides() if r["id"] == rid), None)
     if ride is None:
@@ -226,7 +253,7 @@ def get_ride(store, args):
             bbox=geo.bbox(pts),
             loop=geo.haversine_km(pts[0], pts[-1]) < 1.0,
         )
-        if args.get("include_track"):
+        if _bool(args, "include_track"):
             out["track"] = geo.simplify(pts, _int(args, "max_points", 300, 10, 2000))
     else:
         out["gps"] = None
@@ -236,15 +263,17 @@ def get_ride(store, args):
 def ride_stats(store, args):
     rides = store.rides()
     year = args.get("year")
+    if year is not None and (isinstance(year, bool) or not isinstance(year, (int, str))):
+        raise ToolError("year must be a 4-digit year or \"all\"")
     if year is None or year == "":
         years = sorted({(r.get("date") or "")[:4] for r in rides if r.get("date")}, reverse=True)
         year = store.current_year() if hasattr(store, "current_year") else (years[0] if years else "all")
     year = str(year).lower()
     if year != "all":
-        if not re.match(r"^\d{4}$", year):
+        if not re.fullmatch(r"\d{4}", year):
             raise ToolError("year must be a 4-digit year or \"all\"")
         rides = [r for r in rides if (r.get("date") or "").startswith(year)]
-    group_by = args.get("group_by") or ("year" if year == "all" else "month")
+    group_by = _str(args, "group_by") or ("year" if year == "all" else "month")
     if group_by not in ("month", "year", "none"):
         raise ToolError("group_by must be month, year or none")
     out = OrderedDict(period=year, totals=_totals(rides))
@@ -299,10 +328,10 @@ def _route_view(r):
 
 def list_routes(store, args):
     routes = _routes_index()
-    q = (args.get("query") or "").lower().strip()
+    q = (_str(args, "query") or "").lower().strip()
     if q:
         routes = [r for r in routes if q in r["name"].lower() or q in r["id"]]
-    region = (args.get("region") or "").lower().strip().replace(" ", "_")
+    region = (_str(args, "region") or "").lower().strip().replace(" ", "_")
     if region:
         routes = [r for r in routes if region in r["region"]]
     return OrderedDict(total=len(routes),
@@ -311,19 +340,19 @@ def list_routes(store, args):
 
 
 def get_route(store, args):
-    rid = str(args.get("route_id", "")).strip().lower()
-    if not ROUTE_ID.match(rid) or rid == "index" or not any(r["id"] == rid for r in _routes_index()):
+    rid = _id(args, "route_id").lower()
+    if not ROUTE_ID.fullmatch(rid) or rid == "index" or not any(r["id"] == rid for r in _routes_index()):
         raise ToolError(f"No route with id {rid!r}. Use list_routes to find ids.")
     with open(os.path.join(ROUTES_DIR, f"{rid}.json")) as f:
         r = json.load(f)
     out = _route_view(r)
-    if args.get("include_waypoints", True):
+    if _bool(args, "include_waypoints", True):
         wpts = r.get("waypoint_list", [])
-        t = (args.get("waypoint_type") or "").lower().strip()
+        t = (_str(args, "waypoint_type") or "").lower().strip()
         if t:
             wpts = [w for w in wpts if t in (w.get("type") or "").lower() or t in (w.get("name") or "").lower()]
         out["waypoint_list"] = wpts
-    if args.get("include_track"):
+    if _bool(args, "include_track"):
         out["track"] = geo.simplify(r.get("track", []), _int(args, "max_points", 300, 10, 1500))
     return out
 
@@ -384,7 +413,7 @@ def _header_value(v):
 
 
 def call_tool(store, name, args, log=None):
-    if name not in HANDLERS:
+    if not isinstance(name, str) or name not in HANDLERS:
         return None
     try:
         data = HANDLERS[name](store, args or {})
@@ -463,8 +492,12 @@ def handle(message, store, log=None, headers=None):
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
         return _error(None, INVALID_REQUEST, "Invalid Request")
     method, mid = message.get("method"), message.get("id")
-    if method is None:                      # a response from the client; nothing to do
-        return None
+    if method is None and ("result" in message or "error" in message):
+        return None                         # a response from the client; nothing to do
+    if mid is not None and (isinstance(mid, bool) or not isinstance(mid, (str, int))):
+        return _error(None, INVALID_REQUEST, "id must be a string or integer")
+    if not isinstance(method, str):
+        return _error(mid, INVALID_REQUEST, "method must be a string")
     is_notification = "id" not in message
     params = message.get("params")
     if params is None:

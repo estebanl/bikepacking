@@ -140,6 +140,42 @@ class ModernProtocol(unittest.TestCase):
         self.assertEqual(rpc("server/discover")["error"]["code"], -32602)
 
 
+class Validation(unittest.TestCase):
+    def test_malformed_jsonrpc_is_an_error_not_a_crash(self):
+        for msg in ({"jsonrpc": "2.0", "id": 1, "method": 5},
+                    {"jsonrpc": "2.0", "id": 1, "method": ["tools/list"]},
+                    {"jsonrpc": "2.0", "id": {"x": 1}, "method": "tools/list"},
+                    {"jsonrpc": "2.0", "id": 1}):
+            r = mcp_server.handle(msg, FakeStore())
+            self.assertEqual(r["error"]["code"], -32600, msg)
+        r = rpc("tools/call", {"name": ["list_rides"]})
+        self.assertEqual(r["error"]["code"], -32602)
+        msg, r = modern("tools/call", {"name": {"a": 1}},
+                        headers={"mcp-protocol-version": "2026-07-28", "mcp-method": "tools/call", "mcp-name": "x"})
+        self.assertEqual(r["error"]["code"], -32020)
+
+    def test_wrong_argument_types_are_tool_errors(self):
+        for name, args in (("list_rides", {"sort": ["date_desc"]}), ("list_rides", {"query": {"a": 1}}),
+                           ("list_routes", {"region": 3}), ("get_route", {"route_id": "manitoba", "waypoint_type": []}),
+                           ("get_route", {"route_id": ["manitoba"]}), ("get_ride", {"ride_id": None}),
+                           ("ride_stats", {"year": "2026\n"}), ("ride_stats", {"year": [2026]}),
+                           ("list_rides", {"from_date": "2026-01-01\n"}),
+                           ("get_ride", {"ride_id": "300", "include_track": "yes"})):
+            res, _ = call(name, **args)
+            self.assertTrue(res.get("isError"), (name, args))
+
+    def test_store_refuses_bad_paths(self):
+        from ride_store import RideStore
+        with self.assertRaises(ValueError):
+            RideStore("../other")
+        st = RideStore("a" * 32, blobs=object())
+        for bad in ("../x", "1/2", "300\n"):
+            with self.assertRaises(ValueError):
+                st.track(bad)
+        with self.assertRaises(ValueError):
+            st.heatmap_stats("2026\n")
+
+
 class Rides(unittest.TestCase):
     def test_list_filters_and_totals(self):
         _, d = call("list_rides", year=2026)
@@ -212,12 +248,13 @@ class Auth(unittest.TestCase):
         cls.jwk = FakeJwk(cls.key.public_key())
         cls.cfg = {"domain": "t.us.auth0.com", "resource": "https://f.example/mcp",
                    "audiences": ["https://f.example/mcp"], "roles_claim": "https://ride-heatmap/roles",
-                   "role": "rider"}
+                   "role": "rider", "scope": "rides:read"}
 
     def token(self, **over):
         claims = {"iss": "https://t.us.auth0.com/", "sub": "auth0|abc",
                   "aud": ["https://f.example/mcp", "https://t.us.auth0.com/userinfo"],
-                  "exp": int(time.time()) + 600, "https://ride-heatmap/roles": ["rider"]}
+                  "exp": int(time.time()) + 600, "https://ride-heatmap/roles": ["rider"],
+                  "scope": "openid rides:read offline_access"}
         claims.update(over)
         return "Bearer " + jwt.encode(claims, self.key, algorithm="RS256")
 
@@ -229,7 +266,8 @@ class Auth(unittest.TestCase):
     def test_rejections(self):
         cases = [(None, 401), ("Basic xyz", 401), (self.token(aud="https://ride-heatmap-api"), 401),
                  (self.token(iss="https://evil/"), 401), (self.token(exp=int(time.time()) - 600), 401),
-                 (self.token(**{"https://ride-heatmap/roles": []}), 403)]
+                 (self.token(**{"https://ride-heatmap/roles": []}), 403),
+                 (self.token(scope="openid"), 403), (self.token(sub=""), 401)]
         for header, status in cases:
             with self.assertRaises(mcp_auth.AuthError) as cm:
                 mcp_auth.verify(header, self.cfg, self.jwk)
@@ -239,8 +277,62 @@ class Auth(unittest.TestCase):
         prm = mcp_auth.protected_resource_metadata(self.cfg)
         self.assertEqual(prm["resource"], "https://f.example/mcp")
         self.assertEqual(prm["authorization_servers"], ["https://t.us.auth0.com/"])
+        self.assertIn("rides:read", prm["scopes_supported"])
         h = mcp_auth.www_authenticate(self.cfg, "https://f.example/oauth-protected-resource")
-        self.assertEqual(h, 'Bearer resource_metadata="https://f.example/oauth-protected-resource"')
+        self.assertEqual(h, 'Bearer resource_metadata="https://f.example/oauth-protected-resource", scope="rides:read"')
+
+    def test_scope_vs_role_errors(self):
+        with self.assertRaises(mcp_auth.AuthError) as cm:
+            mcp_auth.verify(self.token(scope="openid"), self.cfg, self.jwk)
+        self.assertEqual(cm.exception.error, "insufficient_scope")
+        with self.assertRaises(mcp_auth.AuthError) as cm:
+            mcp_auth.verify(self.token(**{"https://ride-heatmap/roles": ["guest"]}), self.cfg, self.jwk)
+        self.assertIsNone(cm.exception.error)   # re-consenting can't add a role, so no challenge
+
+    def test_blank_settings_fail_closed(self):
+        env = {"AUTH0_DOMAIN": "t.us.auth0.com", "MCP_RESOURCE_URL": "https://f.example/mcp/",
+               "MCP_REQUIRED_ROLE": "  ", "MCP_REQUIRED_SCOPE": "", "AUTH0_ROLES_CLAIM": ""}
+        old = {k: os.environ.get(k) for k in env}
+        os.environ.update(env)
+        try:
+            cfg = mcp_auth.config()
+        finally:
+            for k, v in old.items():
+                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        self.assertEqual((cfg["role"], cfg["scope"], cfg["roles_claim"]),
+                         ("rider", "rides:read", "https://ride-heatmap/roles"))
+        self.assertEqual(cfg["resource"], "https://f.example/mcp")
+
+
+class Jwks(unittest.TestCase):
+    def setUp(self):
+        from jwt.algorithms import RSAAlgorithm
+        self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        jwk = json.loads(RSAAlgorithm.to_jwk(self.key.public_key()))
+        jwk.update(kid="k1", use="sig", alg="RS256")
+        self.calls, self.now = 0, 1000.0
+
+        def fetch():
+            self.calls += 1
+            return {"keys": [jwk]}
+        self.cache = mcp_auth.JwksCache("https://t/jwks", fetch=fetch, clock=lambda: self.now)
+
+    def tok(self, kid):
+        return jwt.encode({"sub": "x"}, self.key, algorithm="RS256", headers={"kid": kid})
+
+    def test_unknown_kids_cannot_force_refetches(self):
+        self.assertIsNotNone(self.cache.get_signing_key_from_jwt(self.tok("k1")))
+        self.assertEqual(self.calls, 1)
+        for i in range(50):
+            with self.assertRaises(jwt.InvalidTokenError):
+                self.cache.get_signing_key_from_jwt(self.tok(f"random-{i}"))
+        self.assertEqual(self.calls, 1)          # inside the cooldown: no outbound calls
+        self.now += mcp_auth.JWKS_COOLDOWN_S + 1
+        with self.assertRaises(jwt.InvalidTokenError):
+            self.cache.get_signing_key_from_jwt(self.tok("rotated"))
+        self.assertEqual(self.calls, 2)          # one refetch per cooldown period
+        self.cache.get_signing_key_from_jwt(self.tok("k1"))
+        self.assertEqual(self.calls, 2)
 
 
 if __name__ == "__main__":

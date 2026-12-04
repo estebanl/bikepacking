@@ -194,7 +194,9 @@ first), or in the Auth0 Dashboard:
    use → *Promote Connection to Domain Level*). Apps registered through
    CIMD/DCR are third-party apps and can only use domain-level connections.
 4. Keep **Disable Sign Ups** on, so the open registration endpoint never lets a
-   stranger create an account. Only invited riders have the `rider` role, and
+   stranger create an account. DCR does let anyone register an OAuth *client*:
+   leave third-party consent on, prune unknown apps under *Applications* now and
+   then, and switch DCR off (`ENABLE_DCR=0`) once Gemini no longer needs it. Only invited riders have the `rider` role, and
    the server rejects tokens without it. The existing Post-Login Action already
    adds the role claim to every access token, so nothing changes there.
 

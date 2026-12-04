@@ -1,6 +1,7 @@
 """Ride Heatmap worker (Azure Functions, Python v2 model, Flex Consumption)."""
 import json
 import logging
+import os
 
 import azure.functions as func
 
@@ -32,6 +33,18 @@ from ride_store import RideStore  # noqa: E402
 _mcp_log = logging.getLogger("mcp")
 _JSON = {"Content-Type": "application/json", "Cache-Control": "no-store"}
 _PRM_PATH = "oauth-protected-resource"
+MAX_BODY_BYTES = 64 * 1024      # a JSON-RPC request is a few hundred bytes
+MAX_BATCH = 10                  # batches only come from 2024-11-05 / 2025-03-26 clients
+# MCP Streamable HTTP asks servers to validate Origin (against DNS rebinding).
+# The AI apps call from their servers, normally with no Origin header; a request
+# that does carry one must come from a known app or from MCP_ALLOWED_ORIGINS.
+_DEFAULT_ORIGINS = "https://claude.ai,https://chatgpt.com,https://gemini.google.com"
+_ALLOWED_ORIGINS = {o.strip().rstrip("/") for o in
+                    (os.environ.get("MCP_ALLOWED_ORIGINS", "").strip() or _DEFAULT_ORIGINS).split(",") if o.strip()}
+
+
+def _rpc_error(status, code, message):
+    return func.HttpResponse(json.dumps(mcp_server._error(None, code, message)), status_code=status, headers=_JSON)
 
 
 def _metadata_url(req: func.HttpRequest) -> str:
@@ -64,23 +77,30 @@ def mcp_resource_metadata_wellknown(req: func.HttpRequest) -> func.HttpResponse:
 
 @app.route(route="mcp", methods=["GET", "POST", "DELETE"], auth_level=func.AuthLevel.ANONYMOUS)
 def mcp(req: func.HttpRequest) -> func.HttpResponse:
+    origin = req.headers.get("Origin")
+    if origin and origin.rstrip("/") not in _ALLOWED_ORIGINS:
+        return func.HttpResponse(json.dumps({"error": "origin not allowed"}), status_code=403, headers=_JSON)
     cfg = mcp_auth.config()
     try:
         uid = mcp_auth.verify(req.headers.get("Authorization"), cfg)
     except mcp_auth.AuthError as e:
         headers = dict(_JSON)
-        if e.status in (401, 403):
+        if e.status == 401 or e.error == "insufficient_scope":
             headers["WWW-Authenticate"] = mcp_auth.www_authenticate(cfg, _metadata_url(req), e)
         return func.HttpResponse(json.dumps({"error": e.error or "unauthorized", "error_description": e.description}),
                                  status_code=e.status, headers=headers)
     if req.method != "POST":
         # Stateless server: no server-to-client SSE stream and no sessions to delete.
         return func.HttpResponse(status_code=405, headers={"Allow": "POST"})
+    raw = req.get_body() or b""
+    if len(raw) > MAX_BODY_BYTES:
+        return _rpc_error(413, mcp_server.INVALID_REQUEST, "Request body too large")
     try:
-        body = json.loads(req.get_body() or b"null")
+        body = json.loads(raw or b"null")
     except ValueError:
-        return func.HttpResponse(json.dumps(mcp_server._error(None, -32700, "Parse error")),
-                                 status_code=400, headers=_JSON)
+        return _rpc_error(400, mcp_server.PARSE_ERROR, "Parse error")
+    if isinstance(body, list) and not 1 <= len(body) <= MAX_BATCH:
+        return _rpc_error(400, mcp_server.INVALID_REQUEST, f"A batch must hold 1 to {MAX_BATCH} messages")
     store = RideStore(uid)
     headers = {k.lower(): v for k, v in req.headers.items()}
     status = 200

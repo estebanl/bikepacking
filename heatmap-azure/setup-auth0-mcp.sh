@@ -10,6 +10,8 @@
 #   1. creates an API whose identifier is the MCP URL (RS256, offline access, scope rides:read)
 #   2. grants third-party (self-registered) apps user-delegated access to that API
 #   3. tenant: resource_parameter_profile=compatibility, CIMD + dynamic CIMD, and DCR
+#      (ENABLE_DCR=0 skips DCR: Claude and ChatGPT use CIMD; Gemini then needs a
+#      pre-registered client id/secret entered under its "Advanced" options)
 #   4. promotes the riders' login connection to domain level (third-party apps need it)
 # Sign-ups stay as they are: keep "Disable Sign Ups" on so only invited riders get in.
 set -euo pipefail
@@ -41,11 +43,14 @@ else
 fi
 
 # 3. Tenant settings
-echo "==> Tenant: resource parameter profile, CIMD, DCR"
+echo "==> Tenant: resource parameter profile, CIMD"
 auth0 api patch tenants/settings --data '{"resource_parameter_profile":"compatibility",
   "client_id_metadata_document_supported":true,
-  "client_id_metadata_document_dynamic_registration_supported":true,
-  "flags":{"enable_dynamic_client_registration":true}}' < /dev/null >/dev/null
+  "client_id_metadata_document_dynamic_registration_supported":true}' < /dev/null >/dev/null
+if [[ "${ENABLE_DCR:-1}" == "1" ]]; then
+  echo "==> Tenant: Dynamic Client Registration (open /oidc/register endpoint; see README)"
+  auth0 api patch tenants/settings --data '{"flags":{"enable_dynamic_client_registration":true}}' < /dev/null >/dev/null
+fi
 
 # 4. Domain-level connection
 CONN_ID=$(auth0 api get connections --query "name=$CONNECTION" < /dev/null | jq -r '.[0].id // empty')
