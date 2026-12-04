@@ -286,7 +286,7 @@ resource mcpApp 'Microsoft.Web/sites@2024-04-01' = {
 }
 
 // ---------------------------------------------------------------- RBAC for the worker identity
-// Every role this template assigns. ci-identity.bicep reads the same file to
+// Every role this template assigns. ci-access.bicep reads the same file to
 // limit which roles the CI identity may assign, so add new ones here.
 var roles = loadJsonContent('roles.json')
 
@@ -342,3 +342,6 @@ output storageName string = storage.name
 output keyVaultName string = vault.name
 output tenantId string = subscription().tenantId
 output subscriptionId string = subscription().subscriptionId
+// Managed identities main.bicep assigns roles to. bootstrap-ci.sh pins the CI
+// identity's role-assignment rights to exactly these principals.
+output roleAssigneePrincipalIds array = [worker.identity.principalId, mcpApp.identity.principalId]

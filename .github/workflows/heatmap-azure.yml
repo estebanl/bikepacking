@@ -6,7 +6,8 @@ name: heatmap-azure
 #                   (read-only identity, same-repo PRs only).
 #   push to main  : tests, then deploy infrastructure and code.
 # No secrets are stored in GitHub for Azure: login is OIDC with federated
-# credentials on two user-assigned identities from infra/ci-identity.bicep
+# credentials on two user-assigned identities in their own resource group,
+# from infra/ci-identity.bicep
 # (applied once by an Owner with heatmap-azure/bootstrap-ci.sh). The Static
 # Web Apps deployment token is read at run time and masked.
 
@@ -71,6 +72,8 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
+      # PR branch code sees these secrets, which is fine only because they are
+      # public Auth0 SPA values. Don't pass confidential secrets to this job.
       - name: Bicep what-if
         env:
           RG: ${{ vars.AZURE_RESOURCE_GROUP }}
@@ -79,6 +82,7 @@ jobs:
           AUTH0_AUDIENCE: ${{ secrets.AUTH0_AUDIENCE }}
           MCP_RESOURCE_URL: ${{ vars.MCP_RESOURCE_URL }}
         run: |
+          set -o pipefail
           heatmap-azure/infra/deploy-infra.sh what-if | tee what-if.txt
           {
             echo '### Infrastructure changes (Bicep what-if)'
@@ -103,7 +107,8 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      # Contributor + RBAC Administrator limited to the roles in infra/roles.json.
+      # Contributor + RBAC Administrator limited to the roles in infra/roles.json,
+      # for the apps' managed identities only.
       # AUTH0_* and MCP_RESOURCE_URL left empty keep what is set in Azure.
       - name: Deploy infrastructure (Bicep)
         id: infra
@@ -116,7 +121,8 @@ jobs:
         run: |
           out=$(heatmap-azure/infra/deploy-infra.sh create)
           for k in functionAppName mcpFunctionAppName swaName; do
-            echo "$k=$(jq -r ".$k.value" <<<"$out")" >> "$GITHUB_OUTPUT"
+            v=$(jq -er ".$k.value" <<<"$out")
+            echo "$k=$v" >> "$GITHUB_OUTPUT"
           done
 
       - name: Deploy worker (Flex Consumption, remote build)

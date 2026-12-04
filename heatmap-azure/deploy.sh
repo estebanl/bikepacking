@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # First-time setup of the Ride Heatmap on Azure, from a laptop.
-#   - bootstrap-ci.sh: resource group, GitHub Actions identities, repo variables
-#   - infra/main.bicep (the same script CI runs on every push to main)
+#   - bootstrap-ci.sh: resource groups, infra/main.bicep, GitHub Actions
+#     identities and repository variables
 #   - deploys the worker, MCP connector and site + API once from this machine
 #   - optionally invites the first rider (OWNER_EMAIL)
 # After this, GitHub Actions deploys infrastructure and code; there is no need
@@ -13,11 +13,10 @@ cd "$(dirname "$0")"
 export RG="${RG:-rg-ride-heatmap}"
 REPO="${REPO:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}"
 
+# Infrastructure, CI identities and repository variables. Existing AUTH0_* and
+# MCP_RESOURCE_URL settings are kept if not set in env.
 REPO="$REPO" ./bootstrap-ci.sh
-
-echo "==> infrastructure"
-# Existing AUTH0_* and MCP_RESOURCE_URL settings are kept if not set in env.
-out=$(infra/deploy-infra.sh create)
+out=$(az deployment group show -g "$RG" -n heatmap --query properties.outputs -o json)
 o() { jq -r ".$1.value" <<<"$out"; }
 SWA=$(o swaName); HOST=$(o swaHostname); FUNC=$(o functionAppName); ST=$(o storageName); MCP_FUNC=$(o mcpFunctionAppName)
 
