@@ -42,7 +42,7 @@ def _metadata_url(req: func.HttpRequest) -> str:
 
 def _prm(req: func.HttpRequest) -> func.HttpResponse:
     cfg = mcp_auth.config()
-    if not cfg["domain"] or not cfg["resource"]:
+    if not cfg["issuer"] or not cfg["resource"]:
         return func.HttpResponse(json.dumps({"error": "not configured"}), status_code=503, headers=_JSON)
     return func.HttpResponse(json.dumps(mcp_auth.protected_resource_metadata(cfg)), status_code=200,
                              headers={"Content-Type": "application/json", "Cache-Control": "public, max-age=300",

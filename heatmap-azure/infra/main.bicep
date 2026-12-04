@@ -1,7 +1,9 @@
 // Ride Heatmap on Azure — near-zero cost, no secrets in the repo.
 //
-//   Static Web App (Free)  : page + managed API (Node), Auth0 SPA login +
-//                            JWT verification, invite-only "rider" role.
+//   Static Web App (Free)  : page + managed API (Node); verifies tokens from
+//                            the sign-in service below.
+//   Sign-in Function App   : small OAuth server, Google is the only login,
+//                            invite-only (riders table). Own storage + vault.
 //   Function App (Flex)    : Python worker, managed identity. Queue trigger for
 //                            key changes / refreshes, timer every morning.
 //   Storage (private)      : queue "jobs", table "profiles", blobs for tracks,
@@ -19,25 +21,33 @@ param location string = resourceGroup().location
 @allowed(['centralus', 'eastus2', 'westus2', 'westeurope', 'eastasia'])
 param swaLocation string = 'eastus2'
 
-@description('Auth0 tenant domain, e.g. dev-xxxx.us.auth0.com.')
-param auth0Domain string = ''
+@description('Google OAuth client ID (public). Its secret goes in the sign-in Key Vault as google-client-secret (setup-google.sh).')
+param googleClientId string = ''
 
-@description('Auth0 SPA Application Client ID.')
-param auth0ClientId string = ''
+@description('Extra site origins allowed to sign in, comma-separated (custom domain, http://localhost:4280 for local runs).')
+param siteExtraOrigins string = ''
 
-@description('Auth0 API Audience identifier.')
-param auth0Audience string = ''
+@description('owner/repo whose heatmap-azure.yml workflow on main may get test-rider tokens for the live end-to-end test. Empty = off.')
+param githubRepository string = ''
 
-@description('Custom JWT claim name for roles (must match the Auth0 Post-Login Action).')
-param auth0RolesClaim string = 'https://ride-heatmap/roles'
-
-@description('Public URL of the MCP connector endpoint (the Auth0 API identifier for it). Empty = https://<function-app-host>/mcp.')
+@description('Public URL of the MCP connector endpoint (its token audience). Empty = https://<function-app-host>/mcp.')
 param mcpResourceUrl string = ''
 
 param prefix string = 'heatmap'
 
 var suffix = take(uniqueString(resourceGroup().id), 6)
 var tags = { app: 'ride-heatmap' }
+
+// Host names are derived from the app names (not read from the resources), so
+// the sign-in app and the MCP app can each name the other without a cycle.
+var mcpAppName = 'func-${prefix}-mcp-${suffix}'
+var authAppName = 'func-${prefix}-auth-${suffix}'
+var mcpUrl = empty(mcpResourceUrl) ? 'https://${mcpAppName}.azurewebsites.net/mcp' : mcpResourceUrl
+var authIssuer = 'https://${authAppName}.azurewebsites.net'
+var siteOrigins = concat(['https://${swa.properties.defaultHostname}'], filter(map(split(siteExtraOrigins, ','), o => trim(o)), o => !empty(o)))
+var apiAudience = 'https://${swa.properties.defaultHostname}/api'
+// Test rider for the live end-to-end test; real rider ids are sha256 hashes.
+var e2eRiderUid = '00000000000000000000000000000e2e'
 
 // ---------------------------------------------------------------- storage
 resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
@@ -201,10 +211,10 @@ resource swaSettings 'Microsoft.Web/staticSites/config@2023-12-01' = {
     STORAGE_CONNECTION: 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}'
     // Managed API telemetry (requests, failures, exceptions) into the same App Insights.
     APPLICATIONINSIGHTS_CONNECTION_STRING: insights.properties.ConnectionString
-    AUTH0_DOMAIN: auth0Domain
-    AUTH0_CLIENT_ID: auth0ClientId
-    AUTH0_AUDIENCE: auth0Audience
-    AUTH0_ROLES_CLAIM: auth0RolesClaim
+    AUTH_ISSUER: authIssuer
+    AUTH_CLIENT_ID: 'heatmap-site'
+    API_AUDIENCE: apiAudience
+    MCP_URL: mcpUrl
   }
 }
 
@@ -248,7 +258,7 @@ resource mcpPlan 'Microsoft.Web/serverfarms@2024-04-01' = {
 }
 
 resource mcpApp 'Microsoft.Web/sites@2024-04-01' = {
-  name: 'func-${prefix}-mcp-${suffix}'
+  name: mcpAppName
   location: location
   tags: tags
   kind: 'functionapp,linux'
@@ -277,9 +287,128 @@ resource mcpApp 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'AzureWebJobsStorage__accountName', value: mcpStorage.name }
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: insights.properties.ConnectionString }
         { name: 'STORAGE_ACCOUNT_NAME', value: storage.name }
-        { name: 'AUTH0_DOMAIN', value: auth0Domain }
-        { name: 'AUTH0_ROLES_CLAIM', value: auth0RolesClaim }
+        { name: 'AUTH_ISSUER', value: authIssuer }
         { name: 'MCP_RESOURCE_URL', value: mcpResourceUrl }
+      ]
+    }
+  }
+}
+
+// ---------------------------------------------------------------- sign-in service (separate)
+// A small OAuth server: Google is its only login, the `riders` table is the
+// allow-list, and it signs tokens with a non-exportable Key Vault key. It has
+// no access to rider data; its tables and vault are its own.
+resource authStorage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
+  name: 'st${prefix}auth${suffix}'
+  location: location
+  tags: tags
+  sku: { name: 'Standard_LRS' }
+  kind: 'StorageV2'
+  properties: {
+    allowBlobPublicAccess: false
+    minimumTlsVersion: 'TLS1_2'
+    supportsHttpsTrafficOnly: true
+    allowSharedKeyAccess: false
+  }
+}
+
+resource authBlobSvc 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
+  parent: authStorage
+  name: 'default'
+}
+
+resource authDeployContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  parent: authBlobSvc
+  name: 'deployment'
+  properties: { publicAccess: 'None' }
+}
+
+resource authTableSvc 'Microsoft.Storage/storageAccounts/tableServices@2023-05-01' = {
+  parent: authStorage
+  name: 'default'
+}
+
+resource authTables 'Microsoft.Storage/storageAccounts/tableServices/tables@2023-05-01' = [for t in ['oauth', 'riders']: {
+  parent: authTableSvc
+  name: t
+}]
+
+resource authVault 'Microsoft.KeyVault/vaults@2023-07-01' = {
+  name: 'kv-${prefix}-auth-${suffix}'
+  location: location
+  tags: tags
+  properties: {
+    tenantId: subscription().tenantId
+    sku: { family: 'A', name: 'standard' }
+    enableRbacAuthorization: true
+    enableSoftDelete: true
+    softDeleteRetentionInDays: 7
+    publicNetworkAccess: 'Enabled'
+  }
+}
+
+resource signingKey 'Microsoft.KeyVault/vaults/keys@2023-07-01' = {
+  parent: authVault
+  name: 'oauth-signing'
+  properties: {
+    kty: 'RSA'
+    keySize: 2048
+    keyOps: ['sign', 'verify']
+  }
+}
+
+resource authPlan 'Microsoft.Web/serverfarms@2024-04-01' = {
+  name: 'plan-${prefix}-auth-${suffix}'
+  location: location
+  tags: tags
+  kind: 'functionapp'
+  sku: { name: 'FC1', tier: 'FlexConsumption' }
+  properties: { reserved: true }
+}
+
+resource authApp 'Microsoft.Web/sites@2024-04-01' = {
+  name: authAppName
+  location: location
+  tags: tags
+  kind: 'functionapp,linux'
+  identity: { type: 'SystemAssigned' }
+  properties: {
+    serverFarmId: authPlan.id
+    httpsOnly: true
+    keyVaultReferenceIdentity: 'SystemAssigned'
+    functionAppConfig: {
+      deployment: {
+        storage: {
+          type: 'blobContainer'
+          value: '${authStorage.properties.primaryEndpoints.blob}deployment'
+          authentication: { type: 'SystemAssignedIdentity' }
+        }
+      }
+      scaleAndConcurrency: {
+        maximumInstanceCount: 10
+        instanceMemoryMB: 512
+      }
+      runtime: { name: 'python', version: '3.12' }
+    }
+    siteConfig: {
+      minTlsVersion: '1.2'
+      ftpsState: 'Disabled'
+      // The site calls /token and /revoke from the browser.
+      cors: { allowedOrigins: siteOrigins }
+      appSettings: [
+        { name: 'AzureWebJobsStorage__accountName', value: authStorage.name }
+        { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: insights.properties.ConnectionString }
+        { name: 'AUTH_STORAGE_ACCOUNT', value: authStorage.name }
+        { name: 'AUTH_KEY_VAULT_URI', value: authVault.properties.vaultUri }
+        { name: 'AUTH_SIGNING_KEY', value: signingKey.name }
+        { name: 'AUTH_ISSUER', value: authIssuer }
+        { name: 'MCP_RESOURCE_URL', value: mcpUrl }
+        { name: 'API_AUDIENCE', value: apiAudience }
+        { name: 'SITE_REDIRECT_URIS', value: join(map(siteOrigins, o => '${o}/'), ',') }
+        { name: 'GOOGLE_CLIENT_ID', value: googleClientId }
+        { name: 'GOOGLE_CLIENT_SECRET', value: '@Microsoft.KeyVault(VaultName=${authVault.name};SecretName=google-client-secret)' }
+        { name: 'E2E_WORKFLOW_REF', value: empty(githubRepository) ? '' : '${githubRepository}/.github/workflows/heatmap-azure.yml@refs/heads/main' }
+        { name: 'E2E_RIDER_UID', value: empty(githubRepository) ? '' : e2eRiderUid }
       ]
     }
   }
@@ -333,15 +462,42 @@ resource mcpHostRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
+// ---------------------------------------------------------------- RBAC for the sign-in identity
+// Its own storage only (host state, code package, oauth + riders tables), and
+// its own vault (sign with the token key, read the Google client secret).
+resource authStorageRoles 'Microsoft.Authorization/roleAssignments@2022-04-01' = [for r in [roles.blobOwner, roles.tableContributor]: {
+  scope: authStorage
+  name: guid(authStorage.id, authApp.id, r)
+  properties: {
+    principalId: authApp.identity.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', r)
+  }
+}]
+
+resource authVaultRoles 'Microsoft.Authorization/roleAssignments@2022-04-01' = [for r in [roles.kvCryptoUser, roles.kvSecretsUser]: {
+  scope: authVault
+  name: guid(authVault.id, authApp.id, r)
+  properties: {
+    principalId: authApp.identity.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', r)
+  }
+}]
+
 output swaName string = swa.name
 output swaHostname string = swa.properties.defaultHostname
 output functionAppName string = worker.name
 output mcpFunctionAppName string = mcpApp.name
-output mcpUrl string = empty(mcpResourceUrl) ? 'https://${mcpApp.properties.defaultHostName}/mcp' : mcpResourceUrl
+output mcpUrl string = mcpUrl
+output authFunctionAppName string = authApp.name
+output authUrl string = authIssuer
+output authStorageName string = authStorage.name
+output authKeyVaultName string = authVault.name
 output storageName string = storage.name
 output keyVaultName string = vault.name
 output tenantId string = subscription().tenantId
 output subscriptionId string = subscription().subscriptionId
 // Managed identities main.bicep assigns roles to. bootstrap-ci.sh pins the CI
 // identity's role-assignment rights to exactly these principals.
-output roleAssigneePrincipalIds array = [worker.identity.principalId, mcpApp.identity.principalId]
+output roleAssigneePrincipalIds array = [worker.identity.principalId, mcpApp.identity.principalId, authApp.identity.principalId]

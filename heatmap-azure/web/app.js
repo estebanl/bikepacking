@@ -1,6 +1,6 @@
 // Ride Heatmap — Static Web App front end.
-// Sign-in is Auth0 SPA SDK; the API verifies JWTs and only answers riders
-// with the "rider" role. The Garmin key is write-only from here.
+// Sign-in goes through the stack's own sign-in service (Google only); the API
+// verifies its JWTs, which are only issued to invited riders. The Garmin key is write-only from here.
 'use strict';
 
 // ---------------------------------------------------------------- map
@@ -164,28 +164,125 @@ function el(tag, props = {}, ...kids) {
   return e;
 }
 
-let auth0Client = null;
+// ---- sign-in: OAuth 2.1 authorization code + PKCE against the stack's own
+// sign-in service, which sends people to Google. The access token lives in
+// memory only; the rotating refresh token is kept in localStorage so a rider
+// stays signed in, and only one tab at a time may use it (Web Locks).
+let auth = null;                       // { issuer, clientId, audience }
+let access = null;                     // { token, exp }
+const RT_KEY = 'heatmap.refresh';
+const LOGIN_KEY = 'heatmap.login';
+
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)))
+  .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const randomString = (n = 32) => b64url(crypto.getRandomValues(new Uint8Array(n)));
+const sha256 = async (s) => b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+const redirectUri = () => `${window.location.origin}/`;
+
+async function signIn() {
+  const verifier = randomString(48);
+  const state = randomString(16);
+  sessionStorage.setItem(LOGIN_KEY, JSON.stringify({ verifier, state }));
+  const q = new URLSearchParams({
+    response_type: 'code',
+    client_id: auth.clientId,
+    redirect_uri: redirectUri(),
+    code_challenge: await sha256(verifier),
+    code_challenge_method: 'S256',
+    state,
+    resource: auth.audience,
+    scope: 'heatmap offline_access',
+  });
+  window.location.assign(`${auth.issuer}/authorize?${q}`);
+}
+
+async function tokenRequest(path, form) {
+  const r = await fetch(`${auth.issuer}/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: auth.clientId, ...form }),
+  });
+  let body = null;
+  try { body = await r.json(); } catch { /* revoke answers with an empty body */ }
+  return { status: r.status, body };
+}
+
+function keepTokens(body) {
+  access = { token: body.access_token, exp: Date.now() + (Number(body.expires_in) - 60) * 1000 };
+  if (body.refresh_token) localStorage.setItem(RT_KEY, body.refresh_token);
+}
+
+// Back from the sign-in service with ?code=…&state=… (or ?error=…).
+async function finishSignIn(params) {
+  const saved = JSON.parse(sessionStorage.getItem(LOGIN_KEY) || 'null');
+  sessionStorage.removeItem(LOGIN_KEY);
+  window.history.replaceState({}, document.title, window.location.pathname);
+  if (params.has('error')) throw new Error(params.get('error_description') || 'Sign-in was cancelled.');
+  if (!saved || params.get('state') !== saved.state) throw new Error('Sign-in expired. Try again.');
+  if (params.has('iss') && params.get('iss') !== auth.issuer) throw new Error('Unexpected sign-in server.');
+  const r = await tokenRequest('token', {
+    grant_type: 'authorization_code',
+    code: params.get('code'),
+    redirect_uri: redirectUri(),
+    code_verifier: saved.verifier,
+  });
+  if (r.status !== 200) throw new Error((r.body && r.body.error_description) || 'Sign-in failed.');
+  keepTokens(r.body);
+}
+
+// A fresh access token, or null when the rider has to sign in again.
+async function getToken() {
+  if (access && Date.now() < access.exp) return access.token;
+  const run = async () => {
+    if (access && Date.now() < access.exp) return access.token;   // another call refreshed it meanwhile
+    const rt = localStorage.getItem(RT_KEY);                      // read inside the lock: another tab may have rotated it
+    if (!rt) return null;
+    const r = await tokenRequest('token', { grant_type: 'refresh_token', refresh_token: rt });
+    if (r.status === 200) { keepTokens(r.body); return access.token; }
+    if (r.status === 400 || r.status === 401) {
+      if (localStorage.getItem(RT_KEY) === rt) localStorage.removeItem(RT_KEY);
+      return null;
+    }
+    throw new Error(`token endpoint answered ${r.status}`);
+  };
+  return navigator.locks ? navigator.locks.request('heatmap-refresh', run) : run();
+}
+
+function tokenEmail(token) {
+  try {
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(part)).email || '';
+  } catch {
+    return '';
+  }
+}
+
+async function signOut() {
+  const rt = localStorage.getItem(RT_KEY);
+  localStorage.removeItem(RT_KEY);
+  access = null;
+  me = null;
+  clearTimeout(pollTimer);
+  if (rt) {
+    try { await tokenRequest('revoke', { token: rt, token_type_hint: 'refresh_token' }); } catch { /* signed out locally anyway */ }
+  }
+  signedOut();
+}
 
 function signOutBtn(text = 'Sign out') {
-  return el('button', {
-    textContent: text,
-    onclick: () => auth0Client && auth0Client.logout({ logoutParams: { returnTo: window.location.origin } }),
-  });
+  return el('button', { textContent: text, onclick: signOut });
 }
 
 async function api(path, opts = {}) {
   const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
-  if (auth0Client) {
-    try {
-      const token = await auth0Client.getTokenSilently();
-      headers['X-Auth-Token'] = token;
-    } catch (e) {
-      if (e && (e.error === 'login_required' || e.error === 'consent_required' || e.error === 'missing_refresh_token')) {
-        return { status: 401, body: { error: 'Session expired.' } };
-      }
-      return { status: 0, body: null };
-    }
+  let token;
+  try {
+    token = await getToken();
+  } catch {
+    return { status: 0, body: null };   // sign-in service unreachable
   }
+  if (!token) return { status: 401, body: { error: 'Session expired.' } };
+  headers['X-Auth-Token'] = token;
   let r;
   try {
     r = await fetch(`/api/${path}`, { cache: 'no-store', ...opts, headers });
@@ -204,7 +301,7 @@ function signedOut() {
     el('button', {
       className: 'btn',
       textContent: 'Sign in',
-      onclick: () => auth0Client && auth0Client.loginWithRedirect(),
+      onclick: () => auth && signIn(),
     }),
   );
 }
@@ -390,29 +487,31 @@ async function loadProfile() {
     $('account').replaceChildren(el('p', { className: 'status bad', textContent: 'Could not load sign-in configuration. Try again in a minute.' }));
     return;
   }
-  auth0Client = await window.auth0.createAuth0Client({
-    domain: cfg.domain,
-    clientId: cfg.clientId,
-    authorizationParams: {
-      redirect_uri: window.location.origin,
-      audience: cfg.audience,
-    },
-    useRefreshTokens: true,
-    cacheLocation: 'localstorage',
-  });
+  auth = cfg;
+  // Leftovers from the old Auth0 sign-in.
+  Object.keys(localStorage).filter((k) => k.startsWith('@@auth0spajs@@')).forEach((k) => localStorage.removeItem(k));
   const params = new URLSearchParams(window.location.search);
-  if (params.has('code') && params.has('state')) {
+  if ((params.has('code') && params.has('state')) || params.has('error')) {
     try {
-      await auth0Client.handleRedirectCallback();
+      await finishSignIn(params);
     } catch (e) {
       $('updated').textContent = 'Your rides as a heatmap, from Garmin Connect.';
-      $('account').replaceChildren(el('p', { className: 'status bad', textContent: e.message || 'Sign-in failed.' }));
+      $('account').replaceChildren(
+        el('p', { className: 'status bad', textContent: e.message || 'Sign-in failed.' }),
+        el('button', { className: 'btn', textContent: 'Try again', onclick: signIn }),
+      );
       return;
     }
-    window.history.replaceState({}, document.title, window.location.pathname);
   }
-  if (!(await auth0Client.isAuthenticated())) return signedOut();
-  const user = await auth0Client.getUser();
-  me = { userDetails: (user && (user.email || user.name || user.sub)) || 'rider' };
+  let token;
+  try {
+    token = await getToken();
+  } catch {
+    $('updated').textContent = 'Your rides as a heatmap, from Garmin Connect.';
+    $('account').replaceChildren(el('p', { className: 'status bad', textContent: 'Could not reach the sign-in service. Try again in a minute.' }));
+    return;
+  }
+  if (!token) return signedOut();
+  me = { userDetails: tokenEmail(token) || 'rider' };
   loadProfile();
 }());

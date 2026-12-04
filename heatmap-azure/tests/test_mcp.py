@@ -246,28 +246,22 @@ class Auth(unittest.TestCase):
     def setUpClass(cls):
         cls.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         cls.jwk = FakeJwk(cls.key.public_key())
-        cls.cfg = {"domain": "t.us.auth0.com", "resource": "https://f.example/mcp",
-                   "audiences": ["https://f.example/mcp"], "roles_claim": "https://ride-heatmap/roles",
-                   "role": "rider", "scope": "rides:read"}
+        cls.cfg = {"issuer": "https://auth.example", "resource": "https://f.example/mcp",
+                   "audiences": ["https://f.example/mcp"], "scope": "rides:read"}
 
     def token(self, **over):
-        claims = {"iss": "https://t.us.auth0.com/", "sub": "auth0|abc",
-                  "aud": ["https://f.example/mcp", "https://t.us.auth0.com/userinfo"],
-                  "exp": int(time.time()) + 600, "https://ride-heatmap/roles": ["rider"],
-                  "scope": "openid rides:read offline_access"}
+        claims = {"iss": "https://auth.example", "sub": "b" * 32, "aud": "https://f.example/mcp",
+                  "exp": int(time.time()) + 600, "scope": "rides:read"}
         claims.update(over)
         return "Bearer " + jwt.encode(claims, self.key, algorithm="RS256")
 
-    def test_valid_token_maps_to_heatmap_uid(self):
-        uid = mcp_auth.verify(self.token(), self.cfg, self.jwk)
-        import hashlib
-        self.assertEqual(uid, hashlib.sha256(b"auth0:auth0|abc").hexdigest()[:32])
+    def test_valid_token_gives_the_rider_uid(self):
+        self.assertEqual(mcp_auth.verify(self.token(), self.cfg, self.jwk), "b" * 32)
 
     def test_rejections(self):
-        cases = [(None, 401), ("Basic xyz", 401), (self.token(aud="https://ride-heatmap-api"), 401),
-                 (self.token(iss="https://evil/"), 401), (self.token(exp=int(time.time()) - 600), 401),
-                 (self.token(**{"https://ride-heatmap/roles": []}), 403),
-                 (self.token(scope="openid"), 403), (self.token(sub=""), 401)]
+        cases = [(None, 401), ("Basic xyz", 401), (self.token(aud="https://site.example/api"), 401),
+                 (self.token(iss="https://evil"), 401), (self.token(exp=int(time.time()) - 600), 401),
+                 (self.token(scope="heatmap"), 403), (self.token(sub=""), 401), (self.token(sub="auth0|abc"), 401)]
         for header, status in cases:
             with self.assertRaises(mcp_auth.AuthError) as cm:
                 mcp_auth.verify(header, self.cfg, self.jwk)
@@ -276,22 +270,19 @@ class Auth(unittest.TestCase):
     def test_metadata_and_challenge(self):
         prm = mcp_auth.protected_resource_metadata(self.cfg)
         self.assertEqual(prm["resource"], "https://f.example/mcp")
-        self.assertEqual(prm["authorization_servers"], ["https://t.us.auth0.com/"])
+        self.assertEqual(prm["authorization_servers"], ["https://auth.example"])
         self.assertIn("rides:read", prm["scopes_supported"])
         h = mcp_auth.www_authenticate(self.cfg, "https://f.example/oauth-protected-resource")
         self.assertEqual(h, 'Bearer resource_metadata="https://f.example/oauth-protected-resource", scope="rides:read"')
 
-    def test_scope_vs_role_errors(self):
+    def test_scope_error_is_a_step_up_challenge(self):
         with self.assertRaises(mcp_auth.AuthError) as cm:
             mcp_auth.verify(self.token(scope="openid"), self.cfg, self.jwk)
         self.assertEqual(cm.exception.error, "insufficient_scope")
-        with self.assertRaises(mcp_auth.AuthError) as cm:
-            mcp_auth.verify(self.token(**{"https://ride-heatmap/roles": ["guest"]}), self.cfg, self.jwk)
-        self.assertIsNone(cm.exception.error)   # re-consenting can't add a role, so no challenge
 
     def test_blank_settings_fail_closed(self):
-        env = {"AUTH0_DOMAIN": "t.us.auth0.com", "MCP_RESOURCE_URL": "https://f.example/mcp/",
-               "MCP_REQUIRED_ROLE": "  ", "MCP_REQUIRED_SCOPE": "", "AUTH0_ROLES_CLAIM": ""}
+        env = {"AUTH_ISSUER": "https://auth.example/", "MCP_RESOURCE_URL": "https://f.example/mcp/",
+               "MCP_REQUIRED_SCOPE": "  "}
         old = {k: os.environ.get(k) for k in env}
         os.environ.update(env)
         try:
@@ -299,9 +290,12 @@ class Auth(unittest.TestCase):
         finally:
             for k, v in old.items():
                 os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
-        self.assertEqual((cfg["role"], cfg["scope"], cfg["roles_claim"]),
-                         ("rider", "rides:read", "https://ride-heatmap/roles"))
-        self.assertEqual(cfg["resource"], "https://f.example/mcp")
+        self.assertEqual((cfg["scope"], cfg["issuer"], cfg["resource"]),
+                         ("rides:read", "https://auth.example", "https://f.example/mcp"))
+        os.environ.pop("AUTH_ISSUER", None)
+        with self.assertRaises(mcp_auth.AuthError) as cm:
+            mcp_auth.verify(self.token(), dict(cfg, issuer=""), self.jwk)
+        self.assertEqual(cm.exception.status, 503)
 
 
 class Jwks(unittest.TestCase):

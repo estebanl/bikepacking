@@ -1,10 +1,11 @@
 // Shared helpers for the managed API.
 //
-// Identity comes from an Auth0 JWT access token in the X-Auth-Token header
-// (Azure Static Web Apps overwrites Authorization before reaching Managed Functions),
-// verified against the tenant's JWKS endpoint. An Auth0 Post-Login Action
-// injects the user's roles into a custom claim; only users with the "rider"
-// role are allowed.
+// Identity comes from an access token issued by the stack's own sign-in
+// service (auth/, Google is its only login), sent in the X-Auth-Token header
+// (Azure Static Web Apps overwrites Authorization before reaching Managed
+// Functions). The token is verified against the sign-in service's JWKS. It is
+// only ever issued to riders on the allow-list, and its `sub` is the rider's
+// opaque storage id.
 const crypto = require('node:crypto');
 const { createRemoteJWKSet, jwtVerify } = require('jose');
 const { TableClient } = require('@azure/data-tables');
@@ -21,52 +22,49 @@ const profiles = () => TableClient.fromConnectionString(conn(), 'profiles');
 const blobs = () => BlobServiceClient.fromConnectionString(conn());
 const jobs = () => new QueueClient(conn(), 'jobs');
 
+const SITE_SCOPE = 'heatmap';
+const UID_RE = /^[0-9a-f]{32}$/;
+
 function authConfig() {
-  const rawDomain = (process.env.AUTH0_DOMAIN || '').trim();
-  const domain = rawDomain.replace(/^https?:\/\//, '').replace(/\/+$/, '');
-  const clientId = (process.env.AUTH0_CLIENT_ID || '').trim();
-  const audience = (process.env.AUTH0_AUDIENCE || '').trim();
-  const rolesClaim = (process.env.AUTH0_ROLES_CLAIM || 'https://ride-heatmap/roles').trim();
-  return { domain, clientId, audience, rolesClaim };
+  const issuer = (process.env.AUTH_ISSUER || '').trim().replace(/\/+$/, '');
+  const clientId = (process.env.AUTH_CLIENT_ID || '').trim() || 'heatmap-site';
+  const audience = (process.env.API_AUDIENCE || '').trim().replace(/\/+$/, '');
+  const mcpUrl = (process.env.MCP_URL || '').trim();
+  return { issuer, clientId, audience, mcpUrl };
 }
 
-let jwksCache = { domain: '', fn: null };
-function getJwks(domain) {
-  if (jwksCache.domain !== domain || !jwksCache.fn) {
-    jwksCache = {
-      domain,
-      fn: createRemoteJWKSet(new URL(`https://${domain}/.well-known/jwks.json`)),
-    };
+let jwksCache = { issuer: '', fn: null };
+function getJwks(issuer) {
+  if (jwksCache.issuer !== issuer || !jwksCache.fn) {
+    jwksCache = { issuer, fn: createRemoteJWKSet(new URL(`${issuer}/jwks`)) };
   }
   return jwksCache.fn;
 }
 
-async function principal(request) {
-  const { domain, audience, rolesClaim } = authConfig();
-  if (!domain || !audience) {
-    return { status: 503, error: 'Auth0 is not configured.' };
+async function principal(request, keys) {
+  const { issuer, audience } = authConfig();
+  if (!issuer || !audience) {
+    return { status: 503, error: 'Sign-in is not configured.' };
   }
   const raw = (request.headers.get('x-auth-token') || '').trim();
   const token = raw.replace(/^Bearer\s+/i, '');
   if (!token) return { status: 401, error: 'Sign in required.' };
   let payload;
   try {
-    ({ payload } = await jwtVerify(token, getJwks(domain), {
-      issuer: `https://${domain}/`,
+    ({ payload } = await jwtVerify(token, keys || getJwks(issuer), {
+      issuer,
       audience,
+      algorithms: ['RS256'],
+      requiredClaims: ['exp', 'sub'],
     }));
   } catch {
     return { status: 401, error: 'Invalid or expired session.' };
   }
-  if (!payload.sub) return { status: 401, error: 'Invalid token.' };
-  const roles = Array.isArray(payload[rolesClaim]) ? payload[rolesClaim] : [];
-  if (!roles.includes('rider')) {
-    return { status: 403, error: 'An invitation is required to use the heatmap.' };
-  }
-  // Opaque, stable id for storage keys; the raw provider id is never stored.
-  const uid = crypto.createHash('sha256').update(`auth0:${payload.sub}`).digest('hex').slice(0, 32);
-  const name = payload.email || payload.name || '';
-  return { user: { uid, name } };
+  if (typeof payload.sub !== 'string' || !UID_RE.test(payload.sub)) return { status: 401, error: 'Invalid token.' };
+  const scopes = typeof payload.scope === 'string' ? payload.scope.split(' ') : [];
+  if (!scopes.includes(SITE_SCOPE)) return { status: 403, error: 'This token is not for the heatmap.' };
+  const name = typeof payload.email === 'string' ? payload.email : '';
+  return { user: { uid: payload.sub, name } };
 }
 
 const json = (status, body) => ({

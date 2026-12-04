@@ -1,10 +1,12 @@
 name: heatmap-azure
 
-# Deploys the Ride Heatmap: infrastructure (infra/main.bicep), then the worker
-# and MCP connector (Function Apps) and the site + API (Static Web App).
+# Deploys the Ride Heatmap: infrastructure (infra/main.bicep), then the worker,
+# MCP connector and sign-in service (Function Apps) and the site + API (Static
+# Web App), then runs the live end-to-end test.
 #   pull requests : tests, plus a Bicep what-if preview in the job summary
 #                   (read-only identity, same-repo PRs only).
-#   push to main  : tests, then deploy infrastructure and code.
+#   push to main  : tests, deploy infrastructure and code, live e2e test.
+#   manual run    : the same, or only the live e2e test (e2e_only).
 # No secrets are stored in GitHub for Azure: login is OIDC with federated
 # credentials on two user-assigned identities in their own resource group,
 # from infra/ci-identity.bicep
@@ -19,6 +21,7 @@ on:
       - 'heatmap-azure/api/**'
       - 'heatmap-azure/worker/**'
       - 'heatmap-azure/mcp/**'
+      - 'heatmap-azure/auth/**'
       - 'heatmap-azure/infra/**'
       - 'heatmap-azure/tests/**'
       - 'gpx/**'
@@ -29,6 +32,11 @@ on:
       - 'gpx/**'
       - '.github/workflows/heatmap-azure.yml'
   workflow_dispatch:
+    inputs:
+      e2e_only:
+        description: Only run the live end-to-end test against what is deployed
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,10 +53,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: MCP connector tests
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: MCP connector and sign-in service tests (full sign-in flow with a fake Google)
         run: |
-          pip install -r heatmap-azure/mcp/requirements.txt
+          pip install -r heatmap-azure/mcp/requirements.txt -r heatmap-azure/auth/requirements.txt
           python -m unittest discover -s heatmap-azure/tests -v
+      - name: API token check tests
+        working-directory: heatmap-azure/api
+        run: |
+          npm ci --no-audit --no-fund --loglevel=error
+          node --test 'test/*.test.js'
       - name: Route catalog is up to date
         run: |
           python heatmap-azure/build_routes.py
@@ -72,14 +88,12 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      # PR branch code sees these secrets, which is fine only because they are
-      # public Auth0 SPA values. Don't pass confidential secrets to this job.
+      # Only public values here: PR branch code runs in this job.
       - name: Bicep what-if
         env:
           RG: ${{ vars.AZURE_RESOURCE_GROUP }}
-          AUTH0_DOMAIN: ${{ secrets.AUTH0_DOMAIN }}
-          AUTH0_CLIENT_ID: ${{ secrets.AUTH0_CLIENT_ID }}
-          AUTH0_AUDIENCE: ${{ secrets.AUTH0_AUDIENCE }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          SITE_EXTRA_ORIGINS: ${{ vars.SITE_EXTRA_ORIGINS }}
           MCP_RESOURCE_URL: ${{ vars.MCP_RESOURCE_URL }}
         run: |
           set -o pipefail
@@ -94,10 +108,12 @@ jobs:
   deploy:
     needs: test
     runs-on: ubuntu-latest
-    if: github.event_name != 'pull_request' && vars.AZURE_CLIENT_ID != ''
+    if: github.event_name != 'pull_request' && vars.AZURE_CLIENT_ID != '' && !inputs.e2e_only
     permissions:
-      id-token: write   # Azure OIDC login, deploy job only
+      id-token: write   # Azure OIDC login
       contents: read
+    outputs:
+      siteUrl: ${{ steps.infra.outputs.siteUrl }}
     steps:
       - uses: actions/checkout@v4
 
@@ -109,21 +125,21 @@ jobs:
 
       # Contributor + RBAC Administrator limited to the roles in infra/roles.json,
       # for the apps' managed identities only.
-      # AUTH0_* and MCP_RESOURCE_URL left empty keep what is set in Azure.
+      # GOOGLE_CLIENT_ID and MCP_RESOURCE_URL left empty keep what is set in Azure.
       - name: Deploy infrastructure (Bicep)
         id: infra
         env:
           RG: ${{ vars.AZURE_RESOURCE_GROUP }}
-          AUTH0_DOMAIN: ${{ secrets.AUTH0_DOMAIN }}
-          AUTH0_CLIENT_ID: ${{ secrets.AUTH0_CLIENT_ID }}
-          AUTH0_AUDIENCE: ${{ secrets.AUTH0_AUDIENCE }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          SITE_EXTRA_ORIGINS: ${{ vars.SITE_EXTRA_ORIGINS }}
           MCP_RESOURCE_URL: ${{ vars.MCP_RESOURCE_URL }}
         run: |
           out=$(heatmap-azure/infra/deploy-infra.sh create)
-          for k in functionAppName mcpFunctionAppName swaName; do
+          for k in functionAppName mcpFunctionAppName authFunctionAppName authUrl swaName swaHostname; do
             v=$(jq -er ".$k.value" <<<"$out")
             echo "$k=$v" >> "$GITHUB_OUTPUT"
           done
+          echo "siteUrl=https://$(jq -er .swaHostname.value <<<"$out")" >> "$GITHUB_OUTPUT"
 
       - name: Deploy worker (Flex Consumption, remote build)
         uses: Azure/functions-action@v1
@@ -140,6 +156,22 @@ jobs:
           package: heatmap-azure/mcp
           sku: flexconsumption
           remote-build: true
+
+      - name: Deploy sign-in service (Flex Consumption, remote build)
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ steps.infra.outputs.authFunctionAppName }}
+          package: heatmap-azure/auth
+          sku: flexconsumption
+          remote-build: true
+
+      # The page's Content-Security-Policy allows calls to the sign-in service only.
+      - name: Point the site's CSP at the sign-in service
+        env:
+          AUTH_URL: ${{ steps.infra.outputs.authUrl }}
+        run: |
+          sed -i "s#__AUTH_ORIGIN__#${AUTH_URL}#" heatmap-azure/web/staticwebapp.config.json
+          ! grep -q __AUTH_ORIGIN__ heatmap-azure/web/staticwebapp.config.json
 
       - name: Read Static Web Apps deployment token
         id: swa
@@ -158,3 +190,26 @@ jobs:
           api_location: heatmap-azure/api
           output_location: ''
           skip_app_build: true
+
+  # Live end-to-end test, no person needed: discovery, client registration, the
+  # redirect to Google, then a test-rider token (bought with this workflow's
+  # GitHub OIDC token, which the sign-in service only accepts from main) used
+  # against the MCP connector and the site API. See tests/e2e_live.py.
+  e2e-live:
+    needs: deploy
+    runs-on: ubuntu-latest
+    if: >-
+      always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+      (needs.deploy.result == 'success' || (inputs.e2e_only && vars.HEATMAP_SITE_URL != ''))
+    permissions:
+      id-token: write   # GitHub OIDC token for the sign-in service's test client
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Live end-to-end test
+        env:
+          SITE_URL: ${{ needs.deploy.outputs.siteUrl || vars.HEATMAP_SITE_URL }}
+        run: python heatmap-azure/tests/e2e_live.py "$SITE_URL"

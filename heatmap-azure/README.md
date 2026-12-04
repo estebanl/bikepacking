@@ -9,9 +9,11 @@ Built to cost close to nothing for a handful of users, with no secrets in
 this (public) repository.
 
 ```
-Browser ──Auth0 SPA SDK (PKCE + refresh tokens)──> Static Web App (Free)
+Browser ──OAuth code + PKCE──> Sign-in service ──> Google (the only login)
+   │        (Function App, auth/: allow-list, tokens signed in Key Vault)
+   └─────────────────────────────> Static Web App (Free)
   web/  page                                       GET /api/config (public IDs)
-  api/  managed functions (Node 22)                /api/* verifies Auth0 JWT + role "rider"
+  api/  managed functions (Node 22)                /api/* verifies the sign-in service's JWT
      │ PUT /api/key: key encrypted with a Key Vault RSA public key, then queued
      │ GET /api/heatmap: the rider's own blob
      ▼
@@ -25,15 +27,18 @@ Key Vault (RBAC): secret garmin-<uid> per rider + RSA key garmin-wrap
 
 ## Security model
 
-- **Sign-in:** Auth0 Universal Login via `@auth0/auth0-spa-js` (Authorization
-  Code + PKCE). Anyone who signs in still needs the `rider` role in their
-  Auth0 access token; the API verifies the JWT signature against Auth0's JWKS
-  endpoint and requires the `rider` role on every `/api/*` call (except
-  `GET /api/config`, which returns the non-secret `domain`, `clientId`, and
-  `audience`).
-- **Rider identity:** an opaque id (`sha256("auth0:" + sub)`, 32 hex chars).
-  The raw provider `sub` is never stored; the display name sits in the profile
-  row only.
+- **Sign-in:** Google is the only way in, through the stack's own small
+  sign-in service (`auth/`, an OAuth 2.1 server; details under
+  [Sign-in](#sign-in)). Nobody has a password here. The service checks
+  Google's ID token, requires a verified email that is on the `riders`
+  allow-list, and issues one-hour access tokens (RS256, signed with a
+  non-exportable Key Vault key) and rotating refresh tokens. The API verifies
+  the token on every `/api/*` call except `GET /api/config`, which returns the
+  public sign-in settings (issuer, client id, audience, MCP URL).
+- **Rider identity:** an opaque 32-hex id stored in the rider's allow-list row
+  and used as the token's `sub`. Riders who were on the heatmap before Google
+  sign-in keep their old id, so their data doesn't move. The Google account id
+  is stored only in the allow-list, to bind the invitation to one account.
 - **Garmin keys:** the API never stores them. It encrypts each submitted key
   with a one-time AES-256-GCM key, wraps that with the public half of the
   Key Vault RSA key (RSA-OAEP-2048), and queues it. The worker has Key Vault
@@ -66,7 +71,8 @@ Key Vault (RBAC): secret garmin-<uid> per rider + RSA key garmin-wrap
   Static Web Apps deployment token is fetched and masked at run time.
   Repository variables hold only IDs.
 - **Headers:** a strict Content-Security-Policy (no inline scripts), with
-  Leaflet and `@auth0/auth0-spa-js` loaded with Subresource Integrity (SRI) hashes.
+  Leaflet loaded with a Subresource Integrity (SRI) hash, and `connect-src`
+  limited to the site and the sign-in service (filled in at deploy time).
 
 ## Cost (a few riders)
 
@@ -77,28 +83,55 @@ Key Vault (RBAC): secret garmin-<uid> per rider + RSA key garmin-wrap
 | Storage | Standard LRS | cents (a few MB, low transactions) |
 | Key Vault | Standard, RSA 2048 software key | cents ($0.03 / 10k operations) |
 | Log Analytics / App Insights | pay-as-you-go, 0.1 GB/day cap | $0, inside the 5 GB free tier |
-| Auth0 | Free | $0 (up to 25,000 MAU) |
+| Sign-in service | Flex Consumption + its own storage and Key Vault | $0 to cents (one signing operation per token) |
+| Google sign-in | Google Auth Platform | $0 |
 
-## Auth0 setup (one-time)
+## Sign-in
 
-You can run `./setup-auth0.sh https://<your-swa-hostname>` (requires `auth0 login` with the [Auth0 CLI](https://auth0.github.io/auth0-cli/)), or configure it manually in the Auth0 Dashboard:
+`auth/` is a small OAuth 2.1 authorization server in its own Function App
+(`func-heatmap-auth-*`), with its own storage account (tables `oauth` and
+`riders`) and Key Vault (the token signing key and the Google client secret).
+It can't read rider data. Google is its only login.
 
-1. **Create an API** in Auth0 Dashboard → *Applications → APIs* (e.g. identifier `https://ride-heatmap-api`, signing algorithm `RS256`).
-2. **Create a Single Page Application** in *Applications → Applications*:
-   - Allowed Callback URLs, Allowed Logout URLs, Allowed Web Origins: `https://<your-swa-hostname>` (and `http://localhost:4280` if testing locally).
-   - Enable **Refresh Token Rotation** (required when third-party cookies are blocked).
-3. **Create the `rider` role** in *User Management → Roles* (`rider`).
-4. **Add a Post-Login Action** (*Actions → Triggers → post-login*) to include roles in the access token:
-   ```js
-   exports.onExecutePostLogin = async (event, api) => {
-     const roles = event.authorization ? event.authorization.roles : [];
-     api.accessToken.setCustomClaim('https://ride-heatmap/roles', roles);
-     if (event.user.email) {
-       api.accessToken.setCustomClaim('email', event.user.email);
-     }
-   };
-   ```
-5. *(Recommended)* Disable public sign-ups on your Database connection (*Authentication → Database → Settings → Disable Sign Ups*) so only invited users can log in.
+| Client | How it gets in | Token audience |
+|---|---|---|
+| Heatmap site (`heatmap-site`, built in) | Google, straight back to the site | site API only |
+| Claude, ChatGPT, Gemini | register themselves (`POST /register`, RFC 7591), Google, then a consent screen naming the app and where it returns | MCP connector only |
+| Live e2e test (`github-e2e`) | GitHub Actions OIDC token from `heatmap-azure.yml` on `main` | either, as a test rider with no data |
+
+Protections: PKCE (S256) everywhere; exact redirect URIs (any port on
+loopback, for native apps); single-use codes that expire in two minutes;
+the sign-in is bound to the browser that started it (a cookie), so a Google
+link someone forwards can't hand them your code; refresh tokens rotate and a
+replayed one revokes the whole chain; removing a rider stops their refresh
+tokens at once and their access tokens within the hour. Registrations that
+never got a token are deleted after a day.
+
+### Google setup (one-time)
+
+1. Run `./setup-google.sh` to print the redirect URI
+   (`https://func-heatmap-auth-*.azurewebsites.net/callback`).
+2. In [Google Cloud](https://console.cloud.google.com/auth/overview), set up
+   the Google Auth Platform on a project: audience *External*, then
+   *Audience → Publish app* (it only asks for `openid email`, which needs no
+   review). *Clients → Create client → Web application*, with that redirect URI.
+3. `./setup-google.sh <client-id>`, and paste the secret when asked. It goes
+   into the sign-in Key Vault, and the client ID into the `GOOGLE_CLIENT_ID`
+   repository variable and app setting.
+
+### Inviting riders
+
+```bash
+./invite.sh friend@example.com           # they sign in with that Google account
+./invite.sh --list
+./invite.sh --remove friend@example.com
+```
+
+Moving from Auth0: `./invite.sh --import` adds every existing heatmap profile
+whose name is an email address, **under its current rider id**, so tracks,
+heatmaps and Garmin keys stay where they are. If someone's Google address
+differs, `./invite.sh <gmail address> <their old id>` (ids: `--list`, or
+`./migrate-uid.sh --list`).
 
 ## Deploy
 
@@ -120,10 +153,8 @@ Node, this creates everything and deploys once from the laptop:
 
 ```bash
 cd heatmap-azure
-AUTH0_DOMAIN=dev-xxxx.us.auth0.com \
-AUTH0_CLIENT_ID=<spa-client-id> \
-AUTH0_AUDIENCE=https://ride-heatmap-api \
-./deploy.sh
+OWNER_EMAIL=you@gmail.com ./deploy.sh
+./setup-google.sh            # then follow "Google setup" above
 ```
 
 `deploy.sh` runs `bootstrap-ci.sh`, which creates both resource groups,
@@ -132,11 +163,23 @@ applies `main.bicep`, creates the two GitHub identities in
 group (`infra/ci-access.bicep`), and sets the `AZURE_*` repository variables.
 `deploy.sh` then publishes the code.
 
-Add `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID` and `AUTH0_AUDIENCE` as repository
-secrets so the what-if preview compares against the real values. CI keeps
-whatever is already set in Azure when they are missing, and fails rather than
-deploying empty values if it can't read them. For a custom MCP domain, set
-the repository variable `MCP_RESOURCE_URL`.
+Repository variables (public values only): `GOOGLE_CLIENT_ID` (set by
+`setup-google.sh`), optionally `SITE_EXTRA_ORIGINS` (comma-separated, e.g. a
+custom domain or `http://localhost:4280`) and `MCP_RESOURCE_URL` (custom MCP
+domain), and `HEATMAP_SITE_URL` (set by `bootstrap-ci.sh`, used by the live
+test). CI keeps what is already set in Azure when `GOOGLE_CLIENT_ID` or
+`MCP_RESOURCE_URL` is empty, and fails rather than deploying empty values if
+it can't read them.
+
+### Live end-to-end test
+
+After every deploy, the `e2e-live` job checks the real stack with no person
+involved: discovery from the MCP URL, client registration, the redirect to
+Google with PKCE, refusal of bad redirects and codes, then test-rider tokens
+on `/mcp` (handshake, tools, `list_rides`, `list_routes`) and on the site API,
+and refusal of tampered or wrong-audience tokens. Run it alone with *Actions →
+heatmap-azure → Run workflow → e2e_only*. The only step it can't do is
+Google's own account picker.
 
 ### Already deployed with the old `deploy.sh`
 
@@ -166,36 +209,24 @@ Re-run `bootstrap-ci.sh` as an Owner, before merging, when a change:
 Otherwise CI is refused the role assignment and the deploy fails at that
 step. Preview locally with `RG=rg-ride-heatmap infra/deploy-infra.sh what-if`.
 
-Invite a rider (creates the Auth0 user if needed, assigns `rider`, and prints a one-time setup link):
-
-```bash
-AUTH0_MGMT_TOKEN=<mgmt-api-token> ./invite.sh friend@example.com
-# or using an Auth0 Machine-to-Machine app:
-AUTH0_M2M_CLIENT_ID=... AUTH0_M2M_CLIENT_SECRET=... ./invite.sh friend@example.com
-```
-
 ### Migrating existing Entra riders
 
-If you have existing riders from the previous Microsoft Entra setup, list their old `uid`s and copy each rider's profile, tracks, heatmaps, and Key Vault secret to their Auth0 `sub` (from Auth0 Dashboard → *User Management → Users*):
-
-```bash
-./migrate-uid.sh --list
-./migrate-uid.sh <old-uid> "<auth0-user-id>"
-```
+Riders from the older Microsoft Entra setup can be moved with
+`./migrate-uid.sh`; after the move, invite them with `./invite.sh <email> <uid>`.
 
 ## MCP connector
 
 A separate, read-only Function App (`func-heatmap-mcp-*`, code in `mcp/`)
 serves a **remote MCP server** at
 `https://<mcp-function-app-host>/mcp`, so a rider can ask Claude, ChatGPT or
-Gemini about their own rides and the planned GPX routes. It signs in with the
-same Auth0 tenant and `rider` role as the heatmap site, and reads only that
-rider's blobs. **How it works** (components, sign-in flow, request handling,
+Gemini about their own rides and the planned GPX routes. It uses the same
+[sign-in service](#sign-in) and allow-list as the heatmap site (Google login),
+and reads only that rider's blobs. **How it works** (components, sign-in flow, request handling,
 protocol versions, data sources): [docs/mcp-architecture.md](docs/mcp-architecture.md).
 
 ```
-Claude / ChatGPT / Gemini ──OAuth (CIMD or DCR, PKCE)──> Auth0 Universal Login
-        │ Authorization: Bearer <access token, aud = MCP URL, roles has "rider">
+Claude / ChatGPT / Gemini ──OAuth (DCR, PKCE)──> sign-in service ──> Google + consent
+        │ Authorization: Bearer <access token, aud = MCP URL, scope rides:read>
         ▼
 MCP Function App  POST /mcp  (Streamable HTTP, stateless JSON; MCP 2026-07-28 + 2024-11-05..2025-11-25)
    mcp/mcp_server.py  tools  →  tracks/<uid>/rides.json, tracks/<uid>/<id>.json,
@@ -231,40 +262,12 @@ show name, date and distance only.
 After adding or editing a GPX file run `python3 heatmap-azure/build_routes.py`
 and commit the result (CI fails if it is stale).
 
-### Auth0 setup for the connector (one-time)
+### Sign-in for the connector
 
-The AI apps register themselves as OAuth clients, so Auth0 has to allow that,
-and has to issue tokens whose audience is the MCP URL. Run
-`./setup-auth0-mcp.sh https://<mcp-function-app-host>/mcp` (Auth0 CLI, `auth0 login`
-first), or in the Auth0 Dashboard:
-
-1. **API for the connector.** *Applications → APIs → Create API*, identifier
-   exactly the MCP URL (`https://<mcp-function-app-host>/mcp`), RS256, *Allow
-   Offline Access* on, one permission `rides:read`. Under its *Settings*, set
-   **Default Permissions for Third-Party Applications** to *User-Delegated
-   Access* with `rides:read`.
-2. **Tenant settings → Advanced.** Turn on **Resource Parameter Compatibility
-   Profile** (the apps send the MCP URL as the OAuth `resource`; this makes it
-   the token audience) and **Dynamic Client Registration (DCR)**, which all
-   three apps use. Leave **Client ID Metadata Document Registration** off unless
-   the tenant is on an Enterprise plan: ChatGPT's CIMD document asks for
-   Private Key JWT, which Auth0 allows only on Enterprise, and with CIMD
-   advertised its sign-in fails with "Unknown client".
-   Each connector attempt registers a new third-party app, and the tenant caps
-   how many it holds: when DCR answers `too_many_entities`, delete the stale
-   ones under *Applications*.
-3. **Promote the login connection to domain level** (*Authentication →
-   Database → Username-Password-Authentication*, or whichever connection riders
-   use → *Promote Connection to Domain Level*). Apps registered through
-   CIMD/DCR are third-party apps and can only use domain-level connections.
-4. Keep **Disable Sign Ups** on, so the open registration endpoint never lets a
-   stranger create an account. DCR does let anyone register an OAuth *client*:
-   leave third-party consent on, prune unknown apps under *Applications* now and
-   then. Keep DCR on: with CIMD off, Claude, ChatGPT and Gemini all register
-   through it, so `ENABLE_DCR=0` only makes sense on an Enterprise tenant with
-   `ENABLE_CIMD=1` (and Gemini then needs a pre-registered client). Only invited riders have the `rider` role, and
-   the server rejects tokens without it. The existing Post-Login Action already
-   adds the role claim to every access token, so nothing changes there.
+Nothing to set up beyond [Google setup](#google-setup-one-time): the sign-in
+service already allows the apps to register themselves and issues tokens for
+the MCP URL. Each app shows a consent screen after Google, naming the app and
+the site it returns to.
 
 ### Deploying the connector
 
@@ -275,11 +278,9 @@ deployed with the old `deploy.sh`*); that run creates the app, and the next
 push to `main` publishes `mcp/`. The connector URL is the `mcpUrl` output
 of the deployment (*Resource group → Deployments → heatmap → Outputs*),
 normally `https://func-heatmap-mcp-*.azurewebsites.net/mcp`.
-Run `setup-auth0-mcp.sh` after that, since it needs the URL.
 
 Using a custom domain in front of the MCP app? Set the repository variable
-`MCP_RESOURCE_URL=https://<custom-host>/mcp` and use that URL as the API
-identifier instead.
+`MCP_RESOURCE_URL=https://<custom-host>/mcp`; it becomes the token audience.
 
 Check it: `curl -i -X POST https://<mcp-function-app-host>/mcp` returns `401` with a
 `WWW-Authenticate: Bearer resource_metadata="…/oauth-protected-resource"`
@@ -288,7 +289,7 @@ header, and that URL returns JSON whose `resource` is the MCP URL.
 ### Adding it to each app
 
 Use the URL `https://<mcp-function-app-host>/mcp` everywhere, and sign in as an
-invited rider when Auth0's login page opens. Leave client ID and secret empty:
+invited rider when Google's page opens, then *Allow*. Leave client ID and secret empty:
 each app registers itself.
 
 - **Claude** (claude.ai web, desktop, mobile once added): *Settings →
@@ -309,13 +310,14 @@ each app registers itself.
   personal Google account (not Workspace), age 18+ in the US, English, and
   Gemini Apps Activity on. Once added it also works in the Gemini mobile app.
 
-These menus move often; the URL plus "sign in through Auth0" is what stays the same.
+These menus move often; the URL plus "sign in with Google" is what stays the same.
 
 ### Local test
 
 ```bash
-pip install -r heatmap-azure/mcp/requirements.txt
-python3 -m unittest discover -s heatmap-azure/tests
+pip install -r heatmap-azure/mcp/requirements.txt -r heatmap-azure/auth/requirements.txt
+python3 -m unittest discover -s heatmap-azure/tests     # includes the full sign-in flow with a fake Google
+(cd heatmap-azure/api && npm ci && node --test 'test/*.test.js')
 ```
 
 ## Notes

@@ -6,10 +6,11 @@
 #   RG=rg-ride-heatmap infra/deploy-infra.sh what-if   # prints the diff
 #   RG=rg-ride-heatmap infra/deploy-infra.sh create    # prints outputs as JSON
 #
-# AUTH0_DOMAIN, AUTH0_CLIENT_ID, AUTH0_AUDIENCE, AUTH0_ROLES_CLAIM and
-# MCP_RESOURCE_URL come from the environment. Any left empty keep the value
-# already set in Azure (create fails if it can't read them; the read-only PR
-# identity can't, so its preview may show those settings as changing).
+# GOOGLE_CLIENT_ID and MCP_RESOURCE_URL come from the environment; left empty,
+# they keep the value already set in Azure (create fails if it can't read them;
+# the read-only PR identity can't, so its preview may show them as changing).
+# SITE_EXTRA_ORIGINS (comma-separated) and GITHUB_REPOSITORY (owner/repo,
+# turns on the live end-to-end test client) come from the environment only.
 # what-if output has Application Insights keys redacted (public CI logs).
 set -euo pipefail
 mode="${1:?usage: deploy-infra.sh what-if|create}"
@@ -21,14 +22,10 @@ cd "$(dirname "$0")"
 # read app settings at all, so a preview carries on without them.
 try() { if [[ "$mode" == what-if ]]; then "$@" 2>/dev/null || true; else "$@"; fi; }
 
-swa=$(az staticwebapp list -g "$RG" --query "[0].name" -o tsv)
-if [[ -n "$swa" ]]; then
-  cfg=$(try az staticwebapp appsettings list -n "$swa" -g "$RG" --query properties -o json)
-  [[ -n "$cfg" ]] || cfg='{}'
-  AUTH0_DOMAIN="${AUTH0_DOMAIN:-$(jq -r '.AUTH0_DOMAIN // ""' <<<"$cfg")}"
-  AUTH0_CLIENT_ID="${AUTH0_CLIENT_ID:-$(jq -r '.AUTH0_CLIENT_ID // ""' <<<"$cfg")}"
-  AUTH0_AUDIENCE="${AUTH0_AUDIENCE:-$(jq -r '.AUTH0_AUDIENCE // ""' <<<"$cfg")}"
-  AUTH0_ROLES_CLAIM="${AUTH0_ROLES_CLAIM:-$(jq -r '.AUTH0_ROLES_CLAIM // ""' <<<"$cfg")}"
+auth=$(az functionapp list -g "$RG" --query "[?contains(name, '-auth-')].name | [0]" -o tsv)
+if [[ -n "$auth" && -z "${GOOGLE_CLIENT_ID:-}" ]]; then
+  GOOGLE_CLIENT_ID=$(try az functionapp config appsettings list -n "$auth" -g "$RG" \
+    --query "[?name=='GOOGLE_CLIENT_ID'].value | [0]" -o tsv)
 fi
 mcp=$(az functionapp list -g "$RG" --query "[?contains(name, '-mcp-')].name | [0]" -o tsv)
 if [[ -n "$mcp" && -z "${MCP_RESOURCE_URL:-}" ]]; then
@@ -37,10 +34,9 @@ if [[ -n "$mcp" && -z "${MCP_RESOURCE_URL:-}" ]]; then
 fi
 
 params=(
-  auth0Domain="${AUTH0_DOMAIN:-}"
-  auth0ClientId="${AUTH0_CLIENT_ID:-}"
-  auth0Audience="${AUTH0_AUDIENCE:-}"
-  auth0RolesClaim="${AUTH0_ROLES_CLAIM:-https://ride-heatmap/roles}"
+  googleClientId="${GOOGLE_CLIENT_ID:-}"
+  siteExtraOrigins="${SITE_EXTRA_ORIGINS:-}"
+  githubRepository="${GITHUB_REPOSITORY:-}"
   mcpResourceUrl="${MCP_RESOURCE_URL:-}"
 )
 
