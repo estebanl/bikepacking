@@ -53,6 +53,8 @@ if [[ "${ENABLE_CIMD:-0}" == "1" ]]; then
     "client_id_metadata_document_dynamic_registration_supported":true}' < /dev/null >/dev/null
 else
   echo "==> Tenant: resource parameter profile (CIMD off; ENABLE_CIMD=1 to turn it on)"
+  # Two calls, in this order: Auth0 rejects turning off client_id_metadata_document_supported
+  # while dynamic CIMD registration is still on, so that must go first.
   auth0 api patch tenants/settings --data '{"resource_parameter_profile":"compatibility",
     "client_id_metadata_document_dynamic_registration_supported":false}' < /dev/null >/dev/null
   auth0 api patch tenants/settings --data '{"client_id_metadata_document_supported":false}' < /dev/null >/dev/null

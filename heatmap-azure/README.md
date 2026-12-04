@@ -260,7 +260,9 @@ first), or in the Auth0 Dashboard:
 4. Keep **Disable Sign Ups** on, so the open registration endpoint never lets a
    stranger create an account. DCR does let anyone register an OAuth *client*:
    leave third-party consent on, prune unknown apps under *Applications* now and
-   then, and switch DCR off (`ENABLE_DCR=0`) once Gemini no longer needs it. Only invited riders have the `rider` role, and
+   then. Keep DCR on: with CIMD off, Claude, ChatGPT and Gemini all register
+   through it, so `ENABLE_DCR=0` only makes sense on an Enterprise tenant with
+   `ENABLE_CIMD=1` (and Gemini then needs a pre-registered client). Only invited riders have the `rider` role, and
    the server rejects tokens without it. The existing Post-Login Action already
    adds the role claim to every access token, so nothing changes there.
 
