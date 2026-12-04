@@ -245,9 +245,14 @@ first), or in the Auth0 Dashboard:
    Access* with `rides:read`.
 2. **Tenant settings → Advanced.** Turn on **Resource Parameter Compatibility
    Profile** (the apps send the MCP URL as the OAuth `resource`; this makes it
-   the token audience), **Client ID Metadata Document Registration** with
-   **Dynamic CIMD Registration** (Claude and ChatGPT prefer this), and
-   **Dynamic Client Registration (DCR)** (Gemini, and the fallback for the others).
+   the token audience) and **Dynamic Client Registration (DCR)**, which all
+   three apps use. Leave **Client ID Metadata Document Registration** off unless
+   the tenant is on an Enterprise plan: ChatGPT's CIMD document asks for
+   Private Key JWT, which Auth0 allows only on Enterprise, and with CIMD
+   advertised its sign-in fails with "Unknown client".
+   Each connector attempt registers a new third-party app, and the tenant caps
+   how many it holds: when DCR answers `too_many_entities`, delete the stale
+   ones under *Applications*.
 3. **Promote the login connection to domain level** (*Authentication →
    Database → Username-Password-Authentication*, or whichever connection riders
    use → *Promote Connection to Domain Level*). Apps registered through
@@ -255,7 +260,9 @@ first), or in the Auth0 Dashboard:
 4. Keep **Disable Sign Ups** on, so the open registration endpoint never lets a
    stranger create an account. DCR does let anyone register an OAuth *client*:
    leave third-party consent on, prune unknown apps under *Applications* now and
-   then, and switch DCR off (`ENABLE_DCR=0`) once Gemini no longer needs it. Only invited riders have the `rider` role, and
+   then. Keep DCR on: with CIMD off, Claude, ChatGPT and Gemini all register
+   through it, so `ENABLE_DCR=0` only makes sense on an Enterprise tenant with
+   `ENABLE_CIMD=1` (and Gemini then needs a pre-registered client). Only invited riders have the `rider` role, and
    the server rejects tokens without it. The existing Post-Login Action already
    adds the role claim to every access token, so nothing changes there.
 
