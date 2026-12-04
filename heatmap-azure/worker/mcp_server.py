@@ -1,12 +1,15 @@
 """Read-only MCP server over a rider's rides and the planned GPX routes.
 
-Transport: MCP Streamable HTTP in stateless mode. Each POST carries one
+Transport: MCP Streamable HTTP in stateless mode, protocol 2026-07-28 plus the
+earlier handshake versions (2024-11-05 .. 2025-11-25). Each POST carries one
 JSON-RPC message and gets one JSON response (no SSE stream, no session id),
 which is what Claude, ChatGPT and Gemini custom connectors all accept.
 
 This module is pure: function_app.py does HTTP and auth, and passes in a
 store object with rides(), track(ride_id) and heatmap_stats(year_key).
 """
+import base64
+import binascii
 import json
 import os
 import re
@@ -15,7 +18,6 @@ from collections import OrderedDict
 import geo
 
 SERVER_INFO = {"name": "bikepacking-rides", "title": "Bikepacking rides", "version": "1.0.0"}
-PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 INSTRUCTIONS = (
     "Read-only access to the signed-in rider's own bike rides (synced daily from Garmin Connect) "
     "and to a catalog of planned bikepacking routes (GPX). Use list_rides / get_ride / ride_stats "
@@ -331,12 +333,54 @@ HANDLERS = {"list_rides": list_rides, "get_ride": get_ride, "ride_stats": ride_s
 
 
 # --------------------------------------------------------------------------- JSON-RPC
+# Two protocol eras are served side by side:
+#   * 2026-07-28 ("modern"): no handshake. Every request carries its protocol
+#     version and client capabilities in params._meta, mirrored in the
+#     MCP-Protocol-Version / Mcp-Method / Mcp-Name headers; clients find the
+#     server's versions with server/discover. Results carry resultType.
+#   * 2024-11-05 .. 2025-11-25 ("handshake"): initialize first, then requests.
+# A request is modern when its params._meta names a protocol version.
+MODERN_VERSIONS = ("2026-07-28",)
+HANDSHAKE_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
+PROTOCOL_VERSIONS = MODERN_VERSIONS + HANDSHAKE_VERSIONS
+META_VERSION = "io.modelcontextprotocol/protocolVersion"
+META_CLIENT_CAPS = "io.modelcontextprotocol/clientCapabilities"
+META_SERVER_INFO = "io.modelcontextprotocol/serverInfo"
+NAME_BEARING = {"tools/call": "name", "prompts/get": "name", "resources/read": "uri"}
+_B64_SENTINEL = re.compile(r"^=\?base64\?(?P<payload>.*)\?=$")
+
+PARSE_ERROR, INVALID_REQUEST, METHOD_NOT_FOUND, INVALID_PARAMS = -32700, -32600, -32601, -32602
+HEADER_MISMATCH, UNSUPPORTED_PROTOCOL_VERSION = -32020, -32022
+# HTTP status for a modern-era JSON-RPC error (handshake-era errors stay 200).
+ERROR_HTTP_STATUS = {PARSE_ERROR: 400, INVALID_REQUEST: 400, INVALID_PARAMS: 400, HEADER_MISMATCH: 400,
+                     UNSUPPORTED_PROTOCOL_VERSION: 400, METHOD_NOT_FOUND: 404}
+CAPABILITIES = {"tools": {"listChanged": False}}
+TOOLS_TTL_MS = 3600 * 1000
+
+
 def _result(mid, result):
     return {"jsonrpc": "2.0", "id": mid, "result": result}
 
 
-def _error(mid, code, message):
-    return {"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": message}}
+def _error(mid, code, message, data=None):
+    err = {"code": code, "message": message}
+    if data is not None:
+        err["data"] = data
+    return {"jsonrpc": "2.0", "id": mid, "error": err}
+
+
+def _header_value(v):
+    """Mcp-Name may be sent as =?base64?<utf-8 base64>?= when the name isn't plain ASCII."""
+    if v is None:
+        return None
+    m = _B64_SENTINEL.fullmatch(v)
+    if not m:
+        return v
+    try:
+        raw = base64.b64decode(m.group("payload"), validate=True)
+        return raw.decode("utf-8") if base64.b64encode(raw).decode() == m.group("payload") else None
+    except (binascii.Error, UnicodeDecodeError):
+        return None
 
 
 def call_tool(store, name, args, log=None):
@@ -355,41 +399,109 @@ def call_tool(store, name, args, log=None):
             "structuredContent": data}
 
 
-def handle(message, store, log=None):
-    """Handle one JSON-RPC message. Returns a response dict, or None for notifications/responses."""
+def _dispatch(method, params, store, log, modern):
+    """Run one request. Returns (result, None) or (None, (code, message))."""
+    if method == "tools/list":
+        result = {"tools": TOOLS}
+        if modern:
+            result.update(ttlMs=TOOLS_TTL_MS, cacheScope="public")
+        return result, None
+    if method == "tools/call":
+        name = params.get("name")
+        args = params.get("arguments") or {}
+        if not isinstance(args, dict):
+            return None, (INVALID_PARAMS, "arguments must be an object")
+        result = call_tool(store, name, args, log)
+        return (result, None) if result is not None else (None, (INVALID_PARAMS, f"Unknown tool: {name}"))
+    if method == "resources/list":
+        return {"resources": []}, None
+    if method == "resources/templates/list":
+        return {"resourceTemplates": []}, None
+    if method == "prompts/list":
+        return {"prompts": []}, None
+    return None, (METHOD_NOT_FOUND, f"Method not found: {method}")
+
+
+def _handle_modern(message, method, mid, params, store, log, headers):
+    meta = params["_meta"]
+    if META_CLIENT_CAPS not in meta:
+        return _error(mid, INVALID_PARAMS, f"params._meta is missing the required envelope key: {META_CLIENT_CAPS}")
+    version = meta[META_VERSION]
+    if headers is not None:
+        if headers.get("mcp-protocol-version") != version:
+            return _error(mid, HEADER_MISMATCH, "MCP-Protocol-Version header does not match params._meta")
+        if headers.get("mcp-method") != method:
+            return _error(mid, HEADER_MISMATCH, "Mcp-Method header does not match the request method")
+        key = NAME_BEARING.get(method)
+        if key and params.get(key) is not None and _header_value(headers.get("mcp-name")) != params.get(key):
+            return _error(mid, HEADER_MISMATCH, f"Mcp-Name header does not match params.{key}")
+    if not isinstance(version, str):
+        return _error(mid, INVALID_PARAMS, "protocol version must be a string")
+    if version not in MODERN_VERSIONS:
+        return _error(mid, UNSUPPORTED_PROTOCOL_VERSION, f"Unsupported protocol version: {version}",
+                      {"supported": list(MODERN_VERSIONS), "requested": version})
+    if "id" not in message:  # the modern core protocol defines no client-to-server notifications
+        return None
+    if method == "server/discover":
+        result = {"supportedVersions": list(MODERN_VERSIONS), "capabilities": CAPABILITIES,
+                  "instructions": INSTRUCTIONS, "ttlMs": TOOLS_TTL_MS, "cacheScope": "public"}
+    else:
+        result, err = _dispatch(method, params, store, log, modern=True)
+        if err:
+            return _error(mid, *err)
+    result = dict(result, resultType="complete")
+    result["_meta"] = dict(result.get("_meta") or {}, **{META_SERVER_INFO: SERVER_INFO})
+    return _result(mid, result)
+
+
+def handle(message, store, log=None, headers=None):
+    """Handle one JSON-RPC message. Returns a response dict, or None for notifications/responses.
+
+    headers: the HTTP request headers with lowercase names, used to check the
+    2026-07-28 routing headers against the body (None skips that check).
+    """
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
-        return _error(None, -32600, "Invalid Request")
+        return _error(None, INVALID_REQUEST, "Invalid Request")
     method, mid = message.get("method"), message.get("id")
     if method is None:                      # a response from the client; nothing to do
         return None
     is_notification = "id" not in message
-    params = message.get("params") or {}
+    params = message.get("params")
+    if params is None:
+        params = {}
     if not isinstance(params, dict):
-        return None if is_notification else _error(mid, -32602, "params must be an object")
+        return None if is_notification else _error(mid, INVALID_PARAMS, "params must be an object")
 
+    if is_modern(message):
+        return _handle_modern(message, method, mid, params, store, log, headers)
+    if method == "server/discover":         # a discover without the envelope: let the client fall back
+        return _error(mid, INVALID_PARAMS, f"server/discover requires params._meta[{META_VERSION!r}]")
+
+    # Handshake era (2024-11-05 .. 2025-11-25).
     if method == "initialize":
         asked = params.get("protocolVersion")
-        version = asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0]
-        result = {"protocolVersion": version, "capabilities": {"tools": {"listChanged": False}},
+        version = asked if asked in HANDSHAKE_VERSIONS else HANDSHAKE_VERSIONS[0]
+        result = {"protocolVersion": version, "capabilities": CAPABILITIES,
                   "serverInfo": SERVER_INFO, "instructions": INSTRUCTIONS}
     elif method == "ping":
         result = {}
-    elif method == "tools/list":
-        result = {"tools": TOOLS}
-    elif method == "tools/call":
-        name = params.get("name")
-        args = params.get("arguments") or {}
-        if not isinstance(args, dict):
-            return _error(mid, -32602, "arguments must be an object")
-        result = call_tool(store, name, args, log)
-        if result is None:
-            return _error(mid, -32602, f"Unknown tool: {name}")
-    elif method in ("resources/list", "resources/templates/list"):
-        result = {"resources": []} if method == "resources/list" else {"resourceTemplates": []}
-    elif method == "prompts/list":
-        result = {"prompts": []}
     elif method.startswith("notifications/"):
         return None
     else:
-        return None if is_notification else _error(mid, -32601, f"Method not found: {method}")
+        result, err = _dispatch(method, params, store, log, modern=False)
+        if err:
+            return None if is_notification else _error(mid, *err)
     return None if is_notification else _result(mid, result)
+
+
+def is_modern(message):
+    params = message.get("params") if isinstance(message, dict) else None
+    meta = params.get("_meta") if isinstance(params, dict) else None
+    return isinstance(meta, dict) and META_VERSION in meta and message.get("method") != "initialize"
+
+
+def http_status(message, response):
+    """HTTP status for handle()'s response: modern-era errors map to 4xx, everything else is 200."""
+    if isinstance(response, dict) and "error" in response and is_modern(message):
+        return ERROR_HTTP_STATUS.get(response["error"]["code"], 200)
+    return 200

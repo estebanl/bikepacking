@@ -59,7 +59,7 @@ class Protocol(unittest.TestCase):
         self.assertEqual(r["protocolVersion"], "2025-06-18")
         self.assertIn("tools", r["capabilities"])
         r = rpc("initialize", {"protocolVersion": "1999-01-01"})["result"]
-        self.assertEqual(r["protocolVersion"], mcp_server.PROTOCOL_VERSIONS[0])
+        self.assertEqual(r["protocolVersion"], "2025-11-25")
 
     def test_notification_has_no_response(self):
         self.assertIsNone(mcp_server.handle({"jsonrpc": "2.0", "method": "notifications/initialized"}, FakeStore()))
@@ -76,6 +76,68 @@ class Protocol(unittest.TestCase):
             self.assertTrue(t["annotations"]["readOnlyHint"])
             self.assertFalse(t["annotations"]["destructiveHint"])
             self.assertEqual(t["inputSchema"]["type"], "object")
+
+
+MODERN_META = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+               "io.modelcontextprotocol/clientCapabilities": {},
+               "io.modelcontextprotocol/clientInfo": {"name": "t", "version": "1"}}
+
+
+def modern(method, params=None, headers="auto", version="2026-07-28", mid=7):
+    p = dict(params or {})
+    p["_meta"] = dict(MODERN_META, **{"io.modelcontextprotocol/protocolVersion": version})
+    msg = {"jsonrpc": "2.0", "id": mid, "method": method, "params": p}
+    if headers == "auto":
+        headers = {"mcp-protocol-version": version, "mcp-method": method}
+        if method == "tools/call":
+            headers["mcp-name"] = p.get("name")
+    return msg, mcp_server.handle(msg, FakeStore(), headers=headers)
+
+
+class ModernProtocol(unittest.TestCase):
+    """Protocol 2026-07-28: no handshake, per-request _meta envelope, routing headers."""
+
+    def test_discover(self):
+        msg, r = modern("server/discover")
+        res = r["result"]
+        self.assertEqual(res["supportedVersions"], ["2026-07-28"])
+        self.assertEqual(res["resultType"], "complete")
+        self.assertIn("tools", res["capabilities"])
+        self.assertEqual(res["_meta"]["io.modelcontextprotocol/serverInfo"]["name"], "bikepacking-rides")
+        self.assertEqual(mcp_server.http_status(msg, r), 200)
+
+    def test_tools_without_initialize(self):
+        _, r = modern("tools/list")
+        self.assertEqual(r["result"]["resultType"], "complete")
+        self.assertEqual(r["result"]["cacheScope"], "public")
+        self.assertGreater(r["result"]["ttlMs"], 0)
+        _, r = modern("tools/call", {"name": "list_rides", "arguments": {"year": 2026}})
+        self.assertEqual(r["result"]["structuredContent"]["total"], 2)
+        self.assertEqual(r["result"]["resultType"], "complete")
+
+    def test_base64_name_header(self):
+        import base64
+        msg = {"name": "list_routes", "arguments": {}}
+        enc = "=?base64?" + base64.b64encode(b"list_routes").decode() + "?="
+        _, r = modern("tools/call", msg, headers={"mcp-protocol-version": "2026-07-28",
+                                                  "mcp-method": "tools/call", "mcp-name": enc})
+        self.assertIn("result", r)
+
+    def test_rejections(self):
+        msg, r = modern("server/discover", version="2027-01-01")
+        self.assertEqual(r["error"]["code"], -32022)
+        self.assertEqual(r["error"]["data"], {"supported": ["2026-07-28"], "requested": "2027-01-01"})
+        self.assertEqual(mcp_server.http_status(msg, r), 400)
+        _, r = modern("tools/call", {"name": "list_rides"},
+                      headers={"mcp-protocol-version": "2026-07-28", "mcp-method": "tools/call", "mcp-name": "get_ride"})
+        self.assertEqual(r["error"]["code"], -32020)
+        _, r = modern("tools/list", headers={"mcp-protocol-version": "2025-11-25", "mcp-method": "tools/list"})
+        self.assertEqual(r["error"]["code"], -32020)
+        msg, r = modern("ping")
+        self.assertEqual(r["error"]["code"], -32601)
+        self.assertEqual(mcp_server.http_status(msg, r), 404)
+        # discover without an envelope is an error, so auto-negotiating clients fall back to initialize
+        self.assertEqual(rpc("server/discover")["error"]["code"], -32602)
 
 
 class Rides(unittest.TestCase):

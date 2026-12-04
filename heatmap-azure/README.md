@@ -137,7 +137,7 @@ rider's blobs.
 Claude / ChatGPT / Gemini ──OAuth (CIMD or DCR, PKCE)──> Auth0 Universal Login
         │ Authorization: Bearer <access token, aud = MCP URL, roles has "rider">
         ▼
-Function App  POST /mcp  (Streamable HTTP, stateless JSON responses)
+Function App  POST /mcp  (Streamable HTTP, stateless JSON; MCP 2026-07-28 + 2024-11-05..2025-11-25)
    worker/mcp_server.py  tools  →  tracks/<uid>/rides.json, tracks/<uid>/<id>.json,
                                    heatmaps/<uid>/<year>.json, worker/routes/*.json
 ```
@@ -149,6 +149,13 @@ Function App  POST /mcp  (Streamable HTTP, stateless JSON responses)
 | `ride_stats` | Totals for a year or all years, per-month or per-year breakdown, longest ride, unique vs repeated road km |
 | `list_routes` | The planned bikepacking routes from `gpx/` (distance, climbing, region, links) |
 | `get_route` | One planned route with its waypoints (services, cautions...) and an optional simplified track |
+
+**Protocol versions.** The server speaks MCP **2026-07-28** (no handshake:
+`server/discover`, the per-request `_meta` envelope, and the
+`MCP-Protocol-Version` / `Mcp-Method` / `Mcp-Name` headers checked against the
+body) and, for clients that haven't moved yet, the `initialize` handshake at
+2025-11-25 back to 2024-11-05. Clients that probe `server/discover` get
+2026-07-28; the others fall back to `initialize` automatically.
 
 All tools are annotated `readOnlyHint: true`, so ChatGPT doesn't ask for a
 confirmation on each call. There are no write tools.

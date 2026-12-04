@@ -82,10 +82,13 @@ def mcp(req: func.HttpRequest) -> func.HttpResponse:
         return func.HttpResponse(json.dumps(mcp_server._error(None, -32700, "Parse error")),
                                  status_code=400, headers=_JSON)
     store = RideStore(uid)
-    if isinstance(body, list):        # JSON-RPC batch (older protocol versions)
-        out = [r for r in (mcp_server.handle(m, store, _mcp_log) for m in body) if r is not None]
+    headers = {k.lower(): v for k, v in req.headers.items()}
+    status = 200
+    if isinstance(body, list):        # JSON-RPC batch (2024-11-05 / 2025-03-26 clients)
+        out = [r for r in (mcp_server.handle(m, store, _mcp_log, headers) for m in body) if r is not None]
     else:
-        out = mcp_server.handle(body, store, _mcp_log)
+        out = mcp_server.handle(body, store, _mcp_log, headers)
+        status = mcp_server.http_status(body, out)
     if not out:
         return func.HttpResponse(status_code=202)
-    return func.HttpResponse(json.dumps(out, separators=(",", ":")), status_code=200, headers=_JSON)
+    return func.HttpResponse(json.dumps(out, separators=(",", ":")), status_code=status, headers=_JSON)
