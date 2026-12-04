@@ -14,21 +14,48 @@ on:
       - 'heatmap-azure/web/**'
       - 'heatmap-azure/api/**'
       - 'heatmap-azure/worker/**'
+      - 'heatmap-azure/mcp/**'
+      - 'heatmap-azure/tests/**'
+      - 'gpx/**'
+      - '.github/workflows/heatmap-azure.yml'
+  pull_request:
+    paths:
+      - 'heatmap-azure/**'
+      - 'gpx/**'
       - '.github/workflows/heatmap-azure.yml'
   workflow_dispatch:
 
 permissions:
-  id-token: write
   contents: read
 
 concurrency:
-  group: heatmap-azure
+  group: heatmap-azure-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  test:
     runs-on: ubuntu-latest
-    if: vars.AZURE_CLIENT_ID != ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: MCP connector tests
+        run: |
+          pip install -r heatmap-azure/mcp/requirements.txt
+          python -m unittest discover -s heatmap-azure/tests -v
+      - name: Route catalog is up to date
+        run: |
+          python heatmap-azure/build_routes.py
+          git diff --exit-code -- heatmap-azure/mcp/routes
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' && vars.AZURE_CLIENT_ID != ''
+    permissions:
+      id-token: write   # Azure OIDC login, deploy job only
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -54,6 +81,14 @@ jobs:
                 "AUTH0_AUDIENCE=$AUTH0_AUDIENCE" \
                 "AUTH0_ROLES_CLAIM=https://ride-heatmap/roles" \
               -o none
+            # The MCP connector verifies tokens from the same Auth0 tenant.
+            if [[ -n "${{ vars.MCP_FUNCTION_APP }}" ]]; then
+              az functionapp config appsettings set \
+                -n "${{ vars.MCP_FUNCTION_APP }}" \
+                -g "${{ vars.AZURE_RESOURCE_GROUP }}" \
+                --settings "AUTH0_DOMAIN=$AUTH0_DOMAIN" "AUTH0_ROLES_CLAIM=https://ride-heatmap/roles" \
+                -o none
+            fi
           fi
 
       - name: Deploy worker (Flex Consumption, remote build)
@@ -61,6 +96,15 @@ jobs:
         with:
           app-name: ${{ vars.HEATMAP_FUNCTION_APP }}
           package: heatmap-azure/worker
+          sku: flexconsumption
+          remote-build: true
+
+      - name: Deploy MCP connector (Flex Consumption, remote build)
+        if: vars.MCP_FUNCTION_APP != ''
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ vars.MCP_FUNCTION_APP }}
+          package: heatmap-azure/mcp
           sku: flexconsumption
           remote-build: true
 

@@ -125,6 +125,133 @@ If you have existing riders from the previous Microsoft Entra setup, list their 
 ./migrate-uid.sh <old-uid> "<auth0-user-id>"
 ```
 
+## MCP connector
+
+A separate, read-only Function App (`func-heatmap-mcp-*`, code in `mcp/`)
+serves a **remote MCP server** at
+`https://<mcp-function-app-host>/mcp`, so a rider can ask Claude, ChatGPT or
+Gemini about their own rides and the planned GPX routes. It signs in with the
+same Auth0 tenant and `rider` role as the heatmap site, and reads only that
+rider's blobs. **How it works** (components, sign-in flow, request handling,
+protocol versions, data sources): [docs/mcp-architecture.md](docs/mcp-architecture.md).
+
+```
+Claude / ChatGPT / Gemini ──OAuth (CIMD or DCR, PKCE)──> Auth0 Universal Login
+        │ Authorization: Bearer <access token, aud = MCP URL, roles has "rider">
+        ▼
+MCP Function App  POST /mcp  (Streamable HTTP, stateless JSON; MCP 2026-07-28 + 2024-11-05..2025-11-25)
+   mcp/mcp_server.py  tools  →  tracks/<uid>/rides.json, tracks/<uid>/<id>.json,
+                                   heatmaps/<uid>/<year>.json, mcp/routes/*.json
+```
+
+| Tool | What it returns |
+|---|---|
+| `list_rides` | Rides filtered by year, date range, text, distance; sorted and paged, with totals |
+| `get_ride` | One ride's summary plus GPS start/end, bounding box, and an optional simplified track |
+| `ride_stats` | Totals for a year or all years, per-month or per-year breakdown, longest ride, unique vs repeated road km |
+| `list_routes` | The planned bikepacking routes from `gpx/` (distance, climbing, region, links) |
+| `get_route` | One planned route with its waypoints (services, cautions...) and an optional simplified track |
+
+**Protocol versions.** The server speaks MCP **2026-07-28** (no handshake:
+`server/discover`, the per-request `_meta` envelope, and the
+`MCP-Protocol-Version` / `Mcp-Method` / `Mcp-Name` headers checked against the
+body) and, for clients that haven't moved yet, the `initialize` handshake at
+2025-11-25 back to 2024-11-05. Clients that probe `server/discover` get
+2026-07-28; the others fall back to `initialize` automatically.
+
+All tools are annotated `readOnlyHint: true`, so ChatGPT doesn't ask for a
+confirmation on each call. There are no write tools.
+
+**Ride fields.** Garmin's activity summary now also lands in `rides.json`
+(start time, moving and elapsed time, elevation gain and loss, average and max
+speed, heart rate, power, calories, location). Rows for a year fill in the next
+time that year syncs: the current year at the next morning run, earlier years
+when "Sync" is pressed for them on the heatmap page. Until then those rides
+show name, date and distance only.
+
+**Planned routes.** `mcp/routes/` is generated from `gpx/` and committed.
+After adding or editing a GPX file run `python3 heatmap-azure/build_routes.py`
+and commit the result (CI fails if it is stale).
+
+### Auth0 setup for the connector (one-time)
+
+The AI apps register themselves as OAuth clients, so Auth0 has to allow that,
+and has to issue tokens whose audience is the MCP URL. Run
+`./setup-auth0-mcp.sh https://<mcp-function-app-host>/mcp` (Auth0 CLI, `auth0 login`
+first), or in the Auth0 Dashboard:
+
+1. **API for the connector.** *Applications → APIs → Create API*, identifier
+   exactly the MCP URL (`https://<mcp-function-app-host>/mcp`), RS256, *Allow
+   Offline Access* on, one permission `rides:read`. Under its *Settings*, set
+   **Default Permissions for Third-Party Applications** to *User-Delegated
+   Access* with `rides:read`.
+2. **Tenant settings → Advanced.** Turn on **Resource Parameter Compatibility
+   Profile** (the apps send the MCP URL as the OAuth `resource`; this makes it
+   the token audience), **Client ID Metadata Document Registration** with
+   **Dynamic CIMD Registration** (Claude and ChatGPT prefer this), and
+   **Dynamic Client Registration (DCR)** (Gemini, and the fallback for the others).
+3. **Promote the login connection to domain level** (*Authentication →
+   Database → Username-Password-Authentication*, or whichever connection riders
+   use → *Promote Connection to Domain Level*). Apps registered through
+   CIMD/DCR are third-party apps and can only use domain-level connections.
+4. Keep **Disable Sign Ups** on, so the open registration endpoint never lets a
+   stranger create an account. DCR does let anyone register an OAuth *client*:
+   leave third-party consent on, prune unknown apps under *Applications* now and
+   then, and switch DCR off (`ENABLE_DCR=0`) once Gemini no longer needs it. Only invited riders have the `rider` role, and
+   the server rejects tokens without it. The existing Post-Login Action already
+   adds the role claim to every access token, so nothing changes there.
+
+### Deploying the connector
+
+The MCP Function App, its storage account and its read-only role assignments
+are new infrastructure, so run `deploy.sh` once after merging (CI's identity
+can't create role assignments). It creates `func-heatmap-mcp-*`, publishes
+`mcp/`, sets the `MCP_FUNCTION_APP` repository variable, and prints the
+connector URL. Run it **before** `setup-auth0-mcp.sh`, which needs that URL.
+After that, pushes to `main` that touch `heatmap-azure/mcp/` deploy the
+connector through the workflow, which also keeps `AUTH0_DOMAIN` set on it.
+
+Using a custom domain in front of the MCP app? Set
+`MCP_RESOURCE_URL=https://<custom-host>/mcp` for `deploy.sh` and use that URL
+as the API identifier instead.
+
+Check it: `curl -i -X POST https://<mcp-function-app-host>/mcp` returns `401` with a
+`WWW-Authenticate: Bearer resource_metadata="…/oauth-protected-resource"`
+header, and that URL returns JSON whose `resource` is the MCP URL.
+
+### Adding it to each app
+
+Use the URL `https://<mcp-function-app-host>/mcp` everywhere, and sign in as an
+invited rider when Auth0's login page opens. Leave client ID and secret empty:
+each app registers itself.
+
+- **Claude** (claude.ai web, desktop, mobile once added): *Settings →
+  Connectors → Add custom connector*, name it "Bikepacking rides", paste the URL,
+  *Add*, then *Connect*. Available on Free (one custom connector), Pro, Max,
+  Team and Enterprise; on Team/Enterprise an owner adds it under *Organization
+  settings → Connectors* first. Claude's callback is
+  `https://claude.ai/api/mcp/auth_callback`; Claude Code works too:
+  `claude mcp add --transport http bikepacking https://<mcp-function-app-host>/mcp`.
+- **ChatGPT** (web): open <https://chatgpt.com/plugins>, *Add → Add custom MCP
+  server*, name, paste the URL, authentication *OAuth*, tick the risk notice,
+  *Create as a plugin*, then sign in. Custom MCP servers need a paid plan
+  (read-only tools like these work on Pro as well as Business/Enterprise/Edu).
+  After changing the tool list, press *Refresh* on the plugin and start a new chat.
+- **Gemini** (gemini.google.com, web only): *Settings → Connected apps → Custom
+  apps → Add a custom app* (the menu may read *Customize → Connectors → + Custom*),
+  paste the URL, *Next*, approve in the browser. As of late 2026 this needs a
+  personal Google account (not Workspace), age 18+ in the US, English, and
+  Gemini Apps Activity on. Once added it also works in the Gemini mobile app.
+
+These menus move often; the URL plus "sign in through Auth0" is what stays the same.
+
+### Local test
+
+```bash
+pip install -r heatmap-azure/mcp/requirements.txt
+python3 -m unittest discover -s heatmap-azure/tests
+```
+
 ## Notes
 
 - **Garmin's terms:** Garmin describes the Personal API as for individuals

@@ -1,0 +1,474 @@
+[
+ {
+  "id": "bt_700",
+  "name": "BT 700",
+  "region": "bt700",
+  "distance_km": 802.0,
+  "elevation_gain_m": 5915,
+  "elevation_loss_m": 5911,
+  "min_elevation_m": 172,
+  "max_elevation_m": 530,
+  "track_points": 17855,
+  "waypoints": 699,
+  "start": {
+   "lat": 43.54045,
+   "lng": -80.5534
+  },
+  "end": {
+   "lat": 43.54059,
+   "lng": -80.55337
+  },
+  "bbox": [
+   -81.49688,
+   43.53482,
+   -79.82069,
+   44.79261
+  ],
+  "gpx_path": "gpx/bt700/bt_700.gpx",
+  "map_page": "routes/bt_700.html",
+  "source_url": "https://ridewithgps.com/routes/52393621"
+ },
+ {
+  "id": "bt_700_trailforks",
+  "name": "BT 700 - Trailforks POIs",
+  "region": "bt700",
+  "track_points": 0,
+  "waypoints": 699,
+  "gpx_path": "gpx/bt700/bt_700_trailforks.gpx"
+ },
+ {
+  "id": "alberta",
+  "name": "Alberta",
+  "region": "canada/alberta",
+  "distance_km": 827.0,
+  "elevation_gain_m": 7817,
+  "elevation_loss_m": 8570,
+  "min_elevation_m": 653,
+  "max_elevation_m": 2103,
+  "track_points": 26606,
+  "waypoints": 494,
+  "start": {
+   "lat": 50.58555,
+   "lng": -115.06951
+  },
+  "end": {
+   "lat": 49.65012,
+   "lng": -110.00364
+  },
+  "bbox": [
+   -115.57688,
+   49.62469,
+   -110.00364,
+   51.20893
+  ],
+  "gpx_path": "gpx/canada/alberta/alberta.gpx",
+  "map_page": "routes/alberta.html",
+  "source_url": "https://ridewithgps.com/routes/42485267"
+ },
+ {
+  "id": "alberta_2",
+  "name": "Alberta 2",
+  "region": "canada/alberta",
+  "distance_km": 803.9,
+  "elevation_gain_m": 7321,
+  "elevation_loss_m": 8067,
+  "min_elevation_m": 653,
+  "max_elevation_m": 2212,
+  "track_points": 23636,
+  "waypoints": 418,
+  "start": {
+   "lat": 50.58558,
+   "lng": -115.06958
+  },
+  "end": {
+   "lat": 49.65246,
+   "lng": -110.00841
+  },
+  "bbox": [
+   -115.57688,
+   49.62466,
+   -110.00841,
+   51.20893
+  ],
+  "gpx_path": "gpx/canada/alberta/alberta_2.gpx",
+  "map_page": "routes/alberta_2.html",
+  "source_url": "https://ridewithgps.com/routes/42437689"
+ },
+ {
+  "id": "bc_part_one",
+  "name": "BC Part One",
+  "region": "canada/bc",
+  "distance_km": 1098.1,
+  "elevation_gain_m": 19098,
+  "elevation_loss_m": 18491,
+  "min_elevation_m": 0,
+  "max_elevation_m": 1274,
+  "track_points": 37365,
+  "waypoints": 925,
+  "start": {
+   "lat": 48.40911,
+   "lng": -123.36919
+  },
+  "end": {
+   "lat": 50.09607,
+   "lng": -120.77268
+  },
+  "bbox": [
+   -125.10937,
+   48.40862,
+   -120.77268,
+   50.89875
+  ],
+  "gpx_path": "gpx/canada/bc/bc_part_one.gpx",
+  "map_page": "routes/bc_part_one.html",
+  "source_url": "https://ridewithgps.com/routes/50004162"
+ },
+ {
+  "id": "bc_part_two",
+  "name": "BC Part Two",
+  "region": "canada/bc",
+  "distance_km": 1179.5,
+  "elevation_gain_m": 17723,
+  "elevation_loss_m": 16651,
+  "min_elevation_m": 340,
+  "max_elevation_m": 2074,
+  "track_points": 37856,
+  "waypoints": 619,
+  "start": {
+   "lat": 50.089909,
+   "lng": -120.768566
+  },
+  "end": {
+   "lat": 50.63649,
+   "lng": -115.10652
+  },
+  "bbox": [
+   -120.92985,
+   49.23302,
+   -114.86965,
+   50.63649
+  ],
+  "gpx_path": "gpx/canada/bc/bc_part_two.gpx",
+  "map_page": "routes/bc_part_two.html",
+  "source_url": "https://ridewithgps.com/routes/50004235"
+ },
+ {
+  "id": "manitoba",
+  "name": "Manitoba",
+  "region": "canada/manitoba",
+  "distance_km": 849.7,
+  "elevation_gain_m": 2258,
+  "elevation_loss_m": 2579,
+  "min_elevation_m": 223,
+  "max_elevation_m": 831,
+  "track_points": 23347,
+  "waypoints": 467,
+  "start": {
+   "lat": 51.65245,
+   "lng": -101.57054
+  },
+  "end": {
+   "lat": 48.99894,
+   "lng": -95.37615
+  },
+  "bbox": [
+   -101.57054,
+   48.99894,
+   -95.37615,
+   51.65512
+  ],
+  "gpx_path": "gpx/canada/manitoba/manitoba.gpx",
+  "map_page": "routes/manitoba.html",
+  "source_url": "https://ridewithgps.com/routes/41644244"
+ },
+ {
+  "id": "new_brunswick",
+  "name": "New Brunswick",
+  "region": "canada/new_brunswick",
+  "distance_km": 968.9,
+  "elevation_gain_m": 9442,
+  "elevation_loss_m": 9437,
+  "min_elevation_m": -1,
+  "max_elevation_m": 573,
+  "track_points": 30461,
+  "waypoints": 501,
+  "start": {
+   "lat": 48.0089,
+   "lng": -66.67914
+  },
+  "end": {
+   "lat": 46.133996,
+   "lng": -63.843898
+  },
+  "bbox": [
+   -67.7278,
+   45.35721,
+   -63.77576,
+   48.01199
+  ],
+  "gpx_path": "gpx/canada/new_brunswick/new_brunswick.gpx",
+  "map_page": "routes/new_brunswick.html",
+  "source_url": "https://ridewithgps.com/routes/42134528"
+ },
+ {
+  "id": "new_brunswick_2",
+  "name": "New Brunswick 2",
+  "region": "canada/new_brunswick",
+  "distance_km": 757.2,
+  "elevation_gain_m": 3359,
+  "elevation_loss_m": 3354,
+  "min_elevation_m": -2,
+  "max_elevation_m": 429,
+  "track_points": 16169,
+  "waypoints": 327,
+  "start": {
+   "lat": 48.0089,
+   "lng": -66.67914
+  },
+  "end": {
+   "lat": 46.133996,
+   "lng": -63.843898
+  },
+  "bbox": [
+   -66.701319,
+   45.93079,
+   -63.77866,
+   48.01199
+  ],
+  "gpx_path": "gpx/canada/new_brunswick/new_brunswick_2.gpx",
+  "map_page": "routes/new_brunswick_2.html",
+  "source_url": "https://ridewithgps.com/routes/41799008"
+ },
+ {
+  "id": "newfoundland",
+  "name": "Newfoundland",
+  "region": "canada/newfoundland",
+  "distance_km": 986.0,
+  "elevation_gain_m": 6532,
+  "elevation_loss_m": 6519,
+  "min_elevation_m": -3,
+  "max_elevation_m": 478,
+  "track_points": 24296,
+  "waypoints": 454,
+  "start": {
+   "lat": 47.58095,
+   "lng": -59.14179
+  },
+  "end": {
+   "lat": 47.52413,
+   "lng": -52.6212
+  },
+  "bbox": [
+   -59.31388,
+   47.38262,
+   -52.6212,
+   49.20649
+  ],
+  "gpx_path": "gpx/canada/newfoundland/newfoundland.gpx",
+  "map_page": "routes/newfoundland.html",
+  "source_url": "https://ridewithgps.com/routes/41867616"
+ },
+ {
+  "id": "newfoundland_viking_trail",
+  "name": "Newfoundland Viking Trail",
+  "region": "canada/newfoundland",
+  "distance_km": 860.8,
+  "elevation_gain_m": 6930,
+  "elevation_loss_m": 6928,
+  "min_elevation_m": -3,
+  "max_elevation_m": 378,
+  "track_points": 26852,
+  "waypoints": 355,
+  "start": {
+   "lat": 47.58107,
+   "lng": -59.14196
+  },
+  "end": {
+   "lat": 51.59613,
+   "lng": -55.53285
+  },
+  "bbox": [
+   -59.31388,
+   47.58044,
+   -55.45554,
+   51.59649
+  ],
+  "gpx_path": "gpx/canada/newfoundland/newfoundland_viking_trail.gpx",
+  "map_page": "routes/newfoundland_viking_trail.html",
+  "source_url": "https://ridewithgps.com/routes/47946068"
+ },
+ {
+  "id": "nova_scotia",
+  "name": "Nova Scotia",
+  "region": "canada/nova_scotia",
+  "distance_km": 805.5,
+  "elevation_gain_m": 8761,
+  "elevation_loss_m": 8761,
+  "min_elevation_m": -1,
+  "max_elevation_m": 490,
+  "track_points": 27140,
+  "waypoints": 497,
+  "start": {
+   "lat": 45.73892,
+   "lng": -62.68833
+  },
+  "end": {
+   "lat": 46.21058,
+   "lng": -60.24366
+  },
+  "bbox": [
+   -62.73069,
+   45.26339,
+   -60.24333,
+   47.02644
+  ],
+  "gpx_path": "gpx/canada/nova_scotia/nova_scotia.gpx",
+  "map_page": "routes/nova_scotia.html",
+  "source_url": "https://ridewithgps.com/routes/41834201"
+ },
+ {
+  "id": "ontario_part_one",
+  "name": "Ontario Part One",
+  "region": "canada/ontario",
+  "distance_km": 861.5,
+  "elevation_gain_m": 4626,
+  "elevation_loss_m": 4525,
+  "min_elevation_m": 172,
+  "max_elevation_m": 522,
+  "track_points": 23227,
+  "waypoints": 726,
+  "start": {
+   "lat": 46.51584,
+   "lng": -84.35732
+  },
+  "end": {
+   "lat": 43.95204,
+   "lng": -79.83452
+  },
+  "bbox": [
+   -84.35732,
+   43.92758,
+   -79.83452,
+   46.5527
+  ],
+  "gpx_path": "gpx/canada/ontario/ontario_part_one.gpx",
+  "map_page": "routes/ontario_part_one.html",
+  "source_url": "https://ridewithgps.com/routes/42225152"
+ },
+ {
+  "id": "ontario_part_two",
+  "name": "Ontario Part Two",
+  "region": "canada/ontario",
+  "distance_km": 676.1,
+  "elevation_gain_m": 4092,
+  "elevation_loss_m": 4339,
+  "min_elevation_m": 40,
+  "max_elevation_m": 406,
+  "track_points": 19076,
+  "waypoints": 537,
+  "start": {
+   "lat": 43.95174,
+   "lng": -79.8346
+  },
+  "end": {
+   "lat": 45.43112,
+   "lng": -75.70712
+  },
+  "bbox": [
+   -79.8346,
+   43.94868,
+   -75.67954,
+   45.43112
+  ],
+  "gpx_path": "gpx/canada/ontario/ontario_part_two.gpx",
+  "map_page": "routes/ontario_part_two.html",
+  "source_url": "https://ridewithgps.com/routes/41809674"
+ },
+ {
+  "id": "prince_edward_island",
+  "name": "Prince Edward Island",
+  "region": "canada/prince_edward_island",
+  "distance_km": 197.4,
+  "elevation_gain_m": 847,
+  "elevation_loss_m": 846,
+  "min_elevation_m": -1,
+  "max_elevation_m": 93,
+  "track_points": 4782,
+  "waypoints": 132,
+  "start": {
+   "lat": 46.169108,
+   "lng": -63.807984
+  },
+  "end": {
+   "lat": 45.954328,
+   "lng": -62.748345
+  },
+  "bbox": [
+   -63.807984,
+   45.94981,
+   -62.74561,
+   46.439243
+  ],
+  "gpx_path": "gpx/canada/prince_edward_island/prince_edward_island.gpx",
+  "map_page": "routes/prince_edward_island.html",
+  "source_url": "https://ridewithgps.com/routes/41792276"
+ },
+ {
+  "id": "quebec_part_two",
+  "name": "Quebec Part Two",
+  "region": "canada/quebec",
+  "distance_km": 1302.6,
+  "elevation_gain_m": 14071,
+  "elevation_loss_m": 14072,
+  "min_elevation_m": -1,
+  "max_elevation_m": 1044,
+  "track_points": 32329,
+  "waypoints": 555,
+  "start": {
+   "lat": 46.81066,
+   "lng": -71.18826
+  },
+  "end": {
+   "lat": 48.01437,
+   "lng": -66.68294
+  },
+  "bbox": [
+   -71.18869,
+   46.46844,
+   -64.206039,
+   48.99287
+  ],
+  "gpx_path": "gpx/canada/quebec/quebec_part_two.gpx",
+  "map_page": "routes/quebec_part_two.html",
+  "source_url": "https://ridewithgps.com/routes/47878987"
+ },
+ {
+  "id": "saskatchewan",
+  "name": "Saskatchewan",
+  "region": "canada/saskatchewan",
+  "distance_km": 1081.3,
+  "elevation_gain_m": 4330,
+  "elevation_loss_m": 4853,
+  "min_elevation_m": 425,
+  "max_elevation_m": 1344,
+  "track_points": 23477,
+  "waypoints": 449,
+  "start": {
+   "lat": 49.65012,
+   "lng": -110.00364
+  },
+  "end": {
+   "lat": 51.65548,
+   "lng": -101.55013
+  },
+  "bbox": [
+   -110.00364,
+   49.48296,
+   -101.55013,
+   51.65548
+  ],
+  "gpx_path": "gpx/canada/saskatchewan/saskatchewan.gpx",
+  "map_page": "routes/saskatchewan.html",
+  "source_url": "https://ridewithgps.com/routes/41631353"
+ }
+]
