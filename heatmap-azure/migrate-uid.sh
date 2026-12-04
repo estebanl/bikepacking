@@ -49,18 +49,15 @@ for k, v in raw.items():
     if k in skip or k.startswith('odata.') or '@' in k or v is None:
         continue
     if isinstance(v, bool):
-        out.extend([f'{k}={str(v).lower()}', f'{k}@odata.type=Edm.Boolean'])
+        out.append(f'{k}={str(v).lower()}@Edm.Boolean')
     elif isinstance(v, int):
-        out.extend([f'{k}={v}', f'{k}@odata.type=Edm.Int64'])
+        out.append(f'{k}={v}@Edm.Int64')
     else:
         out.append(f'{k}={v}')
 print(json.dumps(out))
 PY
 )
-  entity_args=()
-  while IFS= read -r line; do
-    entity_args+=("$line")
-  done < <(jq -r '.[]' <<<"$args")
+  mapfile -t entity_args < <(jq -r '.[]' <<<"$args")
   az storage entity insert --connection-string "$CONN" --table-name profiles \
     --if-exists replace --entity "${entity_args[@]}" -o none
   echo "  [ok] profile row copied"
