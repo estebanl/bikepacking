@@ -131,7 +131,8 @@ The worker also serves a read-only **remote MCP server** at
 `https://<function-app-host>/mcp`, so a rider can ask Claude, ChatGPT or
 Gemini about their own rides and the planned GPX routes. It signs in with the
 same Auth0 tenant and `rider` role as the heatmap site, and reads only that
-rider's blobs.
+rider's blobs. **How it works** (components, sign-in flow, request handling,
+protocol versions, data sources): [docs/mcp-architecture.md](docs/mcp-architecture.md).
 
 ```
 Claude / ChatGPT / Gemini ──OAuth (CIMD or DCR, PKCE)──> Auth0 Universal Login
