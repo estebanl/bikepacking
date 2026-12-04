@@ -52,8 +52,17 @@ Key Vault (RBAC): secret garmin-<uid> per rider + RSA key garmin-wrap
   It lives in Azure (not in git), and it cannot decrypt Garmin keys.
 - **Worker:** uses its managed identity for storage and Key Vault. There are
   no keys in its settings.
-- **CI:** GitHub Actions logs in with OIDC (a federated credential on a
-  user-assigned identity with Contributor on this resource group only). The
+- **CI:** GitHub Actions logs in with OIDC, so there are no Azure secrets in
+  GitHub. Pushes to `main` use a deploy identity with Contributor on the app
+  resource group plus Role Based Access Control Administrator, limited by a
+  condition to assigning the data roles in `infra/roles.json`, and only to
+  the worker's and MCP connector's own managed identities. It can't grant
+  any role to itself, to another identity, or any admin role. Pull requests
+  use a separate read-only identity that can only run a what-if preview,
+  whose output has Application Insights keys redacted because the logs are
+  public. Both identities live in their own resource group
+  (`rg-ride-heatmap-ci`) where CI has no rights, so CI can't add a federated
+  credential to them; an Owner applies `infra/ci-identity.bicep` by hand. The
   Static Web Apps deployment token is fetched and masked at run time.
   Repository variables hold only IDs.
 - **Headers:** a strict Content-Security-Policy (no inline scripts), with
@@ -93,8 +102,21 @@ You can run `./setup-auth0.sh https://<your-swa-hostname>` (requires `auth0 logi
 
 ## Deploy
 
-One time, from a machine with `az` (Owner on the subscription), `func`,
-`gh`, `jq` and Node:
+Infrastructure (`infra/main.bicep`) and code are deployed by
+`.github/workflows/heatmap-azure.yml`:
+
+- **Pull request:** tests, plus a Bicep what-if of `main.bicep` against the
+  live resource group in the job summary (*Actions → run → Summary*).
+- **Push to `main`:** tests, then `main.bicep`, then the worker, MCP connector
+  and site + API.
+
+The only part CI can't do is create its own identities and their roles, so an
+Owner runs that once.
+
+### First time
+
+From a machine with `az` (Owner on the subscription), `func`, `gh`, `jq` and
+Node, this creates everything and deploys once from the laptop:
 
 ```bash
 cd heatmap-azure
@@ -104,9 +126,45 @@ AUTH0_AUDIENCE=https://ride-heatmap-api \
 ./deploy.sh
 ```
 
-After that, pushing changes under `heatmap-azure/` to `main` deploys through
-`.github/workflows/heatmap-azure.yml`. Re-run `deploy.sh` only when
-`infra/main.bicep` changes (existing `AUTH0_*` app settings are preserved if omitted).
+`deploy.sh` runs `bootstrap-ci.sh`, which creates both resource groups,
+applies `main.bicep`, creates the two GitHub identities in
+`rg-ride-heatmap-ci` (`infra/ci-identity.bicep`) with their roles on the app
+group (`infra/ci-access.bicep`), and sets the `AZURE_*` repository variables.
+`deploy.sh` then publishes the code.
+
+Add `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID` and `AUTH0_AUDIENCE` as repository
+secrets so the what-if preview compares against the real values. CI keeps
+whatever is already set in Azure when they are missing, and fails rather than
+deploying empty values if it can't read them. For a custom MCP domain, set
+the repository variable `MCP_RESOURCE_URL`.
+
+### Already deployed with the old `deploy.sh`
+
+Run the bootstrap once as an Owner, from this branch, before merging:
+
+```bash
+cd heatmap-azure && ./bootstrap-ci.sh
+```
+
+It applies `main.bicep` (creating the MCP connector app if it isn't there
+yet), creates the new CI identities in `rg-ride-heatmap-ci`, points
+`AZURE_CLIENT_ID` at the new deploy identity, sets `AZURE_PLAN_CLIENT_ID`,
+and deletes the old `id-heatmap-github-*` identity and its Contributor role
+from `rg-ride-heatmap`. The old `HEATMAP_FUNCTION_APP`, `HEATMAP_SWA_NAME`
+and `MCP_FUNCTION_APP` variables are no longer read (CI takes the names from
+the Bicep outputs) and can be deleted.
+
+### When to run things by hand
+
+Re-run `bootstrap-ci.sh` as an Owner, before merging, when a change:
+
+- assigns a role not yet in `infra/roles.json` (add its ID there),
+- adds or recreates a managed identity that gets roles (a new Function App),
+  since CI may only assign roles to the identities it was bootstrapped with,
+- or edits `infra/ci-identity.bicep` / `infra/ci-access.bicep`.
+
+Otherwise CI is refused the role assignment and the deploy fails at that
+step. Preview locally with `RG=rg-ride-heatmap infra/deploy-infra.sh what-if`.
 
 Invite a rider (creates the Auth0 user if needed, assigns `rider`, and prints a one-time setup link):
 
@@ -203,17 +261,18 @@ first), or in the Auth0 Dashboard:
 
 ### Deploying the connector
 
-The MCP Function App, its storage account and its read-only role assignments
-are new infrastructure, so run `deploy.sh` once after merging (CI's identity
-can't create role assignments). It creates `func-heatmap-mcp-*`, publishes
-`mcp/`, sets the `MCP_FUNCTION_APP` repository variable, and prints the
-connector URL. Run it **before** `setup-auth0-mcp.sh`, which needs that URL.
-After that, pushes to `main` that touch `heatmap-azure/mcp/` deploy the
-connector through the workflow, which also keeps `AUTH0_DOMAIN` set on it.
+The MCP Function App, its storage account and its read-only role
+assignments are in `infra/main.bicep`. Because the app's identity is new,
+CI can't assign its roles until `bootstrap-ci.sh` has run (see *Already
+deployed with the old `deploy.sh`*); that run creates the app, and the next
+push to `main` publishes `mcp/`. The connector URL is the `mcpUrl` output
+of the deployment (*Resource group → Deployments → heatmap → Outputs*),
+normally `https://func-heatmap-mcp-*.azurewebsites.net/mcp`.
+Run `setup-auth0-mcp.sh` after that, since it needs the URL.
 
-Using a custom domain in front of the MCP app? Set
-`MCP_RESOURCE_URL=https://<custom-host>/mcp` for `deploy.sh` and use that URL
-as the API identifier instead.
+Using a custom domain in front of the MCP app? Set the repository variable
+`MCP_RESOURCE_URL=https://<custom-host>/mcp` and use that URL as the API
+identifier instead.
 
 Check it: `curl -i -X POST https://<mcp-function-app-host>/mcp` returns `401` with a
 `WWW-Authenticate: Bearer resource_metadata="…/oauth-protected-resource"`

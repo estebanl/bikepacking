@@ -1,11 +1,15 @@
 name: heatmap-azure
 
-# Deploys the Ride Heatmap worker (Function App) and site + API (Static Web App).
-# No secrets are stored in GitHub: Azure login is OIDC (federated credential on
-# a user-assigned identity, Contributor on the heatmap resource group only), and
-# the Static Web Apps deployment token is read at run time and masked.
-# Infrastructure (infra/main.bicep) is deployed from a laptop with
-# heatmap-azure/deploy.sh because it creates role assignments.
+# Deploys the Ride Heatmap: infrastructure (infra/main.bicep), then the worker
+# and MCP connector (Function Apps) and the site + API (Static Web App).
+#   pull requests : tests, plus a Bicep what-if preview in the job summary
+#                   (read-only identity, same-repo PRs only).
+#   push to main  : tests, then deploy infrastructure and code.
+# No secrets are stored in GitHub for Azure: login is OIDC with federated
+# credentials on two user-assigned identities in their own resource group,
+# from infra/ci-identity.bicep
+# (applied once by an Owner with heatmap-azure/bootstrap-ci.sh). The Static
+# Web Apps deployment token is read at run time and masked.
 
 on:
   push:
@@ -15,6 +19,7 @@ on:
       - 'heatmap-azure/api/**'
       - 'heatmap-azure/worker/**'
       - 'heatmap-azure/mcp/**'
+      - 'heatmap-azure/infra/**'
       - 'heatmap-azure/tests/**'
       - 'gpx/**'
       - '.github/workflows/heatmap-azure.yml'
@@ -49,6 +54,43 @@ jobs:
           python heatmap-azure/build_routes.py
           git diff --exit-code -- heatmap-azure/mcp/routes
 
+  infra-preview:
+    runs-on: ubuntu-latest
+    # Fork PRs get no OIDC token, so only PRs from branches of this repository.
+    if: >-
+      github.event_name == 'pull_request' && vars.AZURE_PLAN_CLIENT_ID != '' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      id-token: write   # Azure OIDC login as the read-only plan identity
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_PLAN_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # PR branch code sees these secrets, which is fine only because they are
+      # public Auth0 SPA values. Don't pass confidential secrets to this job.
+      - name: Bicep what-if
+        env:
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+          AUTH0_DOMAIN: ${{ secrets.AUTH0_DOMAIN }}
+          AUTH0_CLIENT_ID: ${{ secrets.AUTH0_CLIENT_ID }}
+          AUTH0_AUDIENCE: ${{ secrets.AUTH0_AUDIENCE }}
+          MCP_RESOURCE_URL: ${{ vars.MCP_RESOURCE_URL }}
+        run: |
+          set -o pipefail
+          heatmap-azure/infra/deploy-infra.sh what-if | tee what-if.txt
+          {
+            echo '### Infrastructure changes (Bicep what-if)'
+            echo '```'
+            sed 's/\x1b\[[0-9;]*m//g' what-if.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   deploy:
     needs: test
     runs-on: ubuntu-latest
@@ -65,45 +107,36 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Configure Static Web App Auth0 settings
+      # Contributor + RBAC Administrator limited to the roles in infra/roles.json,
+      # for the apps' managed identities only.
+      # AUTH0_* and MCP_RESOURCE_URL left empty keep what is set in Azure.
+      - name: Deploy infrastructure (Bicep)
+        id: infra
         env:
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
           AUTH0_DOMAIN: ${{ secrets.AUTH0_DOMAIN }}
           AUTH0_CLIENT_ID: ${{ secrets.AUTH0_CLIENT_ID }}
           AUTH0_AUDIENCE: ${{ secrets.AUTH0_AUDIENCE }}
+          MCP_RESOURCE_URL: ${{ vars.MCP_RESOURCE_URL }}
         run: |
-          if [[ -n "$AUTH0_DOMAIN" && -n "$AUTH0_CLIENT_ID" && -n "$AUTH0_AUDIENCE" ]]; then
-            az staticwebapp appsettings set \
-              -n "${{ vars.HEATMAP_SWA_NAME }}" \
-              -g "${{ vars.AZURE_RESOURCE_GROUP }}" \
-              --setting-names \
-                "AUTH0_DOMAIN=$AUTH0_DOMAIN" \
-                "AUTH0_CLIENT_ID=$AUTH0_CLIENT_ID" \
-                "AUTH0_AUDIENCE=$AUTH0_AUDIENCE" \
-                "AUTH0_ROLES_CLAIM=https://ride-heatmap/roles" \
-              -o none
-            # The MCP connector verifies tokens from the same Auth0 tenant.
-            if [[ -n "${{ vars.MCP_FUNCTION_APP }}" ]]; then
-              az functionapp config appsettings set \
-                -n "${{ vars.MCP_FUNCTION_APP }}" \
-                -g "${{ vars.AZURE_RESOURCE_GROUP }}" \
-                --settings "AUTH0_DOMAIN=$AUTH0_DOMAIN" "AUTH0_ROLES_CLAIM=https://ride-heatmap/roles" \
-                -o none
-            fi
-          fi
+          out=$(heatmap-azure/infra/deploy-infra.sh create)
+          for k in functionAppName mcpFunctionAppName swaName; do
+            v=$(jq -er ".$k.value" <<<"$out")
+            echo "$k=$v" >> "$GITHUB_OUTPUT"
+          done
 
       - name: Deploy worker (Flex Consumption, remote build)
         uses: Azure/functions-action@v1
         with:
-          app-name: ${{ vars.HEATMAP_FUNCTION_APP }}
+          app-name: ${{ steps.infra.outputs.functionAppName }}
           package: heatmap-azure/worker
           sku: flexconsumption
           remote-build: true
 
       - name: Deploy MCP connector (Flex Consumption, remote build)
-        if: vars.MCP_FUNCTION_APP != ''
         uses: Azure/functions-action@v1
         with:
-          app-name: ${{ vars.MCP_FUNCTION_APP }}
+          app-name: ${{ steps.infra.outputs.mcpFunctionAppName }}
           package: heatmap-azure/mcp
           sku: flexconsumption
           remote-build: true
@@ -111,7 +144,7 @@ jobs:
       - name: Read Static Web Apps deployment token
         id: swa
         run: |
-          token=$(az staticwebapp secrets list -n "${{ vars.HEATMAP_SWA_NAME }}" \
+          token=$(az staticwebapp secrets list -n "${{ steps.infra.outputs.swaName }}" \
             -g "${{ vars.AZURE_RESOURCE_GROUP }}" --query properties.apiKey -o tsv)
           echo "::add-mask::$token"
           echo "token=$token" >> "$GITHUB_OUTPUT"
