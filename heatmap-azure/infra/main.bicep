@@ -182,10 +182,6 @@ resource worker 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'STORAGE_ACCOUNT_NAME', value: storage.name }
         { name: 'KEY_VAULT_URI', value: vault.properties.vaultUri }
         { name: 'WRAP_KEY_NAME', value: wrapKey.name }
-        // MCP connector (worker/mcp_server.py): verifies Auth0 access tokens issued for mcpResourceUrl.
-        { name: 'AUTH0_DOMAIN', value: auth0Domain }
-        { name: 'AUTH0_ROLES_CLAIM', value: auth0RolesClaim }
-        { name: 'MCP_RESOURCE_URL', value: mcpResourceUrl }
       ]
     }
   }
@@ -217,9 +213,87 @@ resource swaSettings 'Microsoft.Web/staticSites/config@2023-12-01' = {
   }
 }
 
+// ---------------------------------------------------------------- MCP connector (separate, read-only)
+// The connector is the only internet-facing HTTP endpoint outside the SWA, so it
+// runs as its own Function App: its identity can only READ the tracks and
+// heatmaps containers, and has no Key Vault, queue or table access. Its Functions
+// host state and code package live in a storage account of its own.
+resource mcpStorage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
+  name: 'st${prefix}mcp${suffix}'
+  location: location
+  tags: tags
+  sku: { name: 'Standard_LRS' }
+  kind: 'StorageV2'
+  properties: {
+    allowBlobPublicAccess: false
+    minimumTlsVersion: 'TLS1_2'
+    supportsHttpsTrafficOnly: true
+    allowSharedKeyAccess: false
+  }
+}
+
+resource mcpBlobSvc 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
+  parent: mcpStorage
+  name: 'default'
+}
+
+resource mcpDeployContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  parent: mcpBlobSvc
+  name: 'deployment'
+  properties: { publicAccess: 'None' }
+}
+
+resource mcpPlan 'Microsoft.Web/serverfarms@2024-04-01' = {
+  name: 'plan-${prefix}-mcp-${suffix}'
+  location: location
+  tags: tags
+  kind: 'functionapp'
+  sku: { name: 'FC1', tier: 'FlexConsumption' }
+  properties: { reserved: true }
+}
+
+resource mcpApp 'Microsoft.Web/sites@2024-04-01' = {
+  name: 'func-${prefix}-mcp-${suffix}'
+  location: location
+  tags: tags
+  kind: 'functionapp,linux'
+  identity: { type: 'SystemAssigned' }
+  properties: {
+    serverFarmId: mcpPlan.id
+    httpsOnly: true
+    functionAppConfig: {
+      deployment: {
+        storage: {
+          type: 'blobContainer'
+          value: '${mcpStorage.properties.primaryEndpoints.blob}deployment'
+          authentication: { type: 'SystemAssignedIdentity' }
+        }
+      }
+      scaleAndConcurrency: {
+        maximumInstanceCount: 10
+        instanceMemoryMB: 512
+      }
+      runtime: { name: 'python', version: '3.12' }
+    }
+    siteConfig: {
+      minTlsVersion: '1.2'
+      ftpsState: 'Disabled'
+      appSettings: [
+        { name: 'AzureWebJobsStorage__accountName', value: mcpStorage.name }
+        { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: insights.properties.ConnectionString }
+        { name: 'STORAGE_ACCOUNT_NAME', value: storage.name }
+        { name: 'AUTH0_DOMAIN', value: auth0Domain }
+        { name: 'AUTH0_ROLES_CLAIM', value: auth0RolesClaim }
+        { name: 'MCP_RESOURCE_URL', value: mcpResourceUrl }
+      ]
+    }
+  }
+}
+
 // ---------------------------------------------------------------- RBAC for the worker identity
 var roles = {
   blobOwner: 'b7e6dc6d-f1e8-4753-8033-0f276bb0955b'        // Storage Blob Data Owner
+  blobReader: '2a2b9908-6ea1-4ae2-8e65-a410df84e7d1'       // Storage Blob Data Reader
   queueContributor: '974c5e8b-45b9-4653-ba55-5f855dd0fb88' // Storage Queue Data Contributor
   tableContributor: '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3' // Storage Table Data Contributor
   kvSecretsOfficer: 'b86a8fe4-44ce-4948-aee5-eccb2c155cd7' // Key Vault Secrets Officer
@@ -246,6 +320,29 @@ resource vaultRoles 'Microsoft.Authorization/roleAssignments@2022-04-01' = [for 
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', r)
   }
 }]
+
+// ---------------------------------------------------------------- RBAC for the MCP identity
+// Read-only, and only on the two containers the tools read.
+resource mcpReadRoles 'Microsoft.Authorization/roleAssignments@2022-04-01' = [for c in ['tracks', 'heatmaps']: {
+  scope: containers[indexOf(['deployment', 'tracks', 'heatmaps', 'config'], c)]
+  name: guid(storage.id, c, mcpApp.id, roles.blobReader)
+  properties: {
+    principalId: mcpApp.identity.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.blobReader)
+  }
+}]
+
+// Its own host storage (leases, keys, code package): blob owner there only.
+resource mcpHostRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: mcpStorage
+  name: guid(mcpStorage.id, mcpApp.id, roles.blobOwner)
+  properties: {
+    principalId: mcpApp.identity.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.blobOwner)
+  }
+}
 
 // ---------------------------------------------------------------- GitHub Actions OIDC identity
 resource github 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
@@ -278,7 +375,8 @@ resource githubRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 output swaName string = swa.name
 output swaHostname string = swa.properties.defaultHostname
 output functionAppName string = worker.name
-output mcpUrl string = empty(mcpResourceUrl) ? 'https://${worker.properties.defaultHostName}/mcp' : mcpResourceUrl
+output mcpFunctionAppName string = mcpApp.name
+output mcpUrl string = empty(mcpResourceUrl) ? 'https://${mcpApp.properties.defaultHostName}/mcp' : mcpResourceUrl
 output storageName string = storage.name
 output keyVaultName string = vault.name
 output githubClientId string = github.properties.clientId

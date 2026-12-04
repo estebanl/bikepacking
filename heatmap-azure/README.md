@@ -127,8 +127,9 @@ If you have existing riders from the previous Microsoft Entra setup, list their 
 
 ## MCP connector
 
-The worker also serves a read-only **remote MCP server** at
-`https://<function-app-host>/mcp`, so a rider can ask Claude, ChatGPT or
+A separate, read-only Function App (`func-heatmap-mcp-*`, code in `mcp/`)
+serves a **remote MCP server** at
+`https://<mcp-function-app-host>/mcp`, so a rider can ask Claude, ChatGPT or
 Gemini about their own rides and the planned GPX routes. It signs in with the
 same Auth0 tenant and `rider` role as the heatmap site, and reads only that
 rider's blobs. **How it works** (components, sign-in flow, request handling,
@@ -138,9 +139,9 @@ protocol versions, data sources): [docs/mcp-architecture.md](docs/mcp-architectu
 Claude / ChatGPT / Gemini ──OAuth (CIMD or DCR, PKCE)──> Auth0 Universal Login
         │ Authorization: Bearer <access token, aud = MCP URL, roles has "rider">
         ▼
-Function App  POST /mcp  (Streamable HTTP, stateless JSON; MCP 2026-07-28 + 2024-11-05..2025-11-25)
-   worker/mcp_server.py  tools  →  tracks/<uid>/rides.json, tracks/<uid>/<id>.json,
-                                   heatmaps/<uid>/<year>.json, worker/routes/*.json
+MCP Function App  POST /mcp  (Streamable HTTP, stateless JSON; MCP 2026-07-28 + 2024-11-05..2025-11-25)
+   mcp/mcp_server.py  tools  →  tracks/<uid>/rides.json, tracks/<uid>/<id>.json,
+                                   heatmaps/<uid>/<year>.json, mcp/routes/*.json
 ```
 
 | Tool | What it returns |
@@ -168,7 +169,7 @@ time that year syncs: the current year at the next morning run, earlier years
 when "Sync" is pressed for them on the heatmap page. Until then those rides
 show name, date and distance only.
 
-**Planned routes.** `worker/routes/` is generated from `gpx/` and committed.
+**Planned routes.** `mcp/routes/` is generated from `gpx/` and committed.
 After adding or editing a GPX file run `python3 heatmap-azure/build_routes.py`
 and commit the result (CI fails if it is stale).
 
@@ -176,11 +177,11 @@ and commit the result (CI fails if it is stale).
 
 The AI apps register themselves as OAuth clients, so Auth0 has to allow that,
 and has to issue tokens whose audience is the MCP URL. Run
-`./setup-auth0-mcp.sh https://<function-app-host>/mcp` (Auth0 CLI, `auth0 login`
+`./setup-auth0-mcp.sh https://<mcp-function-app-host>/mcp` (Auth0 CLI, `auth0 login`
 first), or in the Auth0 Dashboard:
 
 1. **API for the connector.** *Applications → APIs → Create API*, identifier
-   exactly the MCP URL (`https://<function-app-host>/mcp`), RS256, *Allow
+   exactly the MCP URL (`https://<mcp-function-app-host>/mcp`), RS256, *Allow
    Offline Access* on, one permission `rides:read`. Under its *Settings*, set
    **Default Permissions for Third-Party Applications** to *User-Delegated
    Access* with `rides:read`.
@@ -200,19 +201,27 @@ first), or in the Auth0 Dashboard:
    the server rejects tokens without it. The existing Post-Login Action already
    adds the role claim to every access token, so nothing changes there.
 
-Then make sure the worker knows the tenant: pushing to `main` sets
-`AUTH0_DOMAIN` on the Function App from the existing `AUTH0_DOMAIN` secret (or
-re-run `deploy.sh`). Using a custom domain in front of the Function App? Set
+### Deploying the connector
+
+The MCP Function App, its storage account and its read-only role assignments
+are new infrastructure, so run `deploy.sh` once after merging (CI's identity
+can't create role assignments). It creates `func-heatmap-mcp-*`, publishes
+`mcp/`, sets the `MCP_FUNCTION_APP` repository variable, and prints the
+connector URL. Run it **before** `setup-auth0-mcp.sh`, which needs that URL.
+After that, pushes to `main` that touch `heatmap-azure/mcp/` deploy the
+connector through the workflow, which also keeps `AUTH0_DOMAIN` set on it.
+
+Using a custom domain in front of the MCP app? Set
 `MCP_RESOURCE_URL=https://<custom-host>/mcp` for `deploy.sh` and use that URL
 as the API identifier instead.
 
-Check it: `curl -i -X POST https://<function-app-host>/mcp` returns `401` with a
+Check it: `curl -i -X POST https://<mcp-function-app-host>/mcp` returns `401` with a
 `WWW-Authenticate: Bearer resource_metadata="…/oauth-protected-resource"`
 header, and that URL returns JSON whose `resource` is the MCP URL.
 
 ### Adding it to each app
 
-Use the URL `https://<function-app-host>/mcp` everywhere, and sign in as an
+Use the URL `https://<mcp-function-app-host>/mcp` everywhere, and sign in as an
 invited rider when Auth0's login page opens. Leave client ID and secret empty:
 each app registers itself.
 
@@ -222,7 +231,7 @@ each app registers itself.
   Team and Enterprise; on Team/Enterprise an owner adds it under *Organization
   settings → Connectors* first. Claude's callback is
   `https://claude.ai/api/mcp/auth_callback`; Claude Code works too:
-  `claude mcp add --transport http bikepacking https://<function-app-host>/mcp`.
+  `claude mcp add --transport http bikepacking https://<mcp-function-app-host>/mcp`.
 - **ChatGPT** (web): open <https://chatgpt.com/plugins>, *Add → Add custom MCP
   server*, name, paste the URL, authentication *OAuth*, tick the risk notice,
   *Create as a plugin*, then sign in. Custom MCP servers need a paid plan

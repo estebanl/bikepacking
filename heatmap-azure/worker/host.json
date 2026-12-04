@@ -2,22 +2,10 @@
   "version": "2.0",
   "functionTimeout": "00:30:00",
   "logging": {
-    "applicationInsights": {
-      "samplingSettings": {
-        "isEnabled": true,
-        "excludedTypes": "Request"
-      }
-    }
+    "applicationInsights": { "samplingSettings": { "isEnabled": true, "excludedTypes": "Request" } }
   },
   "extensions": {
-    "queues": {
-      "maxDequeueCount": 3,
-      "batchSize": 1,
-      "visibilityTimeout": "00:01:00"
-    },
-    "http": {
-      "routePrefix": ""
-    }
+    "queues": { "maxDequeueCount": 3, "batchSize": 1, "visibilityTimeout": "00:01:00" }
   },
   "extensionBundle": {
     "id": "Microsoft.Azure.Functions.ExtensionBundle",

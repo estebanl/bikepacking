@@ -26,10 +26,10 @@ if [[ -n "$existing_swa" ]]; then
   AUTH0_AUDIENCE="${AUTH0_AUDIENCE:-$(jq -r '.AUTH0_AUDIENCE // ""' <<<"$existing_cfg")}"
   AUTH0_ROLES_CLAIM="${AUTH0_ROLES_CLAIM:-$(jq -r '.AUTH0_ROLES_CLAIM // "https://ride-heatmap/roles"' <<<"$existing_cfg")}"
 fi
-# Same for a custom MCP connector URL on the worker.
-existing_func=$(az functionapp list -g "$RG" --query "[0].name" -o tsv 2>/dev/null || true)
-if [[ -n "$existing_func" && -z "${MCP_RESOURCE_URL:-}" ]]; then
-  MCP_RESOURCE_URL=$(az functionapp config appsettings list -n "$existing_func" -g "$RG" \
+# Same for a custom MCP connector URL on the MCP Function App.
+existing_mcp=$(az functionapp list -g "$RG" --query "[?contains(name, '-mcp-')].name | [0]" -o tsv 2>/dev/null || true)
+if [[ -n "$existing_mcp" && -z "${MCP_RESOURCE_URL:-}" ]]; then
+  MCP_RESOURCE_URL=$(az functionapp config appsettings list -n "$existing_mcp" -g "$RG" \
     --query "[?name=='MCP_RESOURCE_URL'].value | [0]" -o tsv 2>/dev/null || true)
 fi
 out=$(az deployment group create -g "$RG" -n heatmap -f infra/main.bicep \
@@ -41,7 +41,7 @@ out=$(az deployment group create -g "$RG" -n heatmap -f infra/main.bicep \
      mcpResourceUrl="${MCP_RESOURCE_URL:-}" \
   --query properties.outputs -o json)
 o() { jq -r ".$1.value" <<<"$out"; }
-SWA=$(o swaName); HOST=$(o swaHostname); FUNC=$(o functionAppName); ST=$(o storageName)
+SWA=$(o swaName); HOST=$(o swaHostname); FUNC=$(o functionAppName); ST=$(o storageName); MCP_FUNC=$(o mcpFunctionAppName)
 
 echo "==> GitHub Actions variables on $REPO (IDs only, no secrets)"
 gh variable set AZURE_CLIENT_ID       -R "$REPO" -b "$(o githubClientId)"
@@ -50,9 +50,13 @@ gh variable set AZURE_SUBSCRIPTION_ID -R "$REPO" -b "$(o subscriptionId)"
 gh variable set AZURE_RESOURCE_GROUP  -R "$REPO" -b "$RG"
 gh variable set HEATMAP_FUNCTION_APP  -R "$REPO" -b "$FUNC"
 gh variable set HEATMAP_SWA_NAME      -R "$REPO" -b "$SWA"
+gh variable set MCP_FUNCTION_APP      -R "$REPO" -b "$MCP_FUNC"
 
 echo "==> worker -> $FUNC"
 (cd worker && func azure functionapp publish "$FUNC" --python)
+
+echo "==> MCP connector -> $MCP_FUNC"
+(cd mcp && func azure functionapp publish "$MCP_FUNC" --python)
 
 echo "==> ask the worker to publish the Key Vault wrap key"
 az storage message put --account-name "$ST" --auth-mode key --queue-name jobs \

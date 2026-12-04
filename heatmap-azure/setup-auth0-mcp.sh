@@ -4,7 +4,7 @@
 # access tokens for the MCP URL. Re-runnable. Uses the Auth0 CLI
 # (https://auth0.github.io/auth0-cli/), logged in with `auth0 login`.
 #
-#   ./setup-auth0-mcp.sh https://<function-app-host>/mcp [connection-name]
+#   ./setup-auth0-mcp.sh https://<mcp-function-app-host>/mcp [connection-name]
 #
 # It:
 #   1. creates an API whose identifier is the MCP URL (RS256, offline access, scope rides:read)
@@ -16,7 +16,7 @@
 # Sign-ups stay as they are: keep "Disable Sign Ups" on so only invited riders get in.
 set -euo pipefail
 
-MCP_URL="${1:?usage: setup-auth0-mcp.sh https://<function-app-host>/mcp [connection-name]}"
+MCP_URL="${1:?usage: setup-auth0-mcp.sh https://<mcp-function-app-host>/mcp [connection-name]}"
 MCP_URL="${MCP_URL%/}"
 CONNECTION="${2:-Username-Password-Authentication}"
 command -v auth0 >/dev/null || { echo "Install the Auth0 CLI first: https://auth0.github.io/auth0-cli/" >&2; exit 1; }

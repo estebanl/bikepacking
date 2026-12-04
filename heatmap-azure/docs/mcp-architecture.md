@@ -1,8 +1,9 @@
 # MCP connector: architecture and how it works
 
 The MCP connector lets an AI app (Claude, ChatGPT, Gemini) read a rider's own
-rides and the planned GPX routes. It is a **remote MCP server** that runs inside
-the existing heatmap worker Function App and serves one endpoint, `/mcp`.
+rides and the planned GPX routes. It is a **remote MCP server** that runs as
+its own small Function App (`func-heatmap-mcp-*`, code in `mcp/`) with
+read-only access to the riders' data, and serves one endpoint, `/mcp`.
 
 This page covers the components, the sign-in flow, what happens on a request,
 how protocol versions are negotiated, and where the data comes from. Setup
@@ -22,15 +23,18 @@ flowchart LR
     REG[Client registration<br/>CIMD / DCR]
     TOK[Token endpoint<br/>aud = MCP URL]
   end
-  subgraph Func["Function App func-heatmap-* (Python 3.12, Flex Consumption)"]
+  subgraph Func["MCP Function App func-heatmap-mcp-* (Python 3.12, Flex Consumption)"]
     FA[function_app.py<br/>HTTP routes]
     AU[mcp_auth.py<br/>token checks]
     MS[mcp_server.py<br/>JSON-RPC + tools]
     RS[ride_store.py<br/>blob reads]
     RT[(routes/*.json<br/>bundled catalog)]
+  end
+  subgraph Worker["Worker Function App func-heatmap-* (no HTTP)"]
     JB[jobs.py<br/>daily Garmin sync]
   end
-  ST[(Storage account<br/>tracks/ · heatmaps/)]
+  ST[(Heatmap storage<br/>tracks/ · heatmaps/)]
+  KV[(Key Vault<br/>Garmin keys)]
   GA[Garmin Connect<br/>Personal API]
 
   Apps -- "1 discover auth" --> FA
@@ -40,24 +44,39 @@ flowchart LR
   MS --> RS --> ST
   MS --> RT
   GA --> JB --> ST
+  KV --- JB
 ```
 
 | Piece | File | Role |
 |---|---|---|
-| HTTP routes | `worker/function_app.py` | `POST /mcp`, plus `GET /oauth-protected-resource` and `GET /.well-known/oauth-protected-resource/*` (RFC 9728 metadata). `host.json` sets an empty route prefix so these sit at the root. |
-| Token checks | `worker/mcp_auth.py` | Validates the Auth0 access token and turns its `sub` into the rider's storage id. Builds the metadata document and the `WWW-Authenticate` challenge. |
-| Protocol + tools | `worker/mcp_server.py` | Pure Python, no I/O of its own. Parses one JSON-RPC message, routes it by protocol era, runs a tool, builds the response. |
-| Data access | `worker/ride_store.py` | Reads one rider's blobs with the Function App's managed identity. Read-only. |
-| Route catalog | `worker/routes/*.json` | Generated from `gpx/` by `build_routes.py` and deployed with the code. |
-| Geometry | `worker/geo.py` | Haversine distance, bounding box, Douglas-Peucker track simplification. |
+| HTTP routes | `mcp/function_app.py` | `POST /mcp`, plus `GET /oauth-protected-resource` and `GET /.well-known/oauth-protected-resource/*` (RFC 9728 metadata). `host.json` sets an empty route prefix so these sit at the root. |
+| Token checks | `mcp/mcp_auth.py` | Validates the Auth0 access token and turns its `sub` into the rider's storage id. Builds the metadata document and the `WWW-Authenticate` challenge. |
+| Protocol + tools | `mcp/mcp_server.py` | Pure Python, no I/O of its own. Parses one JSON-RPC message, routes it by protocol era, runs a tool, builds the response. |
+| Data access | `mcp/ride_store.py` | Reads one rider's blobs with the MCP app's managed identity (Storage Blob Data Reader on `tracks` and `heatmaps` only). |
+| Route catalog | `mcp/routes/*.json` | Generated from `gpx/` by `build_routes.py` and deployed with the code. |
+| Geometry | `mcp/geo.py` | Haversine distance, bounding box, Douglas-Peucker track simplification. |
 | Ride sync | `worker/jobs.py` | Existing daily Garmin sync. Now also stores each ride's summary fields (time, climbing, speed, HR, power) in `rides.json`. |
 
-**Why the Function App and not the Static Web App API?** Azure Static Web
+**Why a Function App and not the Static Web App API?** Azure Static Web
 Apps overwrites the `Authorization` header before it reaches its managed
 functions (which is why the heatmap site sends `X-Auth-Token`). MCP clients
-always send `Authorization: Bearer …`, so the endpoint has to live on the
-Function App, which receives the header untouched. It also already has the
-managed identity with read access to storage, so no new secrets are needed.
+always send `Authorization: Bearer …`, which a Function App receives untouched.
+
+**Why its own Function App and not the worker?** The worker holds Key Vault
+Secrets Officer (the Garmin keys), Crypto User, and owner rights on every
+rider's blobs, queues and tables, and it has no HTTP endpoints. Putting an
+internet-facing endpoint on it would put any future bug in the MCP code next to
+all of that. The MCP app instead has:
+
+| | Worker | MCP app |
+|---|---|---|
+| HTTP endpoints | none | `/mcp` + metadata |
+| Heatmap storage | Blob Data Owner, Queue + Table Contributor | Blob Data **Reader**, on `tracks` and `heatmaps` only |
+| Key Vault | Secrets Officer, Crypto User | none |
+| Functions host storage | the heatmap account | its own account (`stheatmapmcp*`, shared keys off) |
+
+Flex Consumption bills per execution and has no idle cost, so the second app is
+effectively free. It shares Application Insights with the rest of the stack.
 
 **Stateless by design.** Each POST carries one JSON-RPC message and gets one
 JSON response. There are no sessions (`Mcp-Session-Id`), no SSE stream, and no
@@ -201,8 +220,8 @@ prompt.
 | `list_rides` | `tracks/<uid>/rides.json` | Filters by year, date range, name or location text, distance. Sorts by date, distance or climbing. Pages with `limit`/`offset` (max 200). Returns totals for the whole filtered set. |
 | `get_ride` | `rides.json` + `tracks/<uid>/<rideId>.json` | Adds GPS distance, start/end, bounding box, loop detection. `include_track` returns a Douglas-Peucker simplified `[lng, lat]` track (≤ `max_points`, default 300). |
 | `ride_stats` | `rides.json` + `heatmaps/<uid>/<year\|all>.json` | Totals, longest and most-climbing ride, per-month or per-year breakdown. `roads` gives unique vs repeated km from the heatmap build. |
-| `list_routes` | `worker/routes/index.json` | Planned routes: distance, climbing (5 m hysteresis), min/max elevation, region, start/end, links to the GPX file, map page and RideWithGPS. |
-| `get_route` | `worker/routes/<id>.json` | Waypoints (filterable by type or name, e.g. `danger`, `camp`) and an optional simplified track from the stored 1,500-point copy. |
+| `list_routes` | `mcp/routes/index.json` | Planned routes: distance, climbing (5 m hysteresis), min/max elevation, region, start/end, links to the GPX file, map page and RideWithGPS. |
+| `get_route` | `mcp/routes/<id>.json` | Waypoints (filterable by type or name, e.g. `danger`, `camp`) and an optional simplified track from the stored 1,500-point copy. |
 
 **Ride data.** `jobs.py` writes `rides.json` during the daily Garmin sync
 (11:00 UTC) and on demand. Each row has `id`, `name`, `date`, `km`, and now
@@ -219,7 +238,7 @@ regenerates it, and CI fails if it is out of date with `gpx/`.
 
 ## Security summary
 
-- **Read-only.** No tool writes anything. The Function App identity's existing storage roles are unchanged.
+- **Read-only, least privilege.** No tool writes anything, and the MCP app's identity couldn't if one tried: it can only read the `tracks` and `heatmaps` containers, and has no Key Vault, queue or table access. The worker, which holds the Garmin keys, still has no HTTP surface.
 - **Per-rider isolation.** The uid comes only from the verified token. Ride ids must be numeric and route ids must match a catalog entry, so arguments can't build other blob paths.
 - **Invite-only.** Open client registration lets any app *ask* to connect, but a person still needs an Auth0 account (sign-ups off), the `rider` role and the `rides:read` scope to get a usable token.
 - **Open registration, on purpose.** Dynamic Client Registration exposes an unauthenticated `POST /oidc/register` on the tenant, so anyone can create third-party clients (clutter, or a look-alike consent screen). Gemini needs it today; Claude and ChatGPT use CIMD instead. Mitigations: Auth0 always shows a consent screen for third-party clients (leave it on), review *Applications* now and then and delete clients you don't recognise, and once Gemini works without it re-run `ENABLE_DCR=0 ./setup-auth0-mcp.sh …` and turn the DCR toggle off (Gemini can then use a pre-registered client id/secret under its *Advanced* options).
@@ -229,7 +248,7 @@ regenerates it, and CI fails if it is out of date with `gpx/`.
 
 ## Configuration
 
-| Setting (Function App) | Default | Meaning |
+| Setting (MCP Function App) | Default | Meaning |
 |---|---|---|
 | `AUTH0_DOMAIN` | from deploy / workflow | Tenant that issues tokens |
 | `MCP_RESOURCE_URL` | `https://$WEBSITE_HOSTNAME/mcp` | The MCP URL. Also the token audience and the Auth0 API identifier |

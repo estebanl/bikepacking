@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Build the planned-route catalog the MCP server serves (worker/routes/).
+"""Build the planned-route catalog the MCP server serves (mcp/routes/).
 
 Reads every GPX file under gpx/ and writes:
-  worker/routes/index.json   one summary row per route (no tracks)
-  worker/routes/<id>.json    summary + waypoints + a simplified track
+  mcp/routes/index.json   one summary row per route (no tracks)
+  mcp/routes/<id>.json    summary + waypoints + a simplified track
 
 Run it from anywhere after adding or changing a GPX file, and commit the output:
   python3 heatmap-azure/build_routes.py
@@ -18,11 +18,11 @@ import xml.etree.ElementTree as ET
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 GPX_DIR = os.path.join(ROOT, "gpx")
-OUT_DIR = os.path.join(HERE, "worker", "routes")
+OUT_DIR = os.path.join(HERE, "mcp", "routes")
 TRACK_POINTS = 1500          # stored track size; get_route simplifies further on request
 CLIMB_HYSTERESIS_M = 5       # ignore elevation wiggles smaller than this
 
-sys.path.insert(0, os.path.join(HERE, "worker"))
+sys.path.insert(0, os.path.join(HERE, "mcp"))
 from geo import haversine_km, simplify  # noqa: E402
 
 
