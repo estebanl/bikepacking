@@ -26,12 +26,19 @@ if [[ -n "$existing_swa" ]]; then
   AUTH0_AUDIENCE="${AUTH0_AUDIENCE:-$(jq -r '.AUTH0_AUDIENCE // ""' <<<"$existing_cfg")}"
   AUTH0_ROLES_CLAIM="${AUTH0_ROLES_CLAIM:-$(jq -r '.AUTH0_ROLES_CLAIM // "https://ride-heatmap/roles"' <<<"$existing_cfg")}"
 fi
+# Same for a custom MCP connector URL on the worker.
+existing_func=$(az functionapp list -g "$RG" --query "[0].name" -o tsv 2>/dev/null || true)
+if [[ -n "$existing_func" && -z "${MCP_RESOURCE_URL:-}" ]]; then
+  MCP_RESOURCE_URL=$(az functionapp config appsettings list -n "$existing_func" -g "$RG" \
+    --query "[?name=='MCP_RESOURCE_URL'].value | [0]" -o tsv 2>/dev/null || true)
+fi
 out=$(az deployment group create -g "$RG" -n heatmap -f infra/main.bicep \
   -p githubRepo="$REPO" \
      auth0Domain="${AUTH0_DOMAIN:-}" \
      auth0ClientId="${AUTH0_CLIENT_ID:-}" \
      auth0Audience="${AUTH0_AUDIENCE:-}" \
      auth0RolesClaim="${AUTH0_ROLES_CLAIM:-https://ride-heatmap/roles}" \
+     mcpResourceUrl="${MCP_RESOURCE_URL:-}" \
   --query properties.outputs -o json)
 o() { jq -r ".$1.value" <<<"$out"; }
 SWA=$(o swaName); HOST=$(o swaHostname); FUNC=$(o functionAppName); ST=$(o storageName)
@@ -65,3 +72,4 @@ fi
 
 echo
 echo "Done: https://$HOST"
+echo "MCP connector URL: $(o mcpUrl)   (see README, MCP connector)"

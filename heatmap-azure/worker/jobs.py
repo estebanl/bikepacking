@@ -244,11 +244,30 @@ def _sync_tracks(uid, access_token, start_date, end_date):
             cached.add(aid)
             new += 1
             time.sleep(0.3)
-    rides = [{"id": str(a["activityId"]), "name": a.get("activityName") or "Ride",
-              "date": a["startTimeLocal"][:10], "km": round((a.get("distance") or 0) / 1000, 1)}
-             for a in rides]
+    rides = [_ride_summary(a) for a in rides]
     rides.sort(key=lambda r: r["date"], reverse=True)
     return rides, new, len(acts)
+
+
+def _ride_summary(a):
+    """The rides.json row for one Garmin activity. The extra fields feed the MCP connector."""
+    def num(key, scale=1.0, digits=0):
+        v = a.get(key)
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            return None
+        v = round(v * scale, digits)
+        return int(v) if digits == 0 else v
+    row = {"id": str(a["activityId"]), "name": a.get("activityName") or "Ride",
+           "date": a["startTimeLocal"][:10], "km": round((a.get("distance") or 0) / 1000, 1),
+           "start": a.get("startTimeLocal"),
+           "type": (a.get("activityType") or {}).get("typeKey"),
+           "location": a.get("locationName"),
+           "moving_s": num("movingDuration"), "elapsed_s": num("elapsedDuration") or num("duration"),
+           "elev_gain_m": num("elevationGain"), "elev_loss_m": num("elevationLoss"),
+           "avg_kmh": num("averageSpeed", 3.6, 1), "max_kmh": num("maxSpeed", 3.6, 1),
+           "avg_hr": num("averageHR"), "max_hr": num("maxHR"),
+           "avg_power": num("avgPower"), "calories": num("calories")}
+    return {k: v for k, v in row.items() if v is not None}
 
 
 def _load_rides_cache(uid):

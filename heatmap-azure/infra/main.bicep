@@ -36,6 +36,9 @@ param auth0Audience string = ''
 @description('Custom JWT claim name for roles (must match the Auth0 Post-Login Action).')
 param auth0RolesClaim string = 'https://ride-heatmap/roles'
 
+@description('Public URL of the MCP connector endpoint (the Auth0 API identifier for it). Empty = https://<function-app-host>/mcp.')
+param mcpResourceUrl string = ''
+
 param prefix string = 'heatmap'
 
 var suffix = take(uniqueString(resourceGroup().id), 6)
@@ -179,6 +182,10 @@ resource worker 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'STORAGE_ACCOUNT_NAME', value: storage.name }
         { name: 'KEY_VAULT_URI', value: vault.properties.vaultUri }
         { name: 'WRAP_KEY_NAME', value: wrapKey.name }
+        // MCP connector (worker/mcp_server.py): verifies Auth0 access tokens issued for mcpResourceUrl.
+        { name: 'AUTH0_DOMAIN', value: auth0Domain }
+        { name: 'AUTH0_ROLES_CLAIM', value: auth0RolesClaim }
+        { name: 'MCP_RESOURCE_URL', value: mcpResourceUrl }
       ]
     }
   }
@@ -271,6 +278,7 @@ resource githubRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 output swaName string = swa.name
 output swaHostname string = swa.properties.defaultHostname
 output functionAppName string = worker.name
+output mcpUrl string = empty(mcpResourceUrl) ? 'https://${worker.properties.defaultHostName}/mcp' : mcpResourceUrl
 output storageName string = storage.name
 output keyVaultName string = vault.name
 output githubClientId string = github.properties.clientId

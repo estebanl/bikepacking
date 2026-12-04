@@ -14,6 +14,13 @@ on:
       - 'heatmap-azure/web/**'
       - 'heatmap-azure/api/**'
       - 'heatmap-azure/worker/**'
+      - 'heatmap-azure/tests/**'
+      - 'gpx/**'
+      - '.github/workflows/heatmap-azure.yml'
+  pull_request:
+    paths:
+      - 'heatmap-azure/**'
+      - 'gpx/**'
       - '.github/workflows/heatmap-azure.yml'
   workflow_dispatch:
 
@@ -22,13 +29,30 @@ permissions:
   contents: read
 
 concurrency:
-  group: heatmap-azure
+  group: heatmap-azure-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  test:
     runs-on: ubuntu-latest
-    if: vars.AZURE_CLIENT_ID != ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: MCP connector tests
+        run: |
+          pip install "PyJWT[crypto]>=2.8"
+          python -m unittest discover -s heatmap-azure/tests -v
+      - name: Route catalog is up to date
+        run: |
+          python heatmap-azure/build_routes.py
+          git diff --exit-code -- heatmap-azure/worker/routes
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' && vars.AZURE_CLIENT_ID != ''
     steps:
       - uses: actions/checkout@v4
 
@@ -53,6 +77,12 @@ jobs:
                 "AUTH0_CLIENT_ID=$AUTH0_CLIENT_ID" \
                 "AUTH0_AUDIENCE=$AUTH0_AUDIENCE" \
                 "AUTH0_ROLES_CLAIM=https://ride-heatmap/roles" \
+              -o none
+            # The worker's MCP connector verifies tokens from the same Auth0 tenant.
+            az functionapp config appsettings set \
+              -n "${{ vars.HEATMAP_FUNCTION_APP }}" \
+              -g "${{ vars.AZURE_RESOURCE_GROUP }}" \
+              --settings "AUTH0_DOMAIN=$AUTH0_DOMAIN" "AUTH0_ROLES_CLAIM=https://ride-heatmap/roles" \
               -o none
           fi
 

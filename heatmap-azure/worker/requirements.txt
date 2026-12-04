@@ -7,3 +7,4 @@ azure-keyvault-keys
 cryptography
 fitdecode
 garmin-connect-personal-api-python
+PyJWT[crypto]>=2.8

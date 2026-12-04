@@ -20,3 +20,72 @@ def morning_refresh(timer: func.TimerRequest) -> None:
 @app.queue_trigger(arg_name="msg", queue_name="jobs", connection="AzureWebJobsStorage")
 def job(msg: func.QueueMessage) -> None:
     jobs.handle(json.loads(msg.get_body()))
+
+
+# ------------------------------------------------------------------ MCP connector
+# Remote MCP server (Streamable HTTP, stateless JSON) over the signed-in rider's
+# rides and the planned-route catalog. See mcp_server.py and README "MCP connector".
+import mcp_auth          # noqa: E402
+import mcp_server        # noqa: E402
+from ride_store import RideStore  # noqa: E402
+
+_mcp_log = logging.getLogger("mcp")
+_JSON = {"Content-Type": "application/json", "Cache-Control": "no-store"}
+_PRM_PATH = "oauth-protected-resource"
+
+
+def _metadata_url(req: func.HttpRequest) -> str:
+    cfg = mcp_auth.config()
+    base = cfg["resource"].rsplit("/mcp", 1)[0] if cfg["resource"].endswith("/mcp") else cfg["resource"]
+    return f"{base}/{_PRM_PATH}"
+
+
+def _prm(req: func.HttpRequest) -> func.HttpResponse:
+    cfg = mcp_auth.config()
+    if not cfg["domain"] or not cfg["resource"]:
+        return func.HttpResponse(json.dumps({"error": "not configured"}), status_code=503, headers=_JSON)
+    return func.HttpResponse(json.dumps(mcp_auth.protected_resource_metadata(cfg)), status_code=200,
+                             headers={"Content-Type": "application/json", "Cache-Control": "public, max-age=300",
+                                      "Access-Control-Allow-Origin": "*"})
+
+
+# The client finds this through the WWW-Authenticate header on a 401. The
+# .well-known paths are the RFC 9728 fallbacks clients probe without one.
+@app.route(route=_PRM_PATH, methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)
+def mcp_resource_metadata(req: func.HttpRequest) -> func.HttpResponse:
+    return _prm(req)
+
+
+@app.route(route=".well-known/oauth-protected-resource/{*rest}", methods=["GET"],
+           auth_level=func.AuthLevel.ANONYMOUS)
+def mcp_resource_metadata_wellknown(req: func.HttpRequest) -> func.HttpResponse:
+    return _prm(req)
+
+
+@app.route(route="mcp", methods=["GET", "POST", "DELETE"], auth_level=func.AuthLevel.ANONYMOUS)
+def mcp(req: func.HttpRequest) -> func.HttpResponse:
+    cfg = mcp_auth.config()
+    try:
+        uid = mcp_auth.verify(req.headers.get("Authorization"), cfg)
+    except mcp_auth.AuthError as e:
+        headers = dict(_JSON)
+        if e.status in (401, 403):
+            headers["WWW-Authenticate"] = mcp_auth.www_authenticate(cfg, _metadata_url(req), e)
+        return func.HttpResponse(json.dumps({"error": e.error or "unauthorized", "error_description": e.description}),
+                                 status_code=e.status, headers=headers)
+    if req.method != "POST":
+        # Stateless server: no server-to-client SSE stream and no sessions to delete.
+        return func.HttpResponse(status_code=405, headers={"Allow": "POST"})
+    try:
+        body = json.loads(req.get_body() or b"null")
+    except ValueError:
+        return func.HttpResponse(json.dumps(mcp_server._error(None, -32700, "Parse error")),
+                                 status_code=400, headers=_JSON)
+    store = RideStore(uid)
+    if isinstance(body, list):        # JSON-RPC batch (older protocol versions)
+        out = [r for r in (mcp_server.handle(m, store, _mcp_log) for m in body) if r is not None]
+    else:
+        out = mcp_server.handle(body, store, _mcp_log)
+    if not out:
+        return func.HttpResponse(status_code=202)
+    return func.HttpResponse(json.dumps(out, separators=(",", ":")), status_code=200, headers=_JSON)
