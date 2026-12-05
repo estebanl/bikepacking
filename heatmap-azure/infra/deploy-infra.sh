@@ -35,7 +35,7 @@ fi
 
 params=(
   googleClientId="${GOOGLE_CLIENT_ID:-}"
-  siteExtraOrigins="${SITE_EXTRA_ORIGINS:-}"
+  siteExtraOrigins="${SITE_EXTRA_ORIGINS:-https://heatmap.estebanlopez.ca}"
   githubRepository="${GITHUB_REPOSITORY:-}"
   mcpResourceUrl="${MCP_RESOURCE_URL:-}"
 )

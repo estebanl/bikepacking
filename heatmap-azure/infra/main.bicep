@@ -25,7 +25,7 @@ param swaLocation string = 'eastus2'
 param googleClientId string = ''
 
 @description('Extra site origins allowed to sign in, comma-separated (custom domain, http://localhost:4280 for local runs).')
-param siteExtraOrigins string = ''
+param siteExtraOrigins string = 'https://heatmap.estebanlopez.ca'
 
 @description('owner/repo whose heatmap-azure.yml workflow on main may get test-rider tokens for the live end-to-end test. Empty = off.')
 param githubRepository string = ''
