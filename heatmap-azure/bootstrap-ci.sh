@@ -22,7 +22,7 @@ az group create -n "$RG" -l "$LOCATION" -o none
 az group create -n "$CI_RG" -l "$LOCATION" -o none
 
 echo "==> infrastructure (main.bicep)"
-out=$(infra/deploy-infra.sh create)
+out=$(GITHUB_REPOSITORY="${GITHUB_REPOSITORY:-$REPO}" infra/deploy-infra.sh create)
 params=$(mktemp)
 trap 'rm -f "$params"' EXIT
 jq --arg repo "$REPO" --arg rg "$RG" '{
@@ -46,6 +46,8 @@ gh variable set AZURE_PLAN_CLIENT_ID  -R "$REPO" -b "$(o planClientId)"
 gh variable set AZURE_TENANT_ID       -R "$REPO" -b "$(o tenantId)"
 gh variable set AZURE_SUBSCRIPTION_ID -R "$REPO" -b "$(o subscriptionId)"
 gh variable set AZURE_RESOURCE_GROUP  -R "$REPO" -b "$RG"
+# Public URL only; lets the live end-to-end test run on its own (workflow_dispatch, e2e_only).
+gh variable set HEATMAP_SITE_URL      -R "$REPO" -b "https://$(jq -er .swaHostname.value <<<"$out")"
 
 # Before CI identities moved to $CI_RG, main.bicep created one in $RG, where
 # Contributor could edit its federated credentials. Remove it and its roles.

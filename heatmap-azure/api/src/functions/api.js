@@ -5,17 +5,17 @@ const { authConfig, principal, json, enqueue, getProfile, mergeProfile, blobs, e
 const REFRESH_COOLDOWN_MS = 10 * 60 * 1000;
 const BUSY = new Set(['pending', 'syncing', 'deleting']);
 
-// GET: public Auth0 client configuration (non-secret IDs from SWA app settings).
+// GET: public sign-in configuration (non-secret values from SWA app settings).
 app.http('config', {
   methods: ['GET'],
   authLevel: 'anonymous',
   route: 'config',
   handler: async () => {
-    const { domain, clientId, audience } = authConfig();
-    if (!domain || !clientId || !audience) {
-      return json(503, { error: 'Auth0 is not configured.' });
+    const { issuer, clientId, audience, mcpUrl } = authConfig();
+    if (!issuer || !audience) {
+      return json(503, { error: 'Sign-in is not configured.' });
     }
-    return json(200, { domain, clientId, audience });
+    return json(200, { issuer, clientId, audience, mcpUrl });
   },
 });
 

@@ -1,15 +1,15 @@
 """Bearer-token checks for the MCP endpoint (OAuth 2.1 resource server).
 
-Auth0 is the authorization server, the same tenant the heatmap site uses.
-MCP clients (Claude, ChatGPT, Gemini) register themselves with Auth0 through
-Client ID Metadata Documents or Dynamic Client Registration, send the rider
-through Auth0 Universal Login, and call /mcp with the access token. This
-module verifies that token: RS256 signature against the tenant JWKS, issuer,
-audience (the MCP server URL), expiry, the rides:read scope, and the
-"rider" role that the existing Post-Login Action puts in the token.
+The authorization server is the stack's own sign-in service (auth/), whose
+only login is Google. MCP clients (Claude, ChatGPT, Gemini) register with it
+through Dynamic Client Registration, send the rider through Google and a
+consent screen, and call /mcp with the access token. This module verifies
+that token: RS256 signature against the sign-in service's JWKS, issuer,
+audience (the MCP server URL), expiry and the rides:read scope. Tokens are
+only issued to riders on the allow-list, and `sub` is the rider's storage uid.
 """
-import hashlib
 import json
+import re
 import os
 import threading
 import time
@@ -18,25 +18,23 @@ import urllib.request
 import jwt
 
 REQUIRED_SCOPE_DEFAULT = "rides:read"
-JWKS_TIMEOUT_S = 5          # outbound call to Auth0 on a cache miss
+JWKS_TIMEOUT_S = 5          # outbound call to the sign-in service on a cache miss
 JWKS_COOLDOWN_S = 60        # at most one refetch per minute, whatever kids attackers send
 JWKS_MAX_AGE_S = 3600       # refresh known keys hourly
 _jwks = {}
+UID_RE = re.compile(r"^[0-9a-f]{32}$")
 
 
 def config():
-    domain = os.environ.get("AUTH0_DOMAIN", "").strip()
-    domain = domain.removeprefix("https://").removeprefix("http://").rstrip("/")
+    issuer = os.environ.get("AUTH_ISSUER", "").strip().rstrip("/")
     host = os.environ.get("WEBSITE_HOSTNAME", "").strip()
     resource = os.environ.get("MCP_RESOURCE_URL", "").strip().rstrip("/") or (f"https://{host}/mcp" if host else "")
     extra = [a.strip().rstrip("/") for a in os.environ.get("MCP_EXTRA_AUDIENCES", "").split(",") if a.strip()]
     # Empty settings fall back to the defaults: a blank value can never switch a check off.
     return {
-        "domain": domain,
+        "issuer": issuer,
         "resource": resource,
         "audiences": [a for a in [resource, *extra] if a],
-        "roles_claim": os.environ.get("AUTH0_ROLES_CLAIM", "").strip() or "https://ride-heatmap/roles",
-        "role": os.environ.get("MCP_REQUIRED_ROLE", "").strip() or "rider",
         "scope": os.environ.get("MCP_REQUIRED_SCOPE", "").strip() or REQUIRED_SCOPE_DEFAULT,
     }
 
@@ -45,17 +43,12 @@ def protected_resource_metadata(cfg):
     """RFC 9728 document. `resource` must equal the URL users paste into the client."""
     return {
         "resource": cfg["resource"],
-        "authorization_servers": [f"https://{cfg['domain']}/"],
-        "scopes_supported": [cfg.get("scope", REQUIRED_SCOPE_DEFAULT), "openid", "profile", "email", "offline_access"],
+        "authorization_servers": [cfg["issuer"]],
+        "scopes_supported": [cfg.get("scope", REQUIRED_SCOPE_DEFAULT), "offline_access"],
         "bearer_methods_supported": ["header"],
         "resource_name": "Bikepacking rides",
         "resource_documentation": "https://github.com/estebanl/bikepacking/tree/main/heatmap-azure#mcp-connector",
     }
-
-
-def uid_for(sub):
-    # Same opaque id the heatmap API derives (api/src/lib.js), so a rider sees their own data.
-    return hashlib.sha256(f"auth0:{sub}".encode()).hexdigest()[:32]
 
 
 class AuthError(Exception):
@@ -105,39 +98,35 @@ class JwksCache:
         return self._keys[kid]
 
 
-def _jwk_client(domain):
-    if domain not in _jwks:
-        _jwks[domain] = JwksCache(f"https://{domain}/.well-known/jwks.json")
-    return _jwks[domain]
+def _jwk_client(issuer):
+    if issuer not in _jwks:
+        _jwks[issuer] = JwksCache(f"{issuer}/jwks")
+    return _jwks[issuer]
 
 
 def verify(authorization, cfg, jwk_client=None):
     """Return the rider's uid for a valid `Authorization: Bearer` header, else raise AuthError."""
-    if not cfg["domain"] or not cfg["audiences"]:
-        raise AuthError(503, "server_error", "The MCP server is not configured (AUTH0_DOMAIN / MCP_RESOURCE_URL).")
+    if not cfg["issuer"] or not cfg["audiences"]:
+        raise AuthError(503, "server_error", "The MCP server is not configured (AUTH_ISSUER / MCP_RESOURCE_URL).")
     scheme, _, token = (authorization or "").strip().partition(" ")
     if scheme.lower() != "bearer" or not token.strip():
         raise AuthError(401, None, "Sign in required.")
     token = token.strip()
     try:
-        key = (jwk_client or _jwk_client(cfg["domain"])).get_signing_key_from_jwt(token).key
+        key = (jwk_client or _jwk_client(cfg["issuer"])).get_signing_key_from_jwt(token).key
         claims = jwt.decode(token, key, algorithms=["RS256"], audience=cfg["audiences"],
-                            issuer=f"https://{cfg['domain']}/", options={"require": ["exp", "sub", "aud", "iss"]},
+                            issuer=cfg["issuer"], options={"require": ["exp", "sub", "aud", "iss"]},
                             leeway=30)
     except jwt.PyJWTError:
         raise AuthError(401, "invalid_token", "The access token is invalid or expired.")
     sub = claims.get("sub")
-    if not isinstance(sub, str) or not sub.strip():
-        raise AuthError(401, "invalid_token", "The access token has no subject.")
+    if not isinstance(sub, str) or not UID_RE.match(sub):
+        raise AuthError(401, "invalid_token", "The access token has no valid subject.")
     scopes = claims.get("scope")
     if not isinstance(scopes, str) or cfg["scope"] not in scopes.split():
         # The client can fix this by asking for the scope, so say which one (RFC 6750 step-up).
         raise AuthError(403, "insufficient_scope", f"The token needs the {cfg['scope']} scope.")
-    roles = claims.get(cfg["roles_claim"])
-    if not isinstance(roles, list) or cfg["role"] not in roles:
-        # Not an OAuth problem: signing in again won't add the role, so no challenge is sent.
-        raise AuthError(403, None, "An invitation (the rider role) is required.")
-    return uid_for(sub)
+    return sub
 
 
 def www_authenticate(cfg, metadata_url, err=None):

@@ -18,11 +18,12 @@ flowchart LR
     G[ChatGPT]
     M[Gemini]
   end
-  subgraph Auth0["Auth0 tenant (existing)"]
-    UL[Universal Login<br/>rider role]
-    REG[Client registration<br/>CIMD / DCR]
-    TOK[Token endpoint<br/>aud = MCP URL]
+  subgraph Auth["Sign-in service func-heatmap-auth-* (auth/)"]
+    REG[POST /register<br/>DCR]
+    AZ["/authorize → Google<br/>riders allow-list + consent"]
+    TOK["/token<br/>aud = MCP URL, signed in Key Vault"]
   end
+  GO[Google<br/>the only login]
   subgraph Func["MCP Function App func-heatmap-mcp-* (Python 3.12, Flex Consumption)"]
     FA[function_app.py<br/>HTTP routes]
     AU[mcp_auth.py<br/>token checks]
@@ -38,7 +39,8 @@ flowchart LR
   GA[Garmin Connect<br/>Personal API]
 
   Apps -- "1 discover auth" --> FA
-  Apps -- "2 register + sign in" --> Auth0
+  Apps -- "2 register + sign in" --> Auth
+  AZ --> GO
   Apps -- "3 POST /mcp + Bearer token" --> FA
   FA --> AU --> MS
   MS --> RS --> ST
@@ -50,7 +52,7 @@ flowchart LR
 | Piece | File | Role |
 |---|---|---|
 | HTTP routes | `mcp/function_app.py` | `POST /mcp`, plus `GET /oauth-protected-resource` and `GET /.well-known/oauth-protected-resource/*` (RFC 9728 metadata). `host.json` sets an empty route prefix so these sit at the root. |
-| Token checks | `mcp/mcp_auth.py` | Validates the Auth0 access token and turns its `sub` into the rider's storage id. Builds the metadata document and the `WWW-Authenticate` challenge. |
+| Token checks | `mcp/mcp_auth.py` | Validates the sign-in service's access token; its `sub` is the rider's storage id. Builds the metadata document and the `WWW-Authenticate` challenge. |
 | Protocol + tools | `mcp/mcp_server.py` | Pure Python, no I/O of its own. Parses one JSON-RPC message, routes it by protocol era, runs a tool, builds the response. |
 | Data access | `mcp/ride_store.py` | Reads one rider's blobs with the MCP app's managed identity (Storage Blob Data Reader on `tracks` and `heatmaps` only). |
 | Route catalog | `mcp/routes/*.json` | Generated from `gpx/` by `build_routes.py` and deployed with the code. |
@@ -91,36 +93,39 @@ sequenceDiagram
   actor R as Rider
   participant A as AI app
   participant F as /mcp (Function App)
-  participant O as Auth0
+  participant O as Sign-in service
+  participant G as Google
   A->>F: POST /mcp (no token)
   F-->>A: 401 WWW-Authenticate: Bearer resource_metadata=".../oauth-protected-resource"
   A->>F: GET /oauth-protected-resource
-  F-->>A: { resource: MCP URL, authorization_servers: [Auth0 tenant] }
-  A->>O: GET /.well-known/openid-configuration
-  A->>O: register client (CIMD client_id URL, or DCR POST /oidc/register)
-  A->>R: open Auth0 Universal Login (PKCE, resource = MCP URL)
-  R->>O: sign in as an invited rider
-  O-->>A: authorization code → access + refresh token (aud = MCP URL, roles claim)
+  F-->>A: { resource: MCP URL, authorization_servers: [sign-in service] }
+  A->>O: GET /.well-known/oauth-authorization-server
+  A->>O: POST /register (Dynamic Client Registration)
+  A->>R: open /authorize (PKCE, resource = MCP URL)
+  O->>G: redirect (openid email, PKCE, select_account)
+  R->>G: pick their Google account
+  G-->>O: /callback: verified email, checked against the riders list
+  O->>R: consent screen: app name + where it returns
+  R->>O: Allow
+  O-->>A: authorization code → access + refresh token (aud = MCP URL, scope rides:read)
   A->>F: POST /mcp, Authorization: Bearer <token>
 ```
 
 1. The app has only the URL. Its first request gets a **401** whose
    `WWW-Authenticate` header points to the **protected resource metadata**.
-   That document names the MCP URL as the `resource` and the Auth0 tenant as
-   the only authorization server.
-2. The app reads Auth0's discovery document and **registers itself**: with a
-   Client ID Metadata Document (Claude and ChatGPT prefer this) or with
-   Dynamic Client Registration (Gemini, and the fallback). Auth0 treats these
-   as third-party apps, which is why the login connection has to be promoted
-   to domain level.
-3. The rider signs in through **Auth0 Universal Login**. Sign-ups are off,
-   so only existing (invited) accounts can sign in.
-4. The app sends `resource=<MCP URL>`. With the tenant's **Resource
-   Parameter Compatibility Profile** on, Auth0 issues the access token with
-   that URL as its audience. The existing Post-Login Action adds the
-   `https://ride-heatmap/roles` claim, as it does for the heatmap site.
-5. The app stores the tokens and refreshes them on its own. From then on
-   every call carries `Authorization: Bearer <token>`.
+   That document names the MCP URL as the `resource` and the sign-in service
+   as the only authorization server.
+2. The app reads the sign-in service's metadata and **registers itself**
+   with Dynamic Client Registration (Claude, ChatGPT and Gemini all support
+   it). A registration is only a client id; it grants nothing by itself.
+3. The rider is sent to **Google**. Back at the sign-in service, the verified
+   email must be on the `riders` allow-list (the first sign-in binds the
+   invitation to that Google account). The service then shows a **consent
+   screen** that names the app and the site the code goes back to.
+4. The app exchanges the code (with its PKCE verifier) for a one-hour access
+   token whose audience is the MCP URL and whose `sub` is the rider's storage
+   id, plus a rotating refresh token. From then on every call carries
+   `Authorization: Bearer <token>`.
 
 ## Handling one request
 
@@ -146,21 +151,21 @@ sequenceDiagram
 **Token check (`mcp_auth.verify`).** Every request, including the first one,
 must carry a valid token:
 
-- RS256 signature against the tenant's JWKS (`/.well-known/jwks.json`). Keys are
-  cached for an hour. A token with an unknown `kid` can trigger at most **one
-  refetch per minute** (5 s timeout), so unauthenticated callers can't use
-  random `kid`s to hammer Auth0 or tie up instances.
-- `iss` = `https://<AUTH0_DOMAIN>/`, `aud` includes the MCP URL, `exp` not passed (30 s leeway), `sub` a non-empty string
+- RS256 signature against the sign-in service's JWKS (`<AUTH_ISSUER>/jwks`).
+  Keys are cached for an hour. A token with an unknown `kid` can trigger at
+  most **one refetch per minute** (5 s timeout), so unauthenticated callers
+  can't use random `kid`s to hammer the sign-in service or tie up instances.
+- `iss` = `AUTH_ISSUER`, `aud` includes the MCP URL, `exp` not passed (30 s
+  leeway), `sub` a 32-hex rider id
 - the `scope` claim contains `rides:read`, otherwise **403** with
-  `error="insufficient_scope", scope="rides:read"` so the app can ask for it
-- the roles claim contains `rider`, otherwise **403** with no OAuth challenge
-  (signing in again can't add a role, so the app shouldn't loop on consent)
+  `error="insufficient_scope", scope="rides:read"` so the app can ask for it.
+  Tokens for the site API carry `heatmap` instead, so they don't work here.
 
 Missing, malformed or expired tokens get **401** with the
 `WWW-Authenticate` challenge (which also names `scope="rides:read"`), telling
 the app to refresh or sign in again. Blank settings never switch a check off:
-an empty `MCP_REQUIRED_ROLE`, `MCP_REQUIRED_SCOPE` or `AUTH0_ROLES_CLAIM` falls
-back to its default.
+an empty `MCP_REQUIRED_SCOPE` falls back to `rides:read`, and an empty
+`AUTH_ISSUER` refuses every request (503).
 
 **Request limits.** Bodies over 64 KiB get **413**. JSON-RPC batches (only
 used by 2024-11-05 / 2025-03-26 clients) must hold 1 to 10 messages. A request
@@ -169,11 +174,11 @@ carrying an `Origin` header is refused (403) unless it is one of the AI apps
 listed in `MCP_ALLOWED_ORIGINS`; the apps call from their servers and normally
 send no `Origin` at all.
 
-**Rider identity.** The storage id is `sha256("auth0:" + sub)[:32]`, the same
-function the heatmap API uses in `api/src/lib.js`. The same Auth0 user
-therefore sees the same blobs through the site and through any AI app, and
-can only see their own: the uid comes from the verified token, never from a
-tool argument.
+**Rider identity.** The token's `sub` is the rider's storage id, taken from
+their row in the allow-list when the token was issued. The heatmap API uses
+the same id, so a rider sees the same blobs through the site and through any
+AI app, and can only see their own: the uid comes from the verified token,
+never from a tool argument.
 
 **Tool call.** `mcp_server.handle` checks the JSON-RPC shape (string
 `method`, string or integer `id`) and the arguments (types, `fullmatch`
@@ -240,26 +245,25 @@ regenerates it, and CI fails if it is out of date with `gpx/`.
 
 - **Read-only, least privilege.** No tool writes anything, and the MCP app's identity couldn't if one tried: it can only read the `tracks` and `heatmaps` containers, and has no Key Vault, queue or table access. The worker, which holds the Garmin keys, still has no HTTP surface.
 - **Per-rider isolation.** The uid comes only from the verified token. Ride ids must be numeric and route ids must match a catalog entry, so arguments can't build other blob paths.
-- **Invite-only.** Open client registration lets any app *ask* to connect, but a person still needs an Auth0 account (sign-ups off), the `rider` role and the `rides:read` scope to get a usable token.
-- **Open registration, on purpose.** Dynamic Client Registration exposes an unauthenticated `POST /oidc/register` on the tenant, so anyone can create third-party clients (clutter, or a look-alike consent screen). Claude, ChatGPT and Gemini all register through it: CIMD stays off by default because ChatGPT's CIMD document needs Private Key JWT, which Auth0 offers only on Enterprise plans. Mitigations: Auth0 always shows a consent screen for third-party clients (leave it on), and review *Applications* now and then and delete clients you don't recognise (the tenant also caps how many it holds). On an Enterprise tenant, `ENABLE_CIMD=1 ENABLE_DCR=0 ./setup-auth0-mcp.sh …` closes the endpoint; Gemini then needs a pre-registered client id/secret under its *Advanced* options.
+- **Invite-only.** Open client registration lets any app *ask* to connect, but a token is only issued after a Google sign-in with a verified email on the `riders` allow-list, and the rider's *Allow* on the consent screen.
+- **Open registration, on purpose.** `POST /register` is unauthenticated, as the AI apps need. A registered app can only ever get read-only tokens for `/mcp` (never for the site API), every sign-in through it shows a consent screen with the app's name and return site, and the sign-in is bound to the browser that started it, so a forwarded Google link can't deliver someone else's code. Registrations that never got a token are deleted after a day.
 - **Third-party text.** Route names and waypoint notes come from RideWithGPS/Trailforks GPX files and go to the model as data. Skim new GPX waypoint text for anything instruction-like before committing it.
-- **No new secrets.** The server holds no client secrets or keys. It trusts Auth0's public signing keys and uses the managed identity for storage.
-- **Token audience.** Tokens for the heatmap site (`aud = https://ride-heatmap-api`) are rejected at `/mcp`, and `/mcp` tokens aren't accepted by the site API.
+- **No new secrets.** The MCP server holds no client secrets or keys. It trusts the sign-in service's public signing keys (the private key never leaves Key Vault) and uses the managed identity for storage.
+- **Token audience.** Tokens for the heatmap site (`aud = https://<site>/api`, scope `heatmap`) are rejected at `/mcp`, and `/mcp` tokens aren't accepted by the site API.
 
 ## Configuration
 
 | Setting (MCP Function App) | Default | Meaning |
 |---|---|---|
-| `AUTH0_DOMAIN` | from deploy / workflow | Tenant that issues tokens |
-| `MCP_RESOURCE_URL` | `https://$WEBSITE_HOSTNAME/mcp` | The MCP URL. Also the token audience and the Auth0 API identifier |
+| `AUTH_ISSUER` | from main.bicep | The sign-in service that issues tokens |
+| `MCP_RESOURCE_URL` | `https://$WEBSITE_HOSTNAME/mcp` | The MCP URL. Also the token audience |
 | `MCP_EXTRA_AUDIENCES` | empty | Comma-separated extra audiences to accept (e.g. during a domain move) |
-| `AUTH0_ROLES_CLAIM` | `https://ride-heatmap/roles` | Claim holding the roles |
-| `MCP_REQUIRED_ROLE` | `rider` | Role needed to use the connector (blank = default) |
 | `MCP_REQUIRED_SCOPE` | `rides:read` | Scope the token must carry (blank = default) |
 | `MCP_ALLOWED_ORIGINS` | the three AI app origins | Comma-separated browser origins allowed to send an `Origin` header |
 | `ROUTES_SITE_URL`, `ROUTES_RAW_URL` | GitHub Pages / raw.githubusercontent.com | Base URLs for route links |
 
 ## Testing
 
-- `python3 -m unittest discover -s heatmap-azure/tests` covers both protocol eras, every tool, argument validation, and the token checks (signed with a throwaway RSA key). CI runs it on every PR.
-- To try the real endpoint without an AI app, take a token from a signed-in client and run `curl -X POST <MCP URL> -H "Authorization: Bearer $T" -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`.
+- `python3 -m unittest discover -s heatmap-azure/tests` covers both protocol eras, every tool, argument validation, the token checks, and the whole sign-in flow (registration, authorize, a fake Google, consent, code, refresh, revocation) into `mcp_auth.verify`. CI runs it on every PR.
+- After each deploy, the `e2e-live` job runs `tests/e2e_live.py` against the real stack: discovery, registration, the redirect to Google, and test-rider tokens on `/mcp` and the site API. No person is needed; see the README.
+- To try the real endpoint by hand, take a token from a signed-in client and run `curl -X POST <MCP URL> -H "Authorization: Bearer $T" -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`.
