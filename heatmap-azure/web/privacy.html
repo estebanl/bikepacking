@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ride Heatmap: privacy</title>
+<style>
+  body { font: 16px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; color: #1a1a1a; }
+  h1 { font-size: 1.5rem; } h2 { font-size: 1.1rem; margin-top: 1.6rem; }
+</style>
+</head>
+<body>
+<h1>Ride Heatmap: privacy</h1>
+<p>Ride Heatmap is a small, invite-only, non-commercial app that draws a heatmap
+of a rider's own Garmin rides and lets them ask AI assistants (Claude, ChatGPT,
+Gemini) about those rides. This page says what it stores and why.</p>
+
+<h2>Signing in with Google</h2>
+<p>Sign-in uses Google and asks only for your email address and Google account
+id (the <code>openid</code> and <code>email</code> scopes). They are used to check that you
+were invited and to bind the invitation to your Google account. No other Google
+data is requested, and nothing is posted to your Google account.</p>
+
+<h2>What is stored</h2>
+<ul>
+<li>Your email address and Google account id, on the list of invited riders.</li>
+<li>Your Garmin Connect Personal API key, if you add one: encrypted in your
+browser's request, then kept only in Azure Key Vault. It is never shown again.</li>
+<li>The rides downloaded with that key (name, date, distance, GPS track and
+summary figures) and the heatmap built from them.</li>
+<li>Sign-in records needed to keep you signed in (short-lived tokens, and the
+apps you connected).</li>
+</ul>
+<p>Everything is stored in Microsoft Azure (Canada Central). It is not sold,
+shared with anyone, or used for advertising.</p>
+
+<h2>AI assistants</h2>
+<p>If you connect the Bikepacking rides connector in an AI assistant, that
+assistant can read your own rides and the public planned routes, read-only,
+after you allow it. What the assistant does with that data is covered by its own
+privacy policy. You can disconnect it in the assistant at any time.</p>
+
+<h2>Deleting your data</h2>
+<p>"Remove Garmin key" deletes the stored key. "Delete my data" removes your
+rides, heatmap and profile. To also be removed from the rider list, ask the
+person who invited you.</p>
+
+<p><a href="/">Back to the heatmap</a></p>
+</body>
+</html>
