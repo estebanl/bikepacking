@@ -264,6 +264,7 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.register(redirect_uris=["http://evil.example/cb"])[0].status, 400)
         self.assertEqual(self.register(redirect_uris=["https://a.example/cb#frag"])[0].status, 400)
         self.assertEqual(self.register(redirect_uris=[])[0].status, 400)
+        self.assertEqual(self.register(redirect_uris=[f"https://a.example/{i}" for i in range(11)])[0].status, 400)
         self.assertEqual(self.register(grant_types=["client_credentials"])[0].status, 400)
         r, c = self.register(redirect_uris=["http://localhost:3334/callback"], client_name="Claude\x00 Code")
         self.assertEqual((r.status, c["client_name"]), (201, "Claude Code"))
@@ -271,6 +272,12 @@ class Flow(unittest.TestCase):
         _, challenge = self.pkce()
         self.assertEqual(self.authorize(c["client_id"], "http://localhost:51234/callback", challenge).status, 302)
         self.assertEqual(self.authorize(c["client_id"], "http://localhost:51234/other", challenge).status, 400)
+
+    def test_register_accepts_geminis_six_redirects(self):
+        # The Gemini app registers six callbacks at once; a cap of 5 made it give up on DCR.
+        uris = [f"https://gemini.example/cb{i}" for i in range(6)]
+        r, c = self.register(redirect_uris=uris, client_name="Gemini")
+        self.assertEqual((r.status, c["redirect_uris"]), (201, uris))
 
     def test_confidential_client_needs_its_secret(self):
         _, client = self.register(token_endpoint_auth_method="client_secret_post")
