@@ -164,8 +164,8 @@ group (`infra/ci-access.bicep`), and sets the `AZURE_*` repository variables.
 `deploy.sh` then publishes the code.
 
 Repository variables (public values only): `GOOGLE_CLIENT_ID` (set by
-`setup-google.sh`), optionally `SITE_EXTRA_ORIGINS` (comma-separated, e.g. a
-custom domain or `http://localhost:4280`) and `MCP_RESOURCE_URL` (custom MCP
+`setup-google.sh`), optionally `SITE_EXTRA_ORIGINS` (comma-separated; defaults to
+the custom domain `https://heatmap.estebanlopez.ca`, add `http://localhost:4280` for local runs) and `MCP_RESOURCE_URL` (custom MCP
 domain), and `HEATMAP_SITE_URL` (set by `bootstrap-ci.sh`, used by the live
 test). CI keeps what is already set in Azure when `GOOGLE_CLIENT_ID` or
 `MCP_RESOURCE_URL` is empty, and fails rather than deploying empty values if
