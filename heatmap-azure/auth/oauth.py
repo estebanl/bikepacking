@@ -148,6 +148,10 @@ button{{font:inherit;padding:.5rem 1.2rem;margin-right:.5rem;border-radius:6px;b
                                   "Referrer-Policy": "no-referrer"})
 
 
+# The Gemini app registers six callbacks in one request, so allow a few more than that.
+MAX_REDIRECT_URIS = 10
+
+
 def valid_redirect_uri(uri):
     """https anywhere, or http on a loopback host (native apps, RFC 8252). No fragments."""
     if not isinstance(uri, str) or len(uri) > 512:
@@ -239,9 +243,9 @@ class AuthServer:
         if not isinstance(meta, dict):
             return _oauth_error(400, "invalid_client_metadata", "Body must be a JSON object.")
         uris = meta.get("redirect_uris")
-        if not isinstance(uris, list) or not 1 <= len(uris) <= 5 or not all(valid_redirect_uri(u) for u in uris):
+        if not isinstance(uris, list) or not 1 <= len(uris) <= MAX_REDIRECT_URIS or not all(valid_redirect_uri(u) for u in uris):
             return _oauth_error(400, "invalid_redirect_uri",
-                                "Give 1 to 5 redirect_uris, https (or http on localhost), without fragments.")
+                                f"Give 1 to {MAX_REDIRECT_URIS} redirect_uris, https (or http on localhost), without fragments.")
         grants = meta.get("grant_types") or ["authorization_code", "refresh_token"]
         if not isinstance(grants, list) or "authorization_code" not in grants or \
                 not set(grants) <= {"authorization_code", "refresh_token"}:
