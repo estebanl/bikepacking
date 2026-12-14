@@ -20,11 +20,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: configurator/package-lock.json
+
+      - name: Test and build Rig Studio
+        working-directory: configurator
+        run: |
+          npm ci
+          npm test
+          npm run build
+
       - name: Stage static site
         run: |
           mkdir -p _site
           cp index.html _site/
           cp -r routes gpx _site/
+          cp -r configurator/dist _site/configurator
           if [ -d ride-map/site ]; then
             mkdir -p _site/ride-map
             cp -r ride-map/site _site/ride-map/
