@@ -1,3 +1,4 @@
+import {rockies} from './rockies'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
@@ -20,7 +21,9 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
   canvas.setAttribute('aria-label','Interactive Santa Cruz '+(gravel?'Stigmata':'Blur')+'. Drag to orbit, pinch or scroll to zoom.')
   host.append(canvas)
   const scene = new T.Scene()
-  const camera = new T.PerspectiveCamera(28,1,.005,40)
+  const {skyDome,terrain}=rockies()
+  scene.add(skyDome,terrain)
+  const camera = new T.PerspectiveCamera(28,1,.005,130)
   const orbit = new OrbitControls(camera,canvas)
   orbit.minDistance=.15
   orbit.maxDistance=25
@@ -34,7 +37,8 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
   pmrem.dispose()
   const key = new T.DirectionalLight(0xfff5ea,2.05)
   key.position.set(2,4,3)
-  scene.add(key)
+  const fill=new T.HemisphereLight(0x000000,0xfff5ea,0)
+  scene.add(key,fill)
   const soft = document.createElement('canvas')
   soft.width=soft.height=128
   const ctx=soft.getContext('2d')!
@@ -50,6 +54,11 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
   let options:Options={view:'Overview',drop:0,fitted:false,spin:false,load:{}}
   let frame=0, last=0, progress=0, stroke=0, disposed=false
   const render=()=>{
+    // Keep the full sky inside the camera's far plane at every zoom level.
+    skyDome.position.copy(camera.position)
+    // Keep underside inspection unobstructed when orbiting below the tires.
+    terrain.visible=camera.position.y>=0
+    fill.intensity=2.4*T.MathUtils.smoothstep(orbit.getPolarAngle(),Math.PI/2,2.15)
     renderer.render(scene,camera)
     canvas.dataset.view=options.view??'Manual'
   }
