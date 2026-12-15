@@ -3,18 +3,22 @@ import {createRoot} from 'react-dom/client'
 import {create} from 'zustand'
 import {Mountain, Rotate3d, Plus, Minus, RotateCcw, Check, ArrowUpRight, ChevronDown, Info, Focus, X, Bike, LoaderCircle} from 'lucide-react'
 import {studio,views,type Options,type Studio,type View} from './studio'
-import {pack} from './catalog'
+import {pack, mounts, catalog, items, conflicts, type Mount} from './catalog'
 import overlap from './overlap.json'
 import './style.css'
 
 const params=new URLSearchParams(location.search)
 const view=views.find(v=>v===params.get('view'))??'Overview'
-const useRig=create<Options>(()=>({view,spin:false,fitted:params.has('pack'),drop:0}))
+const useRig=create<Options>(()=>({view,spin:false,fitted:params.has('pack'),drop:0,load:params.has('gear')?{Frame:'Half','Top tube':'Zip08',Handlebar:'Roll','Down tube':'Bottle'}:{}}))
 function manual(){useRig.setState({view:null,spin:false})}
 function select(view:View){useRig.setState({view,spin:false})}
 function App(){
   const settings=useRig()
-  const {view,spin,fitted,drop}=settings
+  const {view,spin,fitted,drop,load}=settings
+  const [mount,setMount]=useState<Mount|null>(null)
+  const warnings=conflicts(load)
+  const count=Object.keys(load).length
+  const selected=mount && load[mount]
   const clash=fitted && overlap.includes(drop)
   const host=useRef<HTMLDivElement>(null)
   const api=useRef<Studio|null>(null)
@@ -38,7 +42,7 @@ function App(){
     </header>
     <main>
       <section className="stage" aria-label="Bike viewer">
-        <div className={'caption'+(clash?' warning':'')}><span className="dot"/>{clash?'Saddle overlaps pack':fitted?'AeroPack installed':'Bare bike'}</div>
+        <div className={'caption'+(clash||warnings.length?' warning':'')}><span className="dot"/>{clash?'Saddle overlaps pack':warnings.length?'Modeled interference':count?'Fit unverified · '+(count + Number(fitted))+' installed':fitted?'AeroPack installed':'Bare bike'}</div>
         <div className="scene" ref={host}/>
         {!ready && <div className="message" role="status">{state==='loading'?<><LoaderCircle className="loader"/> Loading model…</>:<>Unable to load 3D. Check WebGL and your connection. <button onClick={()=>location.reload()}>Retry</button></>}</div>}
         <div className="zoom">
@@ -59,6 +63,33 @@ function App(){
           <p>2027 · XX AXS Race FA RSV · Size M</p>
           <div className="paint"><i/>Gloss Tart Cherry</div>
         </div>
+        <section className="mounts">
+          <h2>Attachment points</h2>
+          <div className="detailViews">{mounts.map(m=>
+            <button key={m} disabled={!ready} aria-pressed={mount===m} onClick={()=>{
+              setMount(m)
+              select(m)
+            }}>{load[m]?<Check/>:<Focus/>}{m}</button>)}</div>
+          {mount && <div className="options">
+            {items.filter(i=>catalog[i].mount===mount).map(i=>{
+              const item=catalog[i]
+              const action=selected===i?'Remove':selected?'Swap to':'Install'
+              return <div className="choice" key={i}>
+                <div><h3>{item.name}</h3><p>{item.size}</p></div>
+                <button disabled={!ready} aria-label={action+' '+item.size} onClick={()=>{
+                  const next={...load}
+                  if(selected===i) delete next[mount]
+                  else next[mount]=i
+                  useRig.setState({load:next})
+                }}>{action}</button>
+              </div>
+            })}
+          </div>}
+          {(mount||count>0)&&<div className="fit" role="status">
+            {warnings.map(w=><strong key={w}>{w}</strong>)}
+            <p>Fit unverified. {warnings.length?'These parts overlap in the model. ':''}Check straps, cable routing, steering and suspension travel.</p>
+          </div>}
+        </section>
         <section className="gear">
           <h2>Rear luggage</h2>
           <div className={'card'+(fitted?' active':'')}>
@@ -75,7 +106,7 @@ function App(){
         </section>
         <section className="inspect">
           <h2>Inspect fit</h2>
-          <div className="detailViews">{views.slice(4).map(v=><button key={v} disabled={!ready} aria-pressed={view===v} onClick={()=>select(v)}><Focus/>{v}</button>)}</div>
+          <div className="detailViews">{views.slice(4,6).map(v=><button key={v} disabled={!ready} aria-pressed={view===v} onClick={()=>select(v)}><Focus/>{v}</button>)}</div>
           <label htmlFor="drop">Dropper travel <output>{drop} mm</output></label>
           <input id="drop" type="range" min="0" max="150" step="5" disabled={!ready} value={drop} onChange={e=>useRig.setState({drop:+e.target.value})}/>
           <div className="scale"><span>Extended</span><span>Lowered</span></div>

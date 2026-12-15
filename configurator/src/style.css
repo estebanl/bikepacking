@@ -56,3 +56,12 @@ button{-webkit-tap-highlight-color:transparent}
 
 .caption{background:#f5f6f3e8;padding:7px 10px;border-radius:8px}
 @media(max-width:800px){.caption{top:11px;left:9px}}
+.mounts .detailViews button{justify-content:flex-start;padding:0 10px}
+.mounts .detailViews svg{width:16px}
+.choice{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
+.choice h3{font-size:14px;margin-bottom:2px}
+.choice button{background:var(--red);color:white;flex:none}
+.choice button:hover{background:#821a16}
+.fit{margin-top:13px;font-size:13px}
+.fit strong{display:block;color:#8e1b14;margin:5px 0}
+@media(min-width:801px){.identity,aside>section{padding:17px 0}}
