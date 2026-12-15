@@ -200,3 +200,5 @@ scene.render.resolution_x=scene.render.resolution_y=440
 scene.cycles.samples=12
 scene.render.filepath=str(ROOT.parent/'public'/'pack.png')
 bpy.ops.render.render(write_still=True)
+
+runpy.run_path(str(ROOT / 'gear.py'), init_globals=globals())

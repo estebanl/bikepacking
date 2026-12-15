@@ -71,3 +71,54 @@ for(const mobile of [false,true]){
     await page.close()
   })
 }
+
+for(const mobile of [false,true]){
+  const name=mobile?'mobile':'desktop'
+  test(name+' individual and combined gear',async({browser,baseURL})=>{
+    const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:920},
+      hasTouch:mobile,isMobile:mobile,reducedMotion:'reduce'})
+    const errors:string[]=[]
+    page.on('pageerror',e=>errors.push(e.message))
+    await page.goto(baseURL!)
+    const canvas=page.locator('canvas')
+    const click=async (text:string)=>{
+      const b=page.getByRole('button',{name:text,exact:true})
+      if(mobile)await b.tap()
+      else await b.click()
+    }
+    const shot=async (id:string)=>{
+      await page.mouse.move(1,1)
+      await page.screenshot({path:'review/'+name+'-'+id+'.jpg',quality:90})
+    }
+    const cases=[['Frame','2.3 L','Half'],['Handlebar','8 L','Roll'],['Down tube','750 ml','Bottle'],['Top tube','0.8 L','Zip08']]
+    for(const [mount,size,id] of cases){
+      await click(mount)
+      await expect(canvas).toHaveAttribute('data-view',mount)
+      await click('Install '+size)
+      await expect(canvas).toHaveAttribute('data-gear',id)
+      await expect(page.locator('.fit')).toContainText('Fit unverified')
+      if(id==='Half')await expect(page.locator('.fit')).toContainText('Shock')
+      if(id==='Roll')await expect(page.locator('.fit')).toContainText('Brake hose')
+      if(id==='Bottle')await expect(page.locator('.fit')).toContainText('Latch')
+      await shot(id)
+      await click('Remove '+size)
+      await expect(canvas).toHaveAttribute('data-gear','')
+    }
+    await click('Install 0.8 L')
+    await click('Swap to 1.1 L')
+    await expect(canvas).toHaveAttribute('data-gear','Zip11')
+    await shot('Zip11')
+    for(const [mount,size] of cases.slice(0,3)){
+      await click(mount)
+      await click('Install '+size)
+    }
+    await click('Install AeroPack')
+    await click('Drive side')
+    await expect(canvas).toHaveAttribute('data-fitted','true')
+    await expect(canvas).toHaveAttribute('data-gear','Zip11,Half,Roll,Bottle')
+    await expect(page.locator('.caption')).toContainText('interference')
+    await shot('combined')
+    expect(errors).toEqual([])
+    await page.close()
+  })
+}

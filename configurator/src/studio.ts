@@ -1,11 +1,13 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
-import {assemble, loader} from './rig'
+import {assemble, loader, node} from './rig'
 
-export const views = ['Overview','Drive side','Left side','Rear','Axle','Seatpost'] as const
+import {mounts,items,catalog,type Loadout} from './catalog'
+
+export const views = ['Overview','Drive side','Left side','Rear','Axle','Seatpost',...mounts] as const
 export type View = typeof views[number]
-export type Options = { view:View|null, fitted:boolean, drop:number, spin:boolean }
+export type Options = { view:View|null, fitted:boolean, drop:number, spin:boolean, load:Loadout }
 export type Studio = ReturnType<typeof studio>
 
 export function studio(host:HTMLElement, manual:()=>void, ready:()=>void, fail:()=>void) {
@@ -44,7 +46,7 @@ export function studio(host:HTMLElement, manual:()=>void, ready:()=>void, fail:(
   const shadow=new T.MeshBasicMaterial({map:new T.CanvasTexture(soft),transparent:true,depthWrite:false})
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   let rig:ReturnType<typeof assemble>|undefined
-  let options:Options={view:'Overview',drop:0,fitted:false,spin:false}
+  let options:Options={view:'Overview',drop:0,fitted:false,spin:false,load:{}}
   let frame=0, last=0, progress=0, stroke=0, disposed=false
   const render=()=>{
     renderer.render(scene,camera)
@@ -91,8 +93,13 @@ export function studio(host:HTMLElement, manual:()=>void, ready:()=>void, fail:(
       target.copy(mount('Post'));target.x-=.05;target.y+=.05
       direction.set(.45,.35,1);width=.49;height=.52
     }
+    if(view==='Top tube'){target.set(.26,.87,0);direction.set(.24,.46,1);width=.52;height=.47}
+    if(view==='Frame'){target.set(.14,.68,0);direction.set(-.06,-.16,1);width=.62;height=.54}
+    if(view==='Handlebar'){target.copy(mount('Bar'));target.x+=.05;target.y-=.08
+      direction.set(-.8,-.45,1);width=.68;height=.63}
+    if(view==='Down tube'){target.set(.13,.52,0);direction.set(.28,.15,1);width=.5;height=.46}
     // Keep the complete bike clear of the toolbars. Close-ups fill the canvas.
-    if(view!=='Axle' && view!=='Seatpost'){
+    if(views.indexOf(view)<4){
       height /= host.clientWidth<600 ? .72 : .83
       target.y+=.035
     }
@@ -113,10 +120,22 @@ export function studio(host:HTMLElement, manual:()=>void, ready:()=>void, fail:(
   const observer=new ResizeObserver(resize)
   observer.observe(host)
   const gltf=loader()
-  Promise.all(['blur','pack'].map(id=>gltf.loadAsync('./'+id+'.glb'))).then(([bike,pack])=>{
+  let gear:T.Group|undefined
+  function fitGear() {
+    if(!gear) return
+    const visible=items.filter(id=>{
+      const part=node(gear!,id)
+      part.visible=options.load[catalog[id].mount]===id
+      return part.visible
+    })
+    canvas.dataset.gear=visible.join(',')
+  }
+  Promise.all(['blur','pack','gear'].map(id=>gltf.loadAsync('./'+id+'.glb'))).then(([bike,pack,accessories])=>{
     if(disposed) return
     rig=assemble(bike.scene,pack.scene)
-    scene.add(bike.scene,pack.scene)
+    gear=accessories.scene
+    fitGear()
+    scene.add(bike.scene,pack.scene,gear)
     for(const axle of [rig.front,rig.rear]){
       const patch=new T.Mesh(new T.PlaneGeometry(.48,.15),shadow)
       patch.rotation.x=-Math.PI/2
@@ -133,7 +152,9 @@ export function studio(host:HTMLElement, manual:()=>void, ready:()=>void, fail:(
   return {
     update(next:Options) {
       const changed=options.view!==next.view
+      const refit=options.load!==next.load
       options=next
+      if(refit) fitGear()
       orbit.autoRotate=next.spin
       if(changed && next.view) show(next.view)
       request()

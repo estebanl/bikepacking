@@ -1,0 +1,173 @@
+"""Additional assemblies in the bike datum. Run from rig.py after pack export."""
+gear = collection('Mount options')
+items = {}
+axis = Vector((cos(bike['_al']),0,sin(bike['_al'])))
+up = Vector((-axis.z,0,axis.x))
+side = Vector((0,1,0))
+origin = Vector(v3(bike['_so']))
+shell = frame.evaluated_get(bpy.context.evaluated_depsgraph_get())
+
+
+def top(s, y, h):
+    return origin + axis*s + side*y + up*h
+
+
+def surface(center, direction):
+    # Cast outwards from inside the tube in the evaluated, blended shell.
+    hit, pt, _, _ = shell.ray_cast((center+Vector((0,0,BB_HEIGHT)))*S, direction)
+    assert hit and (pt/S-Vector((0,0,BB_HEIGHT))-center).length < 80, center
+    return pt/S-Vector((0,0,BB_HEIGHT))
+
+
+def print_mark(name, text, w, h, project, material):
+    lettering(name,text,w,h,project,material,gear)
+    list(gear.objects)[-1].parent=group
+
+
+def begin(name):
+    global group
+    group = marker(name,(0,0,-BB_HEIGHT),gear)
+    items[name] = group
+
+
+def detail(name, mesh, mat):
+    obj = add(name,mesh,mat,gear)
+    obj.parent = group
+    return obj
+
+
+def strap(s, sign):
+    center = top(s,0,-15)
+    points = []
+    for i in range(33):
+        t = i*pi/16
+        normal = up*cos(t)+side*sin(t)
+        points.append(surface(center,normal)+normal*1.4)
+    detail('Frame band',tube(points,1.5,8,ref=axis),webbing)
+    base = surface(center,up*sign)
+    detail('V mount',p_box(base+up*sign*3,axis*15,side*14,up*3.5),M_BLACK)
+    detail('Keeper',p_box(points[24]-side*2,axis*11,side*3,up*5),binding)
+
+
+def bag(rows, sign):
+    # Sweep rounded sections in planes normal to the straight upper edge.
+    verts, faces = [], []
+    for i,(s,w,h,base) in enumerate(catmull(rows,5)):
+        for j in range(48):
+            t = j*pi/24
+            a,b = [math.copysign(abs(k)**.48,k) for k in (sin(t),cos(t))]
+            fold = .45*sin(.14*s+4*a)*sin(.08*s-2*a)
+            verts.append(top(s,(w+fold)*b,base+sign*h*(1+a)/2))
+            if i:
+                k=(i-1)*48+j
+                l=(i-1)*48+(j+1)%48
+                faces.append((k,l,l+48,k+48))
+    faces.extend([tuple(range(48)),tuple(range(len(verts)-48,len(verts)))])
+    body=detail('Welded shell',(verts,faces),fabric)
+    for face in (-1,1):
+        seam=[top(s,face*w*.92,base+sign*h*.84) for s,w,h,base in rows]
+        detail('Edge binding',tube(seam,1.2,1.4),binding)
+        s,w,h,base=rows[-4]
+        def project(u,v,d):
+            start=top(s-face*u,face*60,base+sign*h*.58+v)
+            offset=Vector((0,0,BB_HEIGHT))
+            hit,point,_,_=body.ray_cast((start+offset)*S,-face*side)
+            assert hit
+            return point/S-offset+side*face*(.35+d)
+        print_mark('Brand','tailfin',39,8,project,silver)
+
+
+begin('Half')
+for s in (-89,38,172):
+    strap(s,-1)
+bag([(-144,21,27,-32),(-136,26,58,-32),(-104,27,67,-32),(-10,28,73,-33),
+     (80,30,82,-34),(124,31,90,-35),(162,32,112,-36),(180,32,119,-37),
+     (202,32,105,-38),(259,31,50,-41),(268,25,27,-42)],-1)
+for f in (-1,1):
+    track=[top(s,f*w,h) for s,w,h in [(-126,27,-55),(-50,28,-55),(84,31,-56),(190,33,-60),(249,32,-61)]]
+    detail('Zip tape',tube(track,5,1.3),pocket)
+    detail('Coil',tube(track,.8,1.6),alloy)
+    detail('Pull cord',tube([track[-2],track[-2]+side*f*4-up*9,track[-2]-axis*10-up*24+side*f*5],1.8,2),M_BLACK)
+
+for name,length,width,height,shoulder in [('Zip08',224,65,100,83),('Zip11',249,75,104,89)]:
+    begin(name)
+    for s in (129,263):
+        strap(s,1)
+    rows=[(330-length+x,w,h,6) for x,w,h in
+          [(0,16,9),(7,20,24),(48,24,68),(72,26,shoulder),(length-96,width/2-3,height-6),
+           (length-53,width/2,height),(length-23,width/2-3,height-10),(length-10,23,68),(length,18,19)]]
+    bag(rows,1)
+    track=[top(s,0,h+base) for s,w,h,base in rows[1:-1]]
+    detail('Waterproof zip',tube(track,1.6,6),pocket)
+    detail('Zip teeth',tube(track,2,1),alloy)
+    detail('Zip slider',p_box(track[-3]+up*2,axis*6,side*4,up*2),M_BLACK)
+    detail('Loop',tube([track[-3]+axis*x+side*y+up*z for x,y,z in
+          [(0,0,4),(-22,-4,5),(-32,0,5),(-22,4,5),(0,0,4)]],1.4,1.5),binding)
+
+begin('Roll')
+x,z=BAR_C
+for f in (-1,1):
+    y=f*36
+    detail('Split clamp',p_rev(bar_pt(y),side,[(-5.5,15.9),(-5.5,20),(5.5,20),(5.5,15.9)],closed=True),alloy)
+    detail('Cage arm',tube([(x+16,y,z),(x+35,y,z),(x+50,y,z)],9,5.5),alloy)
+    detail('Clamp bolt',p_ydisc((x+50,z),y-7,y+7,6),M_STEEL)
+    detail('Carrier',tube([(x+dx,f*92,z+dz) for dx,dz in [(87,24),(63,11),(50,0),(50,-36),(66,-76),(96,-92)]],3,12),M_BLACK)
+for dx,dz in [(50,0),(51,-28),(94,-91)]:
+    detail('Bridge',tube([(x+dx,y,z+dz) for y in (-120,120)],9,3,ref=(1,0,0)),alloy)
+cx,cz=x+123,z-25
+detail('Dry bag',p_tube([(cx,y,cz,r,r) for y,r in
+       [(-212,25),(-202,46),(-184,62),(-157,68),(-92,65),(0,68),(92,65),(157,68),(184,62),(202,46),(212,25)]],
+       ref=(1,0,0),seg=48,exp=2.15),fabric)
+for f in (-1,1):
+    for y,r,half,mat in [(92,67,10,webbing),(160,68,1.4,binding),(198,53,4,pocket)]:
+        detail('Compression band',p_rev((cx,y*f,cz),side,[(-half,r-3),(-half,r),(half,r),(half,r-3)],closed=True),mat)
+    detail('Cam buckle',block((cx+65,92*f,cz),10,26,23),M_BLACK)
+    detail('Lock',block((cx+71,92*f,cz),3,16,5),amber)
+    detail('Rolled end',tube([(cx,y*f,cz+h) for y,h in [(185,42),(212,29),(217,0),(212,-29),(185,-42)]],7,9,ref=(1,0,0)),pocket)
+print_mark('Dry bag print','tailfin',76,15,lambda u,v,d:(cx+69+d,u,cz+v),silver)
+
+begin('Bottle')
+rail = Vector(v3(bike['_gd']))
+normal = Vector(v3(bike['_gn']))
+datum = Vector((205,0,160))-rail*36
+feet = [surface(datum+rail*s,normal) for s in (0,64)]
+bottom = feet[0]-rail*54+normal*49
+for foot in feet:
+    detail('Cage boss',p_cyl(foot,foot+normal*11,6),alloy)
+    detail('Socket cap',p_cyl(foot+normal*10,foot+normal*12,4,seg=6),M_STEEL)
+detail('Spine',tube([bottom-normal*40+rail*s for s in (0,155)],3,11),M_BLACK)
+detail('Heel',tube([bottom-normal*40,bottom-rail*4-normal*31,bottom-rail*4+normal*18],3,10),M_BLACK)
+for f in (-1,1):
+    detail('Retention arm',tube([bottom+rail*h+normal*d+side*y*f for h,d,y in
+          [(22,-40,6),(35,-29,28),(60,-4,40),(79,26,30),(95,39,10),(115,32,23),
+           (132,5,40),(142,-26,31),(148,-39,5)]],3,4,ref=rail),alloy)
+white=material('Frosted polymer',(.63,.67,.62),roughness=.42)
+detail('750 ml',p_rev(bottom,rail,[(0,32),(2,36),(6,37),(137,37),(143,36),(149,31),
+       (155,30),(161,32),(168,37),(184,37),(193,32),(199,29)]),white)
+detail('Twist cap',p_rev(bottom,rail,[(196,31),(197,34),(211,34),(215,29),(218,12)]),M_BLACK)
+detail('Safety ring',p_rev(bottom,rail,[(196,33),(199,35)]),amber)
+detail('Valve',p_rev(bottom,rail,[(217,9),(226,9),(227,12),(230,11)]),M_RUBBER)
+
+bpy.context.view_layer.update()
+targets = {'Shock':list(C_SUS.objects), 'Fork':list(C_FORK.objects),
+           'Brake hose':[o for o in scene.objects if o.name.startswith('Brake hose')],
+           'Front tire':[bpy.data.objects['Front Tyre 29x2.4']], 'Frame':[frame], 'Latch':[bpy.data.objects['Glovebox Latch']]}
+checks = {key:[tree(o) for o in objs if o.type=='MESH'] for key,objs in targets.items()}
+contacts = {}
+for key,obj in items.items():
+    meshes = {child.name:tree(child) for child in obj.children if child.type=='MESH'}
+    contacts[key]=[]
+    for name,other in checks.items():
+        if key=='Zip11' and name=='Zip08':
+            continue
+        for part_name,a in meshes.items():
+            if name=='Frame' and part_name.startswith(('Frame band','V mount','Cage boss')):
+                continue  # Contact pads sit on the frame by design.
+            if any(a.overlap(b) for b in other):
+                print('Intersection',key,part_name,name)
+                contacts[key].append(name)
+                break
+    checks[key]=list(meshes.values())
+print('Gear contact',contacts)
+(ROOT.parent/'src'/'contacts.json').write_text(json.dumps(contacts,indent=2)+'\n')
+export('gear',list(gear.objects))
