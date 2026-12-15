@@ -4,6 +4,16 @@
 
 The first release pairs the 2027 Santa Cruz Blur XX AXS Race FA RSV in size M with a fixed alloy Tailfin AeroPack. Drag to orbit, scroll or pinch to zoom, or use the camera buttons. Install the pack as a unit, inspect the axle and seatpost, then lower the saddle. The viewer respects reduced motion for installation and dropper changes.
 
+## Old Man Mountain Divide
+
+[Desktop preview](review/desktop-divide.jpg) · [Mobile preview](review/mobile-divide.jpg)
+
+Choose **Install Divide** under Rear luggage or open [the rear rack preview](https://estebanl.github.io/bikepacking/configurator/?divide&view=Drive%20side). Swapping between the Divide and AeroPack clears the outgoing payload. Saved rigs use the version 1 rear identifier `old-man-mountain-divide` and payload key `Divide`.
+
+The [standard Divide](https://oldmanmountain.com/products/divide) weighs 960 g with hardware and extenders. The 266 × 100 mm deck, 13 mm frame tubing and 10 mm pannier rails follow the published specifications. The bare rack adds no bag volume. The balance estimate places rack and cargo at the center of the deck and excludes optional Fit Kit mass.
+
+The [rack generator](art/divide.py) approximates the axle Fit Kit and seatstay pucks shown in the [installation guide](https://oldmanmountain.com/pages/how-to-install-a-bikepacking-rack-divide-and-divide-fat). Static checks exclude intentional puck and axle contact. Confirm actual mounting hardware, bike limits and suspension clearance separately. Payload shape and suspension movement are not simulated.
+
 ## Blur frame colours
 
 All swatches are visible below the bike name. Select one to preview the finish on the 2027 frame. Changing Blur size keeps the colour. Saved rigs and links without a colour use Gloss Tart Cherry.
@@ -25,7 +35,7 @@ The committed compressed models are sufficient for development and Pages builds.
 
 ## Rebuilding the models
 
-Run `npm run assets` with Blender 5.3 available, then rerun tests, build and review. Set `BLENDER` to the executable if needed. The script copies [the bicycle generator](../santacruz3d/build_blur.py) to the ignored `art/work/` folder before building. The generated bike scene and raw exports stay there. [The pack generator](art/rig.py) shares Blender primitives and hard points with the bicycle. The build exports three GLBs per bike and size, preserves named nodes through Meshopt compression, renders the pack thumbnail and writes the sampled overlap table. Commit the generated public assets and overlap table with geometry changes.
+Run `npm run assets` with Blender 5.3 available, then rerun tests, build and review. Set `BLENDER` to the executable if needed. The script copies [the bicycle generator](../santacruz3d/build_blur.py) to the ignored `art/work/` folder before building. The generated bike scene and raw exports stay there. [The pack generator](art/rig.py) shares Blender primitives and hard points with the bicycle. The build exports four GLBs per bike and size, preserves named nodes through Meshopt compression, renders the pack thumbnail and writes the sampled overlap table. Commit the generated public assets and overlap table with geometry changes.
 
 Blender dimensions are millimetres relative to the bottom bracket. GLBs use metres with X forward, Y up, Z to the drive side, and the ground at Y = 0. The pack aligns SocketRear to MountRear and checks left, right and post sockets within 0.5 mm. The replacement axle takes the stock axle's place. The saddle, rails, clamp and stanchion move together on the collar axis. The strap remains on the fixed post.
 

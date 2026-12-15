@@ -1,20 +1,21 @@
 import {finishes,type Paint} from './paint.ts'
-import {bikeInfo,isGravel,estimate,bikes,models,type Model,type Loadout,type Payload} from './catalog.ts'
+import {bikeInfo,isGravel,estimate,bikes,models,type Model,type Loadout,type Rear,type Payload} from './catalog.ts'
 
 export type Rig = {
   model?:Model
   paint?:Paint
   load:Loadout
-  fitted:boolean
+  fitted:Rear|null
   drop:number
   payload:Payload
   bottleGrams?:number
 }
 const packId='tailfin-fixed-alloy-fast-release'
+const divideId='old-man-mountain-divide'
 const invalid='Invalid rig data. Check the link or saved setup.'
 
 export function serialize({model='blur-m',paint,load,fitted,drop,payload,bottleGrams}:Rig){
-  return JSON.stringify({v:1,paint,bike:bikeInfo(model).key,size:bikes[model].size,rear:fitted?packId:null,load,drop,payload,bottleGrams})
+  return JSON.stringify({v:1,paint,bike:bikeInfo(model).key,size:bikes[model].size,rear:fitted==='Divide'?divideId:fitted?packId:null,load,drop,payload,bottleGrams})
 }
 
 function record(value:unknown):value is Record<string,unknown>{
@@ -29,14 +30,14 @@ export function deserialize(raw:string):Rig{
   if(data.v!==1)throw Error('Unsupported rig version.')
   const model=models.find(id=>bikeInfo(id).key===data.bike&&bikes[id].size===data.size)
   if(!model)throw Error('This bike or size is unavailable.')
-  if(data.rear!==null&&data.rear!==packId)throw Error('This rear assembly is unavailable.')
+  if(data.rear!==null&&data.rear!==packId&&data.rear!==divideId)throw Error('This rear assembly is unavailable.')
   const {load,drop,payload,bottleGrams}=data
   if(Object.keys(data).some(k=>!['v','paint','bike','size','rear','load','drop','payload','bottleGrams'].includes(k))||
     !record(load)||!record(payload)||typeof drop!=='number'||
     (bottleGrams!==undefined&&typeof bottleGrams!=='number'))throw Error(invalid)
   const paint=finishes.find(f=>f.id===data.paint)?.id
   if(data.paint!==undefined&&(!paint||isGravel(model)))throw Error(invalid)
-  const rig={...(paint?{paint}:{}),load:load as Loadout,drop,payload:payload as Payload,bottleGrams,fitted:data.rear===packId}
+  const rig:Rig={...(paint?{paint}:{}),load:load as Loadout,drop,payload:payload as Payload,bottleGrams,fitted:data.rear===packId?'Rear':data.rear===divideId?'Divide':null}
   // Run the same catalog, mount, travel and mass checks before changing any state.
   try{estimate(rig.load,rig.fitted,drop,rig.payload,bottleGrams,model)}
   catch{throw Error('Unavailable gear, incompatible mount, or invalid travel or payload.')}
@@ -60,7 +61,7 @@ export function readURL(url:URL):Rig{
   const load:Loadout=params.has('gear')?{Frame:'Half','Top tube':'Zip08','Down tube':'Bottle'}:{}
   if(params.has('gear')&&!isGravel(model))load.Handlebar='Roll'
   return {...(model==='blur-m'?{}:{model}),load,
-    fitted:params.has('pack'),payload:{},drop:0,bottleGrams:undefined}
+    fitted:params.has('divide')?'Divide':params.has('pack')?'Rear':null,payload:{},drop:0,bottleGrams:undefined}
 }
 
 export function changeBike(rig:Rig,model:Model){

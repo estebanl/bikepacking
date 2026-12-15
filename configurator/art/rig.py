@@ -215,3 +215,5 @@ if model=='blur-m':
     bpy.ops.render.render(write_still=True)
 
 runpy.run_path(str(ROOT / 'gear.py'), init_globals=globals())
+
+runpy.run_path(str(ROOT / 'divide.py'), init_globals=globals())

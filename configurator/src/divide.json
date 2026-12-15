@@ -1,0 +1,52 @@
+{
+  "blur-s": {
+    "x": -467,
+    "contacts": [],
+    "overlap": []
+  },
+  "blur-m": {
+    "x": -469,
+    "contacts": [],
+    "overlap": []
+  },
+  "blur-l": {
+    "x": -471,
+    "contacts": [],
+    "overlap": []
+  },
+  "blur-xl": {
+    "x": -473,
+    "contacts": [],
+    "overlap": []
+  },
+  "stigmata-m": {
+    "x": -459,
+    "contacts": [],
+    "overlap": []
+  },
+  "solo-xs": {
+    "x": -454,
+    "contacts": [],
+    "overlap": []
+  },
+  "solo-s": {
+    "x": -454,
+    "contacts": [],
+    "overlap": []
+  },
+  "solo-m": {
+    "x": -454,
+    "contacts": [],
+    "overlap": []
+  },
+  "solo-l": {
+    "x": -454,
+    "contacts": [],
+    "overlap": []
+  },
+  "solo-xl": {
+    "x": -454,
+    "contacts": [],
+    "overlap": []
+  }
+}

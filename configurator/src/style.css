@@ -126,3 +126,4 @@ dialog .copy{border:1px solid var(--line);width:100%}
 .swatches button:hover i{outline:2px solid #bbb;outline-offset:2px}
 .swatches button[aria-pressed=true] i{outline:2px solid #262827;outline-offset:2px}
 @media(max-width:345px){.swatches{grid-template-columns:repeat(5,1fr)}}
+.gear>div+div{margin-top:22px}

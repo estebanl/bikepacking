@@ -16,8 +16,8 @@ const center=object=>new Box3().setFromObject(object,true).getCenter(new Vector3
 for(const model of models)test(model+' exported chassis, mounting points, travel and rig links',async()=>{
   const b=bikes[model], gravel=isGravel(model), solo=model.startsWith('solo-')
   const path=model==='blur-m'?'':model+'/'
-  const [bike,pack,gear]=await Promise.all([path?'bike':'blur','pack','gear'].map(id=>asset(path+id)))
-  const rig=assemble(bike,pack,b.wheelbase,gravel)
+  const [bike,pack,gear,divide]=await Promise.all([path?'bike':'blur','pack','gear','divide'].map(id=>asset(path+id)))
+  const rig=assemble(bike,pack,b.wheelbase,gravel,divide)
   const bb=rig.mount('BB'),head=rig.mount('Head')
   near(bb.y*1000,b.height)
   near((head.x-bb.x)*1000,b.reach)
@@ -37,7 +37,15 @@ for(const model of models)test(model+' exported chassis, mounting points, travel
     assert.equal(node(bike,'Solo_Alloy_front_triangle').children[0].material.name,'Red Red Wine')
     assert.equal(node(bike,'Solo_wordmark').children[0].material.name,'Highway to Hell')
   }
+  rig.install(1,'Divide')
+  assert.ok(divide.visible&&!pack.visible&&!node(bike,'Rear_Axle').visible)
+  near(node(divide,'DivideSocket').getWorldPosition(new Vector3()).distanceTo(rig.rear)*1000,0)
+  const deck=center(node(divide,'Deck'))
+  const rack=estimate({},'Divide',gravel?0:150,{Divide:1700},undefined,model)
+  assert.deepEqual([rack.gear,rack.total,rack.capacity,rack.warnings],[960,b.grams+2660,0,[]])
+  near(rack.front,b.grams*.45+2660*(deck.x-rig.rear.x)*1000/b.wheelbase,2)
   rig.install(1)
+  assert.ok(!divide.visible&&pack.visible)
   for(const key of ['Post','Left','Right','Rear']){
     near(node(pack,'Socket'+key).getWorldPosition(new Vector3()).distanceTo(rig.mount(key))*1000,0)
   }
@@ -47,7 +55,7 @@ for(const model of models)test(model+' exported chassis, mounting points, travel
     near(center(clamp).x*1000,rig.mount('Bar').x*1000)
   }
   const drop=gravel?0:150
-  const r={load:{Frame:'Half','Top tube':'Zip08','Down tube':'Bottle'},payload:{Half:600,Rear:500},fitted:true,model,drop}
+  const r={load:{Frame:'Half','Top tube':'Zip08','Down tube':'Bottle'},payload:{Half:600,Rear:500},fitted:'Rear',model,drop}
   const parsed=deserialize(serialize(r))
   assert.equal(parsed.model??'blur-m',model)
   const result=estimate(parsed.load,parsed.fitted,parsed.drop,parsed.payload,parsed.bottleGrams,model)
@@ -59,7 +67,7 @@ for(const model of models)test(model+' exported chassis, mounting points, travel
 })
 
 test('bike changes preserve compatible contents and remove only unsupported options',()=>{
-  const from={load:{Frame:'Half',Handlebar:'Roll'},payload:{Half:100,Roll:50},drop:120,fitted:true}
+  const from={load:{Frame:'Half',Handlebar:'Roll'},payload:{Half:100,Roll:50},drop:120,fitted:'Rear'}
   const gravel=changeBike(from,'stigmata-m')
   assert.deepEqual(gravel.load,{Frame:'Half'})
   assert.deepEqual(gravel.payload,{Half:100})

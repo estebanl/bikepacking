@@ -4,7 +4,7 @@ import {createRoot} from 'react-dom/client'
 import {create} from 'zustand'
 import {Mountain, Rotate3d, Plus, Minus, RotateCcw, Check, ArrowUpRight, ChevronDown, Info, Focus, X, Bike, LoaderCircle} from 'lucide-react'
 import {studio,views,type Options,type Studio,type View} from './studio'
-import {bikeInfo, isGravel, pack, mounts, catalog, items, estimate, assemblies, bikes, models, type Model, type Mount} from './catalog'
+import {bikeInfo, isGravel, pack, divide, type Rear, mounts, catalog, items, estimate, assemblies, bikes, models, type Model, type Mount} from './catalog'
 import {Library} from './Library'
 import {changeBike,readURL,link,type Rig} from './rigFile'
 import './style.css'
@@ -72,7 +72,12 @@ function App(){
   const host=useRef<HTMLDivElement>(null)
   const api=useRef<Studio|null>(null)
   const [state,change]=useState<'loading'|'ready'|'error'>('loading')
-  const [details,setDetails]=useState(false)
+  const [details,setDetails]=useState<Rear|null>(null)
+  function toggleRear(id:Rear){
+    const contents={...payload}
+    if(fitted)delete contents[fitted]
+    useRig.setState({fitted:fitted===id?null:id,payload:contents})
+  }
   useEffect(()=>{
     try {
       change('loading')
@@ -94,11 +99,11 @@ function App(){
     </header>
     <main>
       <section className="stage" aria-label="Bike viewer">
-        <div className={'caption'+(clash||warnings.length?' warning':'')}><span className="dot"/>{clash?'Saddle overlaps pack':warnings.length?'Modeled interference':count?'Fit unverified · '+(count + Number(fitted))+' installed':fitted?'AeroPack installed':'Bare bike'}</div>
+        <div className={'caption'+(clash||warnings.length?' warning':'')}><span className="dot"/>{clash?'Saddle overlaps pack':warnings.length?'Modeled interference':count?'Fit unverified · '+(count + Number(!!fitted))+' installed':fitted==='Divide'?'Divide installed':fitted?'AeroPack installed':'Bare bike'}</div>
         <div className="scene" ref={host}/>
         {!ready && <div className="message" role="status">{state==='loading'?<><LoaderCircle className="loader"/> Loading model…</>:<>Unable to load 3D. Check WebGL and your connection. <button onClick={()=>location.reload()}>Retry</button></>}</div>}
         {settings.error&&<div className="linkError" role="alert">Could not open this rig. {settings.error} Showing the bare bike.
-          <button onClick={()=>restore({load:{},payload:{},fitted:false,drop:0})}>Start fresh</button>
+          <button onClick={()=>restore({load:{},payload:{},fitted:null,drop:0})}>Start fresh</button>
         </div>}
         <div className="zoom">
           <button title="Zoom in" disabled={!ready} onClick={()=>api.current?.zoom(.82)}><Plus/></button>
@@ -209,21 +214,34 @@ function App(){
         </section>
         <section className="gear">
           <h2>Rear luggage</h2>
-          <div className={'card'+(fitted?' active':'')+(clash?' blocked':'')}>
-            <div className="product">
-              <img src="./pack.png" alt="Black roll-top bag and alloy arch"/>
-              <div><h3>{pack.name}</h3><p>{pack.variant}</p><p>{pack.capacity} L main bag + {pack.pockets} L pockets</p></div>
+          {(['Rear','Divide'] as const).map(id=>{
+            const rack=id==='Divide'
+            const active=fitted===id
+            const label=rack?'Divide':'AeroPack'
+            const expanded=details===id
+            return <div key={id}>
+              <div className={'card'+(active?' active':'')+(active&&clash?' blocked':'')}>
+                <div className="product">
+                  <img src={rack?'./divide.png':'./pack.png'} alt={rack?'Black rack with low pannier rails':'Black roll-top bag and alloy arch'}/>
+                  <div><h3>{assemblies[id].name}</h3>
+                    {rack?<><p>Rear rack · Axle Fit Kit</p><p>960 g · Bags sold separately</p></>:
+                      <><p>{pack.variant}</p><p>{pack.capacity} L main bag + {pack.pockets} L pockets</p></>}
+                  </div>
+                </div>
+                <button className="install" disabled={!ready} onClick={()=>toggleRear(id)}>
+                  {active?<Minus/>:<Plus/>}{active?'Remove':fitted?'Swap to':'Install'} {label}
+                </button>
+              </div>
+              <button className="details" aria-expanded={expanded} onClick={()=>setDetails(expanded?null:id)}>
+                {label} hardware &amp; dimensions {expanded?<X/>:<ChevronDown/>}
+              </button>
+              {expanded&&<div className="spec">{rack?<><p>Black 6061 aluminum · 266 × 100 mm deck · 13 mm tubing · 10 mm pannier rails.</p>
+                <p>Rack rating is 25 kg on eyelets or 31.75 kg with the optional axle Fit Kit shown. Bike limits may be lower. Fit Kit mass excluded.</p>
+                <a href={divide.url} target="_blank" rel="noreferrer">Old Man Mountain specifications <ArrowUpRight/></a></>:
+                <><p>Now sold as the {pack.currentName}. The bag is {pack.length} mm long and widens from {pack.frontWidth} to {pack.rearWidth} mm. Arch height is {pack.arch} mm from the axle.</p>
+                <ul>{pack.hardware.map(h=><li key={h}><Check/>{h}</li>)}</ul><a href={pack.url} target="_blank" rel="noreferrer">Tailfin specifications <ArrowUpRight/></a></>}</div>}
             </div>
-            <button className="install" disabled={!ready} onClick={()=>{
-              const contents={...payload}
-              delete contents.Rear
-              useRig.setState({fitted:!fitted,payload:contents})
-            }}>
-            {fitted?<><Minus/>Remove AeroPack</>:<><Plus/>Install AeroPack</>}</button>
-          </div>
-          <button className="details" aria-expanded={details} onClick={()=>setDetails(!details)}>Hardware &amp; dimensions {details?<X/>:<ChevronDown/>}</button>
-          {details&&<div className="spec"><p>Now sold as the {pack.currentName}. The bag is {pack.length} mm long and widens from {pack.frontWidth} to {pack.rearWidth} mm. Arch height is {pack.arch} mm from the axle.</p>
-          <ul>{pack.hardware.map(h=><li key={h}><Check/>{h}</li>)}</ul><a href={pack.url} target="_blank" rel="noreferrer">Tailfin specifications <ArrowUpRight/></a></div>}
+          })}
         </section>
         <section className="inspect">
           <h2>Inspect fit</h2>

@@ -13,14 +13,16 @@ export function node(root, name) {
   return obj
 }
 
-/** @param {import('three').Group} bike @param {import('three').Group} pack */
-export function assemble(bike, pack, wheelbase=1178, rigid=false) {
+/** @param {import('three').Group} bike @param {import('three').Group} pack @param {import('three').Group} [divide] */
+export function assemble(bike, pack, wheelbase=1178, rigid=false, divide) {
   const point = (root, name) => node(root, name).getWorldPosition(new Vector3())
   const mount = key => point(bike, 'Mount' + key)
   const socket = key => point(pack, 'Socket' + key)
   const rear = mount('Rear'), front = mount('Front')
   const offset = rear.clone().sub(socket('Rear'))
   pack.position.add(offset)
+  if (divide) divide.position.add(rear.clone().sub(point(divide,'DivideSocket')))
+  const rackPosition = divide?.position.clone()
   const installed = pack.position.clone()
   for (const key of ['Left','Right','Post']) {
     if (mount(key).distanceTo(socket(key)) > .0005) throw Error('Mount mismatch ' + key)
@@ -37,10 +39,13 @@ export function assemble(bike, pack, wheelbase=1178, rigid=false) {
   return {
     front, rear, mount, bounds,
     drop(mm) { carriage.position.copy(axis).multiplyScalar(mm/1000) },
-    install(progress) {
+    install(progress, selection='Rear') {
       axle.visible = progress < 1
-      pack.visible = progress > 0
-      pack.position.copy(installed).addScaledVector(new Vector3(-.16,.29,0),1-progress)
+      pack.visible = progress > 0 && selection==='Rear'
+      if(divide) divide.visible = progress > 0 && selection==='Divide'
+      const rack = selection==='Divide' && divide
+      const active = rack || pack
+      active.position.copy(rack && rackPosition ? rackPosition : installed).addScaledVector(new Vector3(-.16,.29,0),1-progress)
     }
   }
 }
