@@ -23,7 +23,7 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
   const scene = new T.Scene()
   const {skyDome,terrain}=rockies()
   scene.add(skyDome,terrain)
-  const camera = new T.PerspectiveCamera(28,1,.005,130)
+  const camera = new T.PerspectiveCamera(28,1,.03,130)
   const orbit = new OrbitControls(camera,canvas)
   orbit.minDistance=.15
   orbit.maxDistance=25

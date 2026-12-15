@@ -17,13 +17,15 @@ export function rockies() {
   }
 
   const sky=new T.SphereGeometry(110,48,48)
-  const skyColors=[]
+  const skyColors:number[]=[]
+  const horizon=new T.Color(0xfff6df), zenith=new T.Color(0x87bad9), skyColor=new T.Color()
   for(let i=0;i<sky.attributes.position.count;i++){
     const y=sky.attributes.position.getY(i)/110
-    skyColors.push(...new T.Color(0xfff6df).lerp(new T.Color(0x87bad9),T.MathUtils.smoothstep(y,-.03,.24)).toArray())
+    skyColor.copy(horizon).lerp(zenith,T.MathUtils.smoothstep(y,-.03,.24))
+    skyColors.push(skyColor.r,skyColor.g,skyColor.b)
   }
   sky.setAttribute('color',new T.Float32BufferAttribute(skyColors,3))
-  const skyDome=new T.Mesh(sky,new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide,toneMapped:false}))
+  const skyDome=new T.Mesh(sky,new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide,toneMapped:false,depthWrite:false}))
 
   function ridge(radius:number,base:number,amplitude:number,count:number,rock:string,light:string,snowLine:number){
     const dark=new T.Color(rock),sun=new T.Color(light),snow=new T.Color(0xfffcf5)
@@ -73,18 +75,18 @@ export function rockies() {
       const base=level+h*(j*.25-.04)
       face(point(a-width,r,base),point(a+width,r,base),point(a,r,level+h*(.47+.265*j)),pine,shade)
     }
-    face(point(a-w,r,level+.003),point(a+w,r,level+.003),point(a,r-h*2,level+.003),water,.78)
+    face(point(a-w,r,level+.02),point(a+w,r,level+.02),point(a,r-h*2,level+.02),water,.78)
   }
   for(let i=0;i<180;i++){
     const a=tau*i/180,b=tau*(i+1)/180
     face(origin,point(a,25,level),point(b,25,level),water)
   }
   for(let i=0;i<3200;i++){
-    const a=random()*tau,r=3+random()*14
-    face(point(a-.026,r,level+.002),point(a+.026,r,level+.002),point(a,r+.09,level+.002),water,.86+random()*.4)
+    const a=random()*tau,r=3.8+random()*13.2
+    face(point(a-.026,r,level+.01),point(a+.026,r,level+.01),point(a,r+.09,level+.01),water,.86+random()*.4)
   }
   const sand=new T.Color(0xe6e2d9)
-  const center=new T.Vector3(0,-.002,0)
+  const center=new T.Vector3(0,-.004,0)
   function rim(a:number){
     return point(a,2.2+.21*Math.sin(9*a)+.12*Math.cos(17*a),center.y)
   }
@@ -98,7 +100,7 @@ export function rockies() {
   }
   for(let i=0;i<1800;i++){
     const a=tau*random(),r=1.84*Math.sqrt(random()),size=.002+random()**4*.022
-    const p=point(a,r,-.001)
+    const p=point(a,r,-.002)
     face(p,new T.Vector3(p.x+size,p.y,p.z-size*.4),new T.Vector3(p.x-size,p.y,p.z-size),sand,.8+.35*random())
   }
 
