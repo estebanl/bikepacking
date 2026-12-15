@@ -1,3 +1,4 @@
+import {finishes,finishFor} from './paint'
 import {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {create} from 'zustand'
@@ -13,10 +14,10 @@ function fromLocation(){
   const view=views.find(v=>v===url.searchParams.get('view'))??'Overview'
   try{
     const rig=readURL(url)
-    return {...rig,model:rig.model??'blur-m',notice:'',view,spin:false,error:''}
+    return {paint:undefined,...rig,model:rig.model??'blur-m',notice:'',view,spin:false,error:''}
   }
   catch(e){
-    return {...readURL(new URL(url.origin)),model:'blur-m' as Model,notice:'',view,spin:false,
+    return {paint:undefined,...readURL(new URL(url.origin)),model:'blur-m' as Model,notice:'',view,spin:false,
       error:e instanceof Error?e.message:'Invalid setup.'}
   }
 }
@@ -34,7 +35,7 @@ function restore(next:Rig){
   navigate(fromLocation())
 }
 useRig.subscribe((next,prev)=>{
-  if(navigating || (next.model===prev.model && next.load===prev.load && next.fitted===prev.fitted && next.drop===prev.drop &&
+  if(navigating || (next.paint===prev.paint && next.model===prev.model && next.load===prev.load && next.fitted===prev.fitted && next.drop===prev.drop &&
     next.payload===prev.payload && next.bottleGrams===prev.bottleGrams))return
   // Keep one history entry per edit session, with the latest slider and input values.
   const url=link(next,new URL(location.href))
@@ -56,6 +57,7 @@ function gramsInput(label:string,value:number|undefined, update:(g:number|undefi
 function App(){
   const settings=useRig()
   const {model,view,spin,fitted,drop,load,payload,bottleGrams}=settings
+  const paint=finishFor(settings.paint)
   const bike=bikes[model]
   const gravel=model==='stigmata-m'
   const [mount,setMount]=useState<Mount|null>(null)
@@ -112,7 +114,17 @@ function App(){
           <div className="eyebrow"><Bike size={17}/>Your bike</div>
           <h1>Santa Cruz {gravel?'Stigmata':'Blur'}</h1>
           <p>2027 · {gravel?'Apex':'XX AXS Race FA RSV'} · Size {bike.size}</p>
-          <div className={'paint'+(gravel?' sage':'')}><i/>{gravel?'Gloss Sage Luster':'Gloss Tart Cherry'}</div>
+          {gravel?<div className="paint sage"><i/>Gloss Sage Luster</div>:
+            <div className="palette" role="group" aria-label="Frame colour">
+              <div className="finish" aria-live="polite">{paint.name}<span>{paint.years}</span></div>
+              <div className="swatches">{finishes.map(f=>{
+                const label=f.name+' · '+f.years
+                return <button key={f.id} title={label} aria-label={label} aria-pressed={paint===f}
+                  onClick={()=>useRig.setState({paint:f.id})}>
+                  <i style={{backgroundColor:f.frame,borderBottomColor:f.ink}}/>
+                </button>
+              })}</div>
+            </div>}
           <div className="bikePicker">
             <select aria-label="Bike and size" value={model} onChange={e=>{
               const target=e.target.value as Model
