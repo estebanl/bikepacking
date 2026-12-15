@@ -56,3 +56,26 @@ The selection follows [catalog research #5](https://github.com/estebanl/bikepack
 | All mounts | Includes the AeroPack and 1.1 L top bag | [Combined](review/desktop-combined.jpg) | [Combined](review/mobile-combined.jpg) |
 
 The half bag crosses the shock and frame. The bar carrier intersects a brake hose. The proposed upper cage boss intersects the Glovebox latch. Moving the bottle up 36 mm in an earlier trial brought the cap into the shock. No fork or front tire intersection was found at rest. Mesh surface tests can miss fully enclosed parts and do not simulate steering, suspension travel, cable movement, bottle removal or fabric deformation. The model cannot confirm physical fit.
+
+## Phase 4 load estimates
+
+Expand the total under the bike name. Enter contents in whole grams per assembly. Removing or replacing an assembly clears its contents. The generic bottle and cage have no published dry mass. Enter a measured value to include them. Until then, the known subtotal and both axle estimates omit their dry mass and still count their contents.
+
+[Desktop review](review/desktop-balance.jpg) · [Phone review](review/mobile-balance.jpg) · [Calculation tests](tests/loads.test.mjs)
+
+The [Santa Cruz specification](https://www.santacruzbicycles.com/en-ca/collections/blur/products/blur-xx-axs-fa-race-rsv-2027) lists 11.44 kg. The physical bike may differ. Assembly weights come from the [PR #3 catalog](https://github.com/estebanl/bikepacking/pull/3) in `src/data/tailfin.ts`. Each listed kit is counted once, including its stock mounting hardware. The net mass difference of the rear axle swap and optional adapters is unknown and omitted.
+
+| Assembly | Dry grams | Estimated center forward of bottom bracket (mm) |
+| --- | ---: | ---: |
+| Fixed alloy CargoPack, Fast Release, no pannier mounts | 1129 | −417 |
+| Half Frame 2.3 L with straps | 248 | 144 |
+| Zip 0.8 L with straps | 150 | 259 |
+| Zip 1.1 L with straps | 166 | 248 |
+| Bar Cage and small bag | 499 | 615 |
+| Bottle and cage | User measurement | 136 |
+
+The size M axle coordinates use the 435 mm rear center, 38.5 mm bottom bracket drop and 1178 mm wheelbase. The bare bike is assumed to carry 45% of its mass at the front on level ground. Each installed mass, including contents, contributes its mass multiplied by horizontal distance from the rear axle divided by wheelbase to the front load. Rear load is the difference from the total. Calculations use unrounded moments. Displayed loads sum to the nearest gram. No rider, braking, suspension motion or changes in bike center of mass from lowering the seat are included.
+
+The usable estimate counts nominal litres including water and pockets only for items without detected intersections. All installed mass still contributes to both loads. Both tire meshes are checked at rest. The saddle sweep samples 0–150 mm every 5 mm. Unknown clearances, weight ratings, steering, bottle removal and packing shape require independent verification.
+
+The screenshots use 120 g for the bottle and cage, 750 g of water and 2000 g in the rear pack as test inputs. The 16.336 kg total splits into 10.071 kg rear and 6.265 kg front. Of 32.85 L nominal, 21.8 L remain after excluding the three assemblies with detected interference.

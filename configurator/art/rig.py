@@ -177,6 +177,7 @@ for name in ['Rear Tyre 29x2.4','Derailleur','Cage washers','Cage sockets','Seat
     print('contact',name,collisions(name,shapes))
 # Contact inside the simplified solid hub and the axle bore is expected.
 assert not collisions('Rear Tyre 29x2.4',shapes)
+assert not collisions('Front Tyre 29x2.4',shapes)
 assert not any(name.startswith('Dropout') for name in collisions('Derailleur',shapes))
 overlap = []
 for mm in range(0,151,5):

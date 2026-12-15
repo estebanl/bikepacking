@@ -122,3 +122,28 @@ for(const mobile of [false,true]){
     await page.close()
   })
 }
+
+for(const mobile of [false,true]){
+  test((mobile?'mobile':'desktop')+' cargo calculations and missing dry mass',async({browser,baseURL})=>{
+    const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:920},
+      hasTouch:mobile,isMobile:mobile,reducedMotion:'reduce'})
+    await page.goto(baseURL+'?pack&gear')
+    const panel=page.locator('.weights')
+    await expect(page.getByRole('button',{name:'Remove AeroPack'})).toBeEnabled({timeout:20000})
+    await expect(panel).toContainText('Known subtotal 13.466 kg')
+    await panel.locator('summary').click()
+    await panel.getByLabel(/Bottle \+ cage dry mass/).fill('120')
+    await panel.getByLabel('Bottle + cage payload in grams').fill('750')
+    await panel.getByLabel(/Tailfin AeroPack/).fill('2000')
+    await expect(panel).toContainText('Estimated total 16.336 kg')
+    await expect(panel).toContainText('21.8 L usable')
+    await expect(panel).toContainText('32.85 L')
+    await panel.locator('summary').scrollIntoViewIfNeeded()
+    await page.evaluate(()=>window.scrollTo(0,0))
+    await page.screenshot({path:'review/'+(mobile?'mobile':'desktop')+'-balance.jpg',quality:90})
+    await panel.locator('summary').click()
+    await page.getByRole('button',{name:'Remove AeroPack'}).click()
+    await expect(panel).toContainText('Estimated total 13.207 kg')
+    await page.close()
+  })
+}
