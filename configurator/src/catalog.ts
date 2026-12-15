@@ -1,3 +1,4 @@
+import divideFit from './divide.json' with {type:'json'}
 import bikes from './bikes.json' with {type:'json'}
 import centers from './centers.json' with {type:'json'}
 import s_contacts from './fit/blur-s/contacts.json' with {type:'json'}
@@ -54,9 +55,14 @@ export const catalog:Record<Item,{mount:Mount,name:string,size:string,grams:numb
 }
 export const items = Object.keys(catalog) as Item[]
 
-export type Assembly = Item|'Rear'
+export type Rear = 'Rear'|'Divide'
+export type Assembly = Item|Rear
+export const divide = {
+  name:'Old Man Mountain Divide', grams:960, litres:0,
+  url:'https://oldmanmountain.com/products/divide'
+}
 export type Payload = Partial<Record<Assembly,number>>
-export const assemblies = {...catalog,Rear:{
+export const assemblies = {...catalog,Divide:divide,Rear:{
   name:pack.name,grams:1129,litres:pack.capacity+pack.pockets,x:-417
 }}
 
@@ -90,7 +96,7 @@ export function dimensions(model:Model){
 export const geometry=dimensions('blur-m')
 export const frontFraction=.45
 
-export function estimate(load:Loadout,fitted:boolean,drop:number,payload:Payload={},bottleGrams?:number,model:Model='blur-m') {
+export function estimate(load:Loadout,fitted:Rear|null,drop:number,payload:Payload={},bottleGrams?:number,model:Model='blur-m') {
   const geometry=dimensions(model)
   const baseGrams=bikes[model].grams
   const report=fit[model]
@@ -101,14 +107,15 @@ export function estimate(load:Loadout,fitted:boolean,drop:number,payload:Payload
     if(!items.includes(id)||catalog[id].mount!==slot||!report.contacts[id]) throw Error('Invalid mount')
     installed.push(id)
   }
-  if(fitted) installed.push('Rear')
+  if(fitted) installed.push(fitted)
   for(const [key,value] of Object.entries(payload)){
     if(!installed.includes(key as Assembly)||!Number.isSafeInteger(value)||value<0||value>99999)
       throw Error('Invalid payload')
   }
   if(bottleGrams!==undefined && (!Number.isSafeInteger(bottleGrams)||bottleGrams<=0||bottleGrams>99999))
     throw Error('Invalid bottle mass')
-  const clash=fitted&&report.overlap.includes(drop)
+  const rack: {x:number,contacts:string[],overlap:number[]}=divideFit[model]
+  const clash=!!fitted&&(fitted==='Divide'?rack:report).overlap.includes(drop)
   const warnings:string[]=[]
   const affected=new Set<Assembly>()
   const missing:Assembly[]=[]
@@ -116,7 +123,7 @@ export function estimate(load:Loadout,fitted:boolean,drop:number,payload:Payload
   let front=baseGrams*frontFraction
   for(const id of installed){
     const part=assemblies[id]
-    const hits:string[]=id==='Rear'?(clash?['Saddle']:[]):report.contacts[id]!
+    const hits:string[]=id==='Divide'?[...rack.contacts,...(clash?['Saddle']:[])]:id==='Rear'?(clash?['Saddle']:[]):report.contacts[id]!
     for(const hit of hits){
       const other=items.find(i=>i===hit)
       if(other&&!installed.includes(other)) continue
@@ -130,7 +137,7 @@ export function estimate(load:Loadout,fitted:boolean,drop:number,payload:Payload
     gear+=dry??0
     cargo+=contents
     capacity+=part.litres
-    const x=part.x+report.centers[id]!-centers[id]
+    const x=id==='Divide'?rack.x:assemblies[id].x+report.centers[id]!-centers[id]
     front+=((dry??0)+contents)*(x-geometry.rearX)/geometry.wheelbase
   }
   for(const id of installed) if(!affected.has(id)) usable+=assemblies[id].litres

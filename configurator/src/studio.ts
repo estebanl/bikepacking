@@ -1,3 +1,4 @@
+import type {Rear} from './catalog'
 import {finishFor,type Paint} from './paint'
 import {rockies} from './rockies'
 import * as T from 'three'
@@ -9,7 +10,7 @@ import {bikeInfo,isGravel,bikes,fit,type Model,mounts,items,catalog,type Loadout
 
 export const views = ['Overview','Drive side','Left side','Rear','Axle','Seatpost',...mounts] as const
 export type View = typeof views[number]
-export type Options = { paint?:Paint, view:View|null, fitted:boolean, drop:number, spin:boolean, load:Loadout }
+export type Options = { paint?:Paint, view:View|null, fitted:Rear|null, drop:number, spin:boolean, load:Loadout }
 export type Studio = ReturnType<typeof studio>
 
 export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>void, fail:()=>void) {
@@ -52,7 +53,7 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
   const shadow=new T.MeshBasicMaterial({map:new T.CanvasTexture(soft),transparent:true,depthWrite:false})
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   let rig:ReturnType<typeof assemble>|undefined
-  let options:Options={view:'Overview',drop:0,fitted:false,spin:false,load:{}}
+  let options:Options={view:'Overview',drop:0,fitted:null,spin:false,load:{}}
   let frame=0, last=0, progress=0, stroke=0, disposed=false
   const render=()=>{
     // Keep the full sky inside the camera's far plane at every zoom level.
@@ -65,9 +66,12 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
   }
   const request=()=>{ if(!frame) frame=requestAnimationFrame(tick) }
   orbit.addEventListener('change',request)
+  let shown:Rear='Rear'
   function positionRig() {
     if(!rig)return
-    rig.install(progress*progress*(3-2*progress))
+    if(options.fitted)shown=options.fitted
+    canvas.dataset.rear=progress?shown:''
+    rig.install(progress*progress*(3-2*progress),shown)
     rig.drop(stroke)
     canvas.dataset.fitted=progress===1?"true":progress===0?"false":"moving"
     canvas.dataset.drop=String(stroke)
@@ -80,12 +84,12 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     function approach(x:number,y:number,speed:number) {
       return reduced.matches ? y : x+T.MathUtils.clamp(y-x,-dt*speed,dt*speed)
     }
-    progress=approach(progress,+options.fitted,1.9)
+    progress=approach(progress,Number(!!options.fitted),1.9)
     stroke=approach(stroke,options.drop,350)
     positionRig()
     if(orbit.autoRotate) orbit.update(dt)
     render()
-    if(progress!==+options.fitted || stroke!==options.drop || orbit.autoRotate) request()
+    if(progress!==Number(!!options.fitted) || stroke!==options.drop || orbit.autoRotate) request()
   }
   function show(view:View) {
     if(!rig) return
@@ -160,9 +164,9 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
   }
   const prefix=model==='blur-m'?'./':'./'+model+'/'
   canvas.dataset.model=model
-  Promise.all([model==='blur-m'?'blur':'bike','pack','gear'].map(id=>gltf.loadAsync(prefix+id+'.glb'))).then(([bike,pack,accessories])=>{
+  Promise.all([model==='blur-m'?'blur':'bike','pack','gear','divide'].map(id=>gltf.loadAsync(prefix+id+'.glb'))).then(([bike,pack,accessories,divide])=>{
     if(disposed) return
-    rig=assemble(bike.scene,pack.scene,bikes[model].wheelbase,gravel)
+    rig=assemble(bike.scene,pack.scene,bikes[model].wheelbase,gravel,divide.scene)
     if(!gravel){
       bike.scene.traverse(obj=>{
         if(!(obj instanceof T.Mesh))return
@@ -175,14 +179,14 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     }
     gear=accessories.scene
     fitGear()
-    scene.add(bike.scene,pack.scene,gear)
+    scene.add(bike.scene,pack.scene,gear,divide.scene)
     for(const axle of [rig.front,rig.rear]){
       const patch=new T.Mesh(new T.PlaneGeometry(.48,.15),shadow)
       patch.rotation.x=-Math.PI/2
       patch.position.x=axle.x
       scene.add(patch)
     }
-    progress=+options.fitted
+    progress=Number(!!options.fitted)
     stroke=options.drop
     positionRig()
     resize()
