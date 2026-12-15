@@ -1,3 +1,4 @@
+import {finishFor,type Paint} from './paint'
 import {rockies} from './rockies'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
@@ -8,7 +9,7 @@ import {bikes,fit,type Model,mounts,items,catalog,type Loadout} from './catalog'
 
 export const views = ['Overview','Drive side','Left side','Rear','Axle','Seatpost',...mounts] as const
 export type View = typeof views[number]
-export type Options = { view:View|null, fitted:boolean, drop:number, spin:boolean, load:Loadout }
+export type Options = { paint?:Paint, view:View|null, fitted:boolean, drop:number, spin:boolean, load:Loadout }
 export type Studio = ReturnType<typeof studio>
 
 export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>void, fail:()=>void) {
@@ -141,11 +142,37 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     })
     canvas.dataset.gear=visible.join(',')
   }
+  const materials=new Map<T.MeshPhysicalMaterial,T.MeshPhysicalMaterial>()
+  function repaint(){
+    const finish=finishFor(options.paint)
+    const matte=finish.name.startsWith('Matte')
+    for(const [material,original] of materials){
+      if(finish.id==='cherry'){
+        material.copy(original)
+      }else if(material.name==='Decal'){
+        material.color.set(finish.ink)
+      }else{
+        material.color.set(finish.frame)
+        material.roughness=matte ? .65 : original.roughness
+        material.clearcoat=matte ? .05 : original.clearcoat
+      }
+    }
+  }
   const prefix=model==='blur-m'?'./':'./'+model+'/'
   canvas.dataset.model=model
   Promise.all([model==='blur-m'?'blur':'bike','pack','gear'].map(id=>gltf.loadAsync(prefix+id+'.glb'))).then(([bike,pack,accessories])=>{
     if(disposed) return
     rig=assemble(bike.scene,pack.scene,bikes[model].wheelbase,gravel)
+    if(!gravel){
+      bike.scene.traverse(obj=>{
+        if(!(obj instanceof T.Mesh))return
+        for(const m of [obj.material].flat()){
+          if((m.name==='Frame - Gloss Tart Cherry'||m.name==='Decal')&&!materials.has(m))
+            materials.set(m,m.clone())
+        }
+      })
+      repaint()
+    }
     gear=accessories.scene
     fitGear()
     scene.add(bike.scene,pack.scene,gear)
@@ -166,7 +193,9 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     update(next:Options) {
       const changed=options.view!==next.view
       const refit=options.load!==next.load
+      const recolour=options.paint!==next.paint
       options=next
+      if(recolour)repaint()
       if(refit) fitGear()
       orbit.autoRotate=next.spin
       if(changed && next.view) show(next.view)

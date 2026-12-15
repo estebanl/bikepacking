@@ -4,6 +4,12 @@
 
 The first release pairs the 2027 Santa Cruz Blur XX AXS Race FA RSV in size M with a fixed alloy Tailfin AeroPack. Drag to orbit, scroll or pinch to zoom, or use the camera buttons. Install the pack as a unit, inspect the axle and seatpost, then lower the saddle. The viewer respects reduced motion for installation and dropper changes.
 
+## Blur frame colours
+
+All swatches are visible below the bike name. Select one to preview the finish on the 2027 frame. Changing Blur size keeps the colour. Saved rigs and links without a colour use Gloss Tart Cherry.
+
+[The palette](src/paint.ts) uses approximate screen colours and lettering. Years identify reference bikes. Coverage of older models is partial. Sources include the [Santa Cruz archive](https://www.santacruzbicycles.com/pages/product-support?drawer-id=blur), [2026](https://www.santacruzbicycles.com/collections/all/products/blur-90-tr-2026), [2025](https://www.santacruzbicycles.com/products/blur-frame-2025) and [2024](https://www.santacruzbicycles.com/products/blur-s-2024) listings, [touch-up colours](https://www.myperfectcolor.com/Santa-Cruz-Bicycles-and-Juliana-Bicycles-Paint-Colors/34294.htm), [2022](https://mtbdatabase.com/bikes/2022/santa-cruz/blur/2022-santa-cruz-blur-s-carbon-c/), [2021](https://www.pianetamountainbike.it/news/amp/61067.html), [the 2018 relaunch](https://cyclingmagazine.ca/mtb/santa-cruz-blur-and-highball/), [2013 XC](https://mtbdatabase.com/bikes/2013/santa-cruz/blur-xc/2013-santa-cruz-blur-xc-carbon-xx1-xc/), [2010 XC](https://www.moredirt.com/features/Santa-Cruz-Bicycles---Fall-2010/1736/) and [Classic frame records](https://bicycle-hillclimb-machine.blogspot.com/2009/02/full-suspension-frames-weight-weenies.html).
+
 ## Development
 
 Use Node 22.12+ and run these commands from `configurator/`.

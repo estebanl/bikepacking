@@ -41,3 +41,10 @@ test('reject unsupported or malformed snapshots before applying any fields',()=>
     assert.throws(()=>readURL(new URL(bad,base)))
   }
 })
+
+test('Blur finishes survive sharing, while unknown and incompatible colours are rejected',()=>{
+  const rig={...full,paint:'spring'}
+  assert.deepEqual(readURL(new URL(link(rig,base))),rig)
+  assert.throws(()=>deserialize(serialize({...full,paint:'unknown'})))
+  assert.throws(()=>deserialize(serialize({...rig,model:'stigmata-m',load:{},payload:{},drop:0})))
+})
