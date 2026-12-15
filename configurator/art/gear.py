@@ -151,6 +151,7 @@ detail('Valve',p_rev(bottom,rail,[(217,9),(226,9),(227,12),(230,11)]),M_RUBBER)
 bpy.context.view_layer.update()
 targets = {'Shock':list(C_SUS.objects), 'Fork':list(C_FORK.objects),
            'Brake hose':[o for o in scene.objects if o.name.startswith('Brake hose')],
+           'Rear tire':[bpy.data.objects['Rear Tyre 29x2.4']],
            'Front tire':[bpy.data.objects['Front Tyre 29x2.4']], 'Frame':[frame], 'Latch':[bpy.data.objects['Glovebox Latch']]}
 checks = {key:[tree(o) for o in objs if o.type=='MESH'] for key,objs in targets.items()}
 contacts = {}

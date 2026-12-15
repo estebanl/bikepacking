@@ -3,23 +3,32 @@ import {createRoot} from 'react-dom/client'
 import {create} from 'zustand'
 import {Mountain, Rotate3d, Plus, Minus, RotateCcw, Check, ArrowUpRight, ChevronDown, Info, Focus, X, Bike, LoaderCircle} from 'lucide-react'
 import {studio,views,type Options,type Studio,type View} from './studio'
-import {pack, mounts, catalog, items, conflicts, type Mount} from './catalog'
-import overlap from './overlap.json'
+import {pack, mounts, catalog, items, estimate, assemblies, baseGrams, type Payload, type Mount} from './catalog'
 import './style.css'
 
 const params=new URLSearchParams(location.search)
 const view=views.find(v=>v===params.get('view'))??'Overview'
-const useRig=create<Options>(()=>({view,spin:false,fitted:params.has('pack'),drop:0,load:params.has('gear')?{Frame:'Half','Top tube':'Zip08',Handlebar:'Roll','Down tube':'Bottle'}:{}}))
+const useRig=create<Options & {payload:Payload,bottleGrams?:number}>(()=>({payload:{},view,spin:false,fitted:params.has('pack'),drop:0,load:params.has('gear')?{Frame:'Half','Top tube':'Zip08',Handlebar:'Roll','Down tube':'Bottle'}:{}}))
 function manual(){useRig.setState({view:null,spin:false})}
 function select(view:View){useRig.setState({view,spin:false})}
+function kg(g:number){return (g/1000).toFixed(3)+' kg'}
+function gramsInput(label:string,value:number|undefined, update:(g:number|undefined)=>void){
+  return <input aria-label={label} inputMode="numeric" maxLength={5} placeholder="—" value={value??''}
+    onChange={e=>{
+      const v=e.target.value
+      if(/^\d*$/.test(v))update(Number(v)||undefined)
+    }}/>
+}
 function App(){
   const settings=useRig()
-  const {view,spin,fitted,drop,load}=settings
+  const {view,spin,fitted,drop,load,payload,bottleGrams}=settings
   const [mount,setMount]=useState<Mount|null>(null)
-  const warnings=conflicts(load)
+  const result=estimate(load,fitted,drop,payload,bottleGrams)
+  const {warnings,clash,affected,installed,missing,total,front}=result
+  const partial=missing.length>0
+  const split=front/total*100
   const count=Object.keys(load).length
   const selected=mount && load[mount]
-  const clash=fitted && overlap.includes(drop)
   const host=useRef<HTMLDivElement>(null)
   const api=useRef<Studio|null>(null)
   const [state,change]=useState<'loading'|'ready'|'error'>('loading')
@@ -63,10 +72,47 @@ function App(){
           <p>2027 · XX AXS Race FA RSV · Size M</p>
           <div className="paint"><i/>Gloss Tart Cherry</div>
         </div>
+        <section className="weights">
+          <details>
+            <summary>
+              <span>{partial?'Known subtotal':'Estimated total'} <b>{kg(total)}</b></span>
+              <span>{+result.usable.toFixed(2)} L usable est. <ChevronDown/></span>
+            </summary>
+            <div className="balance">
+              <div><span>Rear {kg(total-Math.round(front))}</span><span>Front {kg(front)}</span></div>
+              <div className="track"><i style={{width:split+'%'}}/></div>
+              <p>{partial?'Known mass only · ':''}Static estimate · No rider</p>
+            </div>
+            <dl>
+              <dt>Base bike</dt><dd>{kg(baseGrams)}</dd>
+              <dt>Installed gear{partial?' (known)':''}</dt><dd>{kg(result.gear)}</dd>
+              <dt>Payload</dt><dd>{kg(result.cargo)}</dd>
+              <dt>Nominal capacity</dt><dd>{+result.capacity.toFixed(2)} L</dd>
+            </dl>
+            <h3>Payload by item</h3>
+            {!installed.length&&<p>Install gear to add contents.</p>}
+            {installed.map(id=><label key={id} className={affected.has(id)?'hit':''}>
+              <span>{assemblies[id].name}<small>{assemblies[id].grams??bottleGrams??'Unknown'} g dry · {assemblies[id].litres} L</small></span>
+              {gramsInput(assemblies[id].name+' payload in grams',payload[id],g=>{
+                const next={...payload}
+                if(g)next[id]=g
+                else delete next[id]
+                useRig.setState({payload:next})
+              })} g
+            </label>)}
+            {load['Down tube']&&<label>Bottle + cage dry mass {gramsInput('Bottle + cage dry mass in grams',bottleGrams,g=>useRig.setState({bottleGrams:g}))} g</label>}
+            <h3>Clearance</h3>
+            {warnings.map(w=><p className="hit" key={w}>{w}</p>)}
+            <p>{installed.length&&!warnings.some(w=>w.includes('tire'))?'No tire overlap detected at rest. ':''}Suspension travel and bottle removal clearance unknown. Usable volume excludes items with detected overlap. Fit remains unverified.</p>
+            <h3>Assumptions</h3>
+            <p>Level ground, 45% of the bare bike mass on the front wheel. Contents sit at each assembly’s estimated center. Hardware is counted once per assembly. {fitted?'Replacement axle and adapter mass differences are unknown and omitted. ':''}Volume includes pockets and water. No load limits are inferred.</p>
+          </details>
+          {partial&&<p className="hit">Bottle and cage dry mass missing. Totals and axle estimates are partial.</p>}
+        </section>
         <section className="mounts">
           <h2>Attachment points</h2>
           <div className="detailViews">{mounts.map(m=>
-            <button key={m} disabled={!ready} aria-pressed={mount===m} onClick={()=>{
+            <button className={load[m]&&affected.has(load[m])?'hit':''} key={m} disabled={!ready} aria-pressed={mount===m} onClick={()=>{
               setMount(m)
               select(m)
             }}>{load[m]?<Check/>:<Focus/>}{m}</button>)}</div>
@@ -80,7 +126,9 @@ function App(){
                   const next={...load}
                   if(selected===i) delete next[mount]
                   else next[mount]=i
-                  useRig.setState({load:next})
+                  const contents={...payload}
+                  if(selected) delete contents[selected]
+                  useRig.setState({load:next,payload:contents})
                 }}>{action}</button>
               </div>
             })}
@@ -92,12 +140,16 @@ function App(){
         </section>
         <section className="gear">
           <h2>Rear luggage</h2>
-          <div className={'card'+(fitted?' active':'')}>
+          <div className={'card'+(fitted?' active':'')+(clash?' blocked':'')}>
             <div className="product">
               <img src="./pack.png" alt="Black roll-top bag and alloy arch"/>
               <div><h3>{pack.name}</h3><p>{pack.variant}</p><p>{pack.capacity} L main bag + {pack.pockets} L pockets</p></div>
             </div>
-            <button className="install" disabled={!ready} onClick={()=>useRig.setState({fitted:!fitted})}>
+            <button className="install" disabled={!ready} onClick={()=>{
+              const contents={...payload}
+              delete contents.Rear
+              useRig.setState({fitted:!fitted,payload:contents})
+            }}>
             {fitted?<><Minus/>Remove AeroPack</>:<><Plus/>Install AeroPack</>}</button>
           </div>
           <button className="details" aria-expanded={details} onClick={()=>setDetails(!details)}>Hardware &amp; dimensions {details?<X/>:<ChevronDown/>}</button>
