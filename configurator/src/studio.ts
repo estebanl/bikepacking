@@ -3,20 +3,21 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {assemble, loader, node} from './rig'
 
-import {mounts,items,catalog,type Loadout} from './catalog'
+import {bikes,fit,type Model,mounts,items,catalog,type Loadout} from './catalog'
 
 export const views = ['Overview','Drive side','Left side','Rear','Axle','Seatpost',...mounts] as const
 export type View = typeof views[number]
 export type Options = { view:View|null, fitted:boolean, drop:number, spin:boolean, load:Loadout }
 export type Studio = ReturnType<typeof studio>
 
-export function studio(host:HTMLElement, manual:()=>void, ready:()=>void, fail:()=>void) {
+export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>void, fail:()=>void) {
+  const gravel=model==='stigmata-m'
   const renderer = new T.WebGLRenderer({antialias:true,alpha:true})
   renderer.setPixelRatio(Math.min(devicePixelRatio,2))
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.02
   const canvas = renderer.domElement
-  canvas.setAttribute('aria-label','Interactive Santa Cruz Blur. Drag to orbit, pinch or scroll to zoom.')
+  canvas.setAttribute('aria-label','Interactive Santa Cruz '+(gravel?'Stigmata':'Blur')+'. Drag to orbit, pinch or scroll to zoom.')
   host.append(canvas)
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(28,1,.005,40)
@@ -81,7 +82,7 @@ export function studio(host:HTMLElement, manual:()=>void, ready:()=>void, fail:(
     const {rear,front,mount}=rig
     const target=rear.clone().lerp(front,.5)
     target.y=.51
-    let width=2.14,height=1.22
+    let width=2.14+(bikes[model].wheelbase-1178)/1000,height=1.22
     const direction=new T.Vector3(0,0,1)
     if(view==='Overview') { direction.set(.46,.125,1); height=1.43; target.y=.47; target.x+=.075 }
     if(view==='Left side') direction.z=-1
@@ -124,15 +125,18 @@ export function studio(host:HTMLElement, manual:()=>void, ready:()=>void, fail:(
   function fitGear() {
     if(!gear) return
     const visible=items.filter(id=>{
+      if(!fit[model].contacts[id])return false
       const part=node(gear!,id)
       part.visible=options.load[catalog[id].mount]===id
       return part.visible
     })
     canvas.dataset.gear=visible.join(',')
   }
-  Promise.all(['blur','pack','gear'].map(id=>gltf.loadAsync('./'+id+'.glb'))).then(([bike,pack,accessories])=>{
+  const prefix=model==='blur-m'?'./':'./'+model+'/'
+  canvas.dataset.model=model
+  Promise.all([model==='blur-m'?'blur':'bike','pack','gear'].map(id=>gltf.loadAsync(prefix+id+'.glb'))).then(([bike,pack,accessories])=>{
     if(disposed) return
-    rig=assemble(bike.scene,pack.scene)
+    rig=assemble(bike.scene,pack.scene,bikes[model].wheelbase,gravel)
     gear=accessories.scene
     fitGear()
     scene.add(bike.scene,pack.scene,gear)
@@ -148,7 +152,7 @@ export function studio(host:HTMLElement, manual:()=>void, ready:()=>void, fail:(
     resize()
     performance.mark('rig-visible')
     ready()
-  }).catch(e=>{console.error(e);fail()})
+  }).catch(e=>{if(!disposed){console.error(e);fail()}})
   return {
     update(next:Options) {
       const changed=options.view!==next.view

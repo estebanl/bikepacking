@@ -1,10 +1,15 @@
-"""Generate both GLBs from the same Blender hard points. Coordinates in mm."""
-import runpy
+"""Generate GLBs from the same Blender hard points. Coordinates in mm."""
+import os, json, runpy
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 WORK = ROOT / 'work'
-bike = runpy.run_path(str(WORK / 'build_blur.py'))
+model = os.environ.get('RIG_BIKE','blur-m')
+chart = json.loads((ROOT.parent/'src/bikes.json').read_text())[model]
+reports = ROOT.parent/'src' if model=='blur-m' else ROOT.parent/'src/fit'/model
+reports.mkdir(exist_ok=True,parents=True)
+bike = runpy.run_path(str(WORK / 'build_blur.py'),init_globals={
+    'geometry':chart,'gravel':model=='stigmata-m'})
 # Use the bike generator's primitives, materials and datum without duplicating them.
 globals().update({k: v for k, v in bike.items() if not k.startswith('_')})
 
@@ -29,9 +34,16 @@ def export(name, objects):
 post = along(ST_TOP, ST_UP, 49)
 mounts = {'Rear': v3(RAX), 'Left': v3(RAX, 100), 'Right': v3(RAX, -117), 'Post': v3(post)}
 for key, p in {**mounts, 'Front': v3(FAX), 'Seat': v3(SADDLE_K),
-               'Collar': v3(ST_TOP), 'Bar': v3(BAR_C)}.items():
+               'Head':v3(HT_TOP),'BB':(0,0,0),'Collar': v3(ST_TOP), 'Bar': v3(BAR_C)}.items():
     marker('Mount'+key, p, C_FRAME)
 bpy.context.view_layer.update()
+tire_label = 'Tyre 700x45' if gravel else 'Tyre 29x2.4'
+if gravel:
+    for end in ('Front','Rear'):
+        bpy.data.objects[end+' Tyre 29x2.4'].name = end+' '+tire_label
+    frame.name = 'Stigmata front triangle'
+    bpy.data.objects['Stem 60mm'].name = 'Stem 80mm'
+    bpy.data.objects['Chainring 34T'].name = 'Chainring 40T'
 export('blur', [obj for obj in bpy.context.visible_objects
                 if obj.type in ('MESH','EMPTY') and obj.name != 'Floor'])
 
@@ -97,7 +109,7 @@ part('Clamp pivot',p_ydisc((px-23,pz-5),-24,21,5),M_GUN)
 part('50 mm fit link',tube([(px-20,0,pz-4),(px-40,0,pz+2),(px-63,0,pz+13)],8,12),alloy)
 part('Adjustable joint',p_ydisc((px-63,pz+13),-16,16,10),M_BLACK)
 part('Link pin',p_ydisc((px-63,pz+13),-17,17,5,seg=6),M_STEEL)
-nose = -202
+nose = min(-202,px-82)
 tail = nose-430
 part('Front receiver',tube([(px-63,0,pz+13),(nose+13,0,deck-10),(nose-36,0,deck-4)],7,14),M_BLACK)
 part('Internal base',tube([(tail+7,0,deck+4),(arch_x,0,deck+2),(nose-6,0,deck+4)],6,54,exp=5),M_BLACK)
@@ -158,7 +170,6 @@ part('Rolled closure',tube([(tail+x,0,deck+z) for x,z in
 
 bpy.context.view_layer.update()
 from mathutils.bvhtree import BVHTree
-import json
 
 
 def tree(obj, delta=Vector((0,0,0))):
@@ -172,34 +183,35 @@ def collisions(target, parts, delta=Vector((0,0,0))):
 
 
 shapes = {o.name:tree(o) for o in pack.objects if o.type=='MESH'}
-for name in ['Rear Tyre 29x2.4','Derailleur','Cage washers','Cage sockets','Seatstay R','Seatstay L',
+for name in ['Rear '+tire_label,'Derailleur','Cage washers','Cage sockets','Seatstay R','Seatstay L',
              'Rear Caliper','Dropper Post','Reverb AXS','Saddle','Rear Hub','Chain']:
-    print('contact',name,collisions(name,shapes))
+    if name in bpy.data.objects: print('contact',name,collisions(name,shapes))
 # Contact inside the simplified solid hub and the axle bore is expected.
-assert not collisions('Rear Tyre 29x2.4',shapes)
-assert not collisions('Front Tyre 29x2.4',shapes)
+assert not collisions('Rear '+tire_label,shapes)
+assert not collisions('Front '+tire_label,shapes)
 assert not any(name.startswith('Dropout') for name in collisions('Derailleur',shapes))
 overlap = []
-for mm in range(0,151,5):
+for mm in range(0,1 if gravel else 151,5):
     shift = Vector(v3(ST_UP))*(-mm*S)
     if any(collisions(name,shapes,shift) for name in ['Saddle','Saddle Rails','Saddle Clamp']):
         overlap.append(mm)
 print('Saddle contact at',overlap)
-(ROOT.parent/'src'/'overlap.json').write_text(json.dumps(overlap)+'\n')
+(reports/'overlap.json').write_text(json.dumps(overlap)+'\n')
 
 export('pack', list(pack.objects))
-# A transparent catalog thumbnail from the same geometry.
-for obj in list(scene.objects):
-    if obj.type=='MESH' and pack not in obj.users_collection:
-        obj.hide_render=True
-cam_side.data.ortho_scale=.78
-cam_side.location=(.24,-1.6,1.19)
-aim(cam_side,(-.415,0,.675))
-scene.camera=cam_side
-scene.render.film_transparent=True
-scene.render.resolution_x=scene.render.resolution_y=440
-scene.cycles.samples=12
-scene.render.filepath=str(ROOT.parent/'public'/'pack.png')
-bpy.ops.render.render(write_still=True)
+if model=='blur-m':
+    # A transparent catalog thumbnail from the same geometry.
+    for obj in list(scene.objects):
+        if obj.type=='MESH' and pack not in obj.users_collection:
+            obj.hide_render=True
+    cam_side.data.ortho_scale=.78
+    cam_side.location=(.24,-1.6,1.19)
+    aim(cam_side,(-.415,0,.675))
+    scene.camera=cam_side
+    scene.render.film_transparent=True
+    scene.render.resolution_x=scene.render.resolution_y=440
+    scene.cycles.samples=12
+    scene.render.filepath=str(ROOT.parent/'public'/'pack.png')
+    bpy.ops.render.render(write_still=True)
 
 runpy.run_path(str(ROOT / 'gear.py'), init_globals=globals())

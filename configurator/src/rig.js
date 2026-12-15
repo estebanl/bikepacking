@@ -14,7 +14,7 @@ export function node(root, name) {
 }
 
 /** @param {import('three').Group} bike @param {import('three').Group} pack */
-export function assemble(bike, pack) {
+export function assemble(bike, pack, wheelbase=1178, rigid=false) {
   const point = (root, name) => node(root, name).getWorldPosition(new Vector3())
   const mount = key => point(bike, 'Mount' + key)
   const socket = key => point(pack, 'Socket' + key)
@@ -26,12 +26,12 @@ export function assemble(bike, pack) {
     if (mount(key).distanceTo(socket(key)) > .0005) throw Error('Mount mismatch ' + key)
   }
   const bounds = new Box3().setFromObject(bike,true)
-  if (Math.abs(front.distanceTo(rear)-1.178) > .0001 || Math.abs(bounds.min.y) > .0005)
+  if (Math.abs(front.distanceTo(rear)-wheelbase/1000) > .0001 || Math.abs(bounds.min.y) > .0005)
     throw Error('Unexpected bicycle scale or ground height')
   const carriage = new Group()
   bike.add(carriage)
   for (const id of ['Saddle','Saddle_Rails','Saddle_Clamp','Dropper_Stanchion','MountSeat'])
-    carriage.attach(node(bike,id))
+    if(!rigid) carriage.attach(node(bike,id))
   const axis = mount('Collar').sub(mount('Seat')).normalize()
   const axle = node(bike,'Rear_Axle')
   return {

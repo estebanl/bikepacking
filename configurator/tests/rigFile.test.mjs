@@ -31,7 +31,7 @@ test('all 48 mount combinations restore with identical weights and warnings',()=
 })
 
 test('reject unsupported or malformed snapshots before applying any fields',()=>{
-  for(const change of [{bike:'old'},{size:'L'},{rear:'old'},{v:2},{drop:155},{drop:'0'},
+  for(const change of [{bike:'old'},{size:'XXS'},{rear:'old'},{v:2},{drop:155},{drop:'0'},
     {load:{Frame:'Zip11'}},{load:{Handlebar:'retired'}},{load:{unknown:'Half'}},
     {payload:{Bottle:-1}},{payload:{Zip08:50}},{payload:null},{payload:[]},
     {load:[]},{bottleGrams:null},{extra:true}]){

@@ -1,0 +1,67 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {Box3,Vector3} from 'three'
+import {assemble,loader,node} from '../src/rig.js'
+import {bikes,fit,estimate,models} from '../src/catalog.ts'
+import {serialize,deserialize,changeBike} from '../src/rigFile.ts'
+
+const decode=loader()
+async function asset(path){
+  const data=await readFile('public/'+path+'.glb')
+  return (await decode.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'')).scene
+}
+const near=(a,b,t=.2)=>assert.ok(Math.abs(a-b)<t,a+' vs '+b)
+const center=object=>new Box3().setFromObject(object,true).getCenter(new Vector3())
+for(const model of models)test(model+' exported chassis, mounting points, travel and rig links',async()=>{
+  const b=bikes[model], gravel=model==='stigmata-m'
+  const path=model==='blur-m'?'':model+'/'
+  const [bike,pack,gear]=await Promise.all([path?'bike':'blur','pack','gear'].map(id=>asset(path+id)))
+  const rig=assemble(bike,pack,b.wheelbase,gravel)
+  const bb=rig.mount('BB'),head=rig.mount('Head')
+  near(bb.y*1000,b.height)
+  near((head.x-bb.x)*1000,b.reach)
+  near((head.y-bb.y)*1000,b.stack)
+  near(bb.distanceTo(rig.mount('Collar'))*1000,b.seat)
+  near(bb.distanceTo(rig.rear)*1000,b.rear)
+  near((rig.front.x-rig.rear.x)*1000,b.wheelbase)
+  for(const end of ['Front','Rear']){
+    const hub=center(node(bike,end+'_Hub'))
+    const bounds=new Box3().setFromObject(node(bike,end+(gravel?'_Tyre_700x45':'_Tyre_29x24')),true)
+    near(hub.distanceTo(rig.mount(end))*1000,0)
+    near(bounds.min.y*1000,0)
+    near(bounds.max.y*1000,2*(b.height+b.drop),1)
+    near((bounds.max.z-bounds.min.z)*1000,gravel?45:61,2)
+  }
+  rig.install(1)
+  for(const key of ['Post','Left','Right','Rear']){
+    near(node(pack,'Socket'+key).getWorldPosition(new Vector3()).distanceTo(rig.mount(key))*1000,0)
+  }
+  assert.deepEqual(gear.children.map(o=>o.name).sort(),Object.keys(fit[model].contacts).sort())
+  if(!gravel){
+    const clamp=node(gear,'Roll').children.find(c=>c.name.startsWith('Split_clamp'))
+    near(center(clamp).x*1000,rig.mount('Bar').x*1000)
+  }
+  const drop=gravel?0:150
+  const r={load:{Frame:'Half','Top tube':'Zip08','Down tube':'Bottle'},payload:{Half:600,Rear:500},fitted:true,model,drop}
+  const parsed=deserialize(serialize(r))
+  assert.equal(parsed.model??'blur-m',model)
+  const result=estimate(parsed.load,parsed.fitted,parsed.drop,parsed.payload,parsed.bottleGrams,model)
+  assert.equal(result.clash,!gravel)
+  assert.equal(result.warnings.some(w=>w.includes('Shock')),!gravel)
+  assert.equal(result.warnings.some(w=>w.includes('Bottle + cage × Tailfin Half')),model==='blur-s')
+  assert.equal(result.total,b.grams+248+150+1129+1100)
+  near(result.front+result.rear,result.total)
+})
+
+test('bike changes preserve compatible contents and remove only unsupported options',()=>{
+  const from={load:{Frame:'Half',Handlebar:'Roll'},payload:{Half:100,Roll:50},drop:120,fitted:true}
+  const gravel=changeBike(from,'stigmata-m')
+  assert.deepEqual(gravel.load,{Frame:'Half'})
+  assert.deepEqual(gravel.payload,{Half:100})
+  assert.match(gravel.notice,/Bar Cage/)
+  assert.equal(gravel.drop,0)
+  assert.equal(changeBike(from,'blur-xl').drop,120)
+  assert.throws(()=>deserialize(serialize({...from,model:'stigmata-m',drop:0})))
+  assert.throws(()=>deserialize(serialize({...from,...gravel,drop:5})))
+})

@@ -1,18 +1,21 @@
-import {estimate,type Loadout,type Payload} from './catalog.ts'
+import {estimate,bikes,models,type Model,type Loadout,type Payload} from './catalog.ts'
 
 export type Rig = {
+  model?:Model
   load:Loadout
   fitted:boolean
   drop:number
   payload:Payload
   bottleGrams?:number
 }
-const bike='santa-cruz-blur-2027-xx-axs-fa-rsv'
+function bikeId(model:Model){
+  return model==='stigmata-m'?'santa-cruz-stigmata-2027-apex':'santa-cruz-blur-2027-xx-axs-fa-rsv'
+}
 const packId='tailfin-fixed-alloy-fast-release'
 const invalid='Invalid rig data. Check the link or saved setup.'
 
-export function serialize({load,fitted,drop,payload,bottleGrams}:Rig){
-  return JSON.stringify({v:1,bike,size:'M',rear:fitted?packId:null,load,drop,payload,bottleGrams})
+export function serialize({model='blur-m',load,fitted,drop,payload,bottleGrams}:Rig){
+  return JSON.stringify({v:1,bike:bikeId(model),size:bikes[model].size,rear:fitted?packId:null,load,drop,payload,bottleGrams})
 }
 
 function record(value:unknown):value is Record<string,unknown>{
@@ -25,7 +28,8 @@ export function deserialize(raw:string):Rig{
   try{data=JSON.parse(raw)}catch{throw Error(invalid)}
   if(!record(data))throw Error(invalid)
   if(data.v!==1)throw Error('Unsupported rig version.')
-  if(data.bike!==bike||data.size!=='M')throw Error('This bike or size is unavailable.')
+  const model=models.find(id=>bikeId(id)===data.bike&&bikes[id].size===data.size)
+  if(!model)throw Error('This bike or size is unavailable.')
   if(data.rear!==null&&data.rear!==packId)throw Error('This rear assembly is unavailable.')
   const {load,drop,payload,bottleGrams}=data
   if(Object.keys(data).some(k=>!['v','bike','size','rear','load','drop','payload','bottleGrams'].includes(k))||
@@ -33,9 +37,9 @@ export function deserialize(raw:string):Rig{
     (bottleGrams!==undefined&&typeof bottleGrams!=='number'))throw Error(invalid)
   const rig={load:load as Loadout,drop,payload:payload as Payload,bottleGrams,fitted:data.rear===packId}
   // Run the same catalog, mount, travel and mass checks before changing any state.
-  try{estimate(rig.load,rig.fitted,drop,rig.payload,bottleGrams)}
+  try{estimate(rig.load,rig.fitted,drop,rig.payload,bottleGrams,model)}
   catch{throw Error('Unavailable gear, incompatible mount, or invalid travel or payload.')}
-  return rig
+  return model==='blur-m'?rig:{...rig,model}
 }
 
 export function link(rig:Rig,url:URL){
@@ -50,6 +54,27 @@ export function readURL(url:URL):Rig{
     return deserialize(raw)
   }
   const params=url.searchParams
-  return {load:params.has('gear')?{Frame:'Half','Top tube':'Zip08',Handlebar:'Roll','Down tube':'Bottle'}:{},
+  const model=models.find(m=>m===(params.get('bike')??'blur-m'))
+  if(!model)throw Error('This bike or size is unavailable.')
+  const load:Loadout=params.has('gear')?{Frame:'Half','Top tube':'Zip08','Down tube':'Bottle'}:{}
+  if(params.has('gear')&&model!=='stigmata-m')load.Handlebar='Roll'
+  return {...(model==='blur-m'?{}:{model}),load,
     fitted:params.has('pack'),payload:{},drop:0,bottleGrams:undefined}
+}
+
+export function changeBike(rig:Rig,model:Model){
+  const load={...rig.load}, payload={...rig.payload}
+  const removed:string[]=[]
+  let drop=rig.drop
+  if(model==='stigmata-m'){
+    if(load.Handlebar){
+      delete load.Handlebar
+      delete payload.Roll
+      removed.push('Bar Cage and contents removed. The modeled roll is wider than the space between the hoods.')
+    }
+    if(drop)removed.push('Dropper reset for the fixed seatpost.')
+    drop=0
+  }
+  estimate(load,rig.fitted,drop,payload,rig.bottleGrams,model)
+  return {model,load,payload,drop,notice:removed.join(' ')}
 }

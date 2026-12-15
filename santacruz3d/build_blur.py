@@ -54,6 +54,20 @@ CHAINLINE = 55.0
 CASSETTE = [52, 44, 38, 32, 28, 24, 21, 18, 16, 14, 12, 10]
 ROTOR_F, ROTOR_R = 180.0, 180.0
 
+# Optional dimension record supplied by the configurator build.
+spec = globals().get('geometry')
+gravel = globals().get('gravel', False)
+if spec:
+    REACH, STACK, WHEELBASE = spec['reach'], spec['stack'], spec['wheelbase']
+    SEAT_TUBE, SEAT_ANGLE, REAR_CENTER = spec['seat'], spec['angle'], spec['rear']
+    HEAD_TUBE, HEAD_ANGLE = spec['head'], spec['steering']
+    BB_DROP, BB_HEIGHT, STANDOVER = spec['drop'], spec['height'], spec['stand']
+if gravel:
+    SEAT_TUBE_ACTUAL, TIRE_W, STEM, CHAINRING_T = 74, 45, 80, 40
+    ROTOR_F = ROTOR_R = 160
+dx = REACH - 450
+dz = STACK - 588
+
 # ---- derived hard points ---------------------------------------------
 HA = radians(HEAD_ANGLE)
 UP = (-cos(HA), sin(HA))            # unit vector up the steerer
@@ -420,14 +434,14 @@ def tt_station(x, a, b):
 
 
 top_tube = add("Top Tube", p_tube([
-    tt_station(-80, 13, 19), tt_station(-20, 13, 21), tt_station(STANDOVER_X, 13, 23),
-    tt_station(200, 13.5, 25), tt_station(320, 17, 27), tt_station(400, 21, 27),
-    tt_station(428, 22, 24), tt_station(443, 23, 21)], exp=2.6, seg=36), M_FRAME, C_FRAME)
+    tt_station(min(-80, ST_TOP[0]+8), 13, 19), tt_station(-20, 13, 21), tt_station(STANDOVER_X, 13, 23),
+    tt_station(200, 13.5, 25), tt_station(320+dx*.5, 17, 27), tt_station(400+dx, 21, 27),
+    tt_station(428+dx, 22, 24), tt_station(443+dx, 23, 21)], exp=2.6, seg=36), M_FRAME, C_FRAME)
 
 down_tube = add("Down Tube", p_tube([
     st2(-6, 0, 30, 36), st2(55, 8, 35, 36), st2(100, 22, 34, 34), st2(140, 55, 37, 32),
-    st2(172, 100, 38, 31), st2(265, 269, 39, 31), st2(358, 438, 43, 31),
-    st2(408, 503, 40, 29), st2(452, 540, 35, 26), st2(473, 544, 29, 23)], exp=2.8, seg=40), M_FRAME, C_FRAME)
+    st2(172, 100, 38, 31), st2(265, 269, 39, 31), st2(358+dx*.6, 438, 43, 31),
+    st2(408+dx*.9, 503, 40, 29), st2(452+dx, 540, 35, 26), st2(473+dx, 544, 29, 23)], exp=2.8, seg=40), M_FRAME, C_FRAME)
 
 seat_tube = add("Seat Tube", p_tube([
     st2(4, 12, 27, 27), st2(5, 80, 29, 25), st2(-5.5, 140, 28, 24), st2(-17, 200, 25, 22.5),
@@ -604,7 +618,7 @@ add("Front Axle", p_ydisc(FAX, -72, 72, 7.5), M_BLACK, C_FORK)
 # WHEELS
 # =====================================================================
 TIRE_R = TIRE_W / 2
-KNOB = 3.5
+KNOB = 1.7 if gravel else 3.5
 CASING_R = WHEEL_R - KNOB
 RC_T = CASING_R - TIRE_R
 BEAD_R = BSD / 2
@@ -617,10 +631,11 @@ def tire_parts(c):
         prof.append((TIRE_R * sin(b), RC_T + TIRE_R * cos(b)))
     prof += [(15.5, BEAD_R + 1.0), (-15.5, BEAD_R + 1.0)]
     parts = [p_yprof(c, prof, seg=128, closed=True)]
-    n = 80
+    n = 110 if gravel else 80
     for i in range(n):
         for beta, wc, wl, stag in ((-55, 13, 8, .5), (-32, 10, 8, 0), (-11, 10, 9, .35),
                                    (11, 10, 9, .65), (32, 10, 8, 0), (55, 13, 8, .5)):
+            if gravel: wc, wl = 6, 5
             ang = 2 * pi * (i + stag) / n
             b = radians(beta)
             er = Vector((cos(ang), 0, sin(ang)))
@@ -859,9 +874,9 @@ for tag, c in (("Rear", RAX), ("Front", FAX)):
             return (c[0]+r*cos(a), sg*y, c[1]+r*sin(a))
 
         for body, angle, width, height, ink in (
-                ("MAXXIS", -pi/2, 166, 15, M_YELLOW),
-                ("REKON RACE", pi/2 - sg*.23, 157, 13, M_INK),
-                ("29 x 2.40    EXO    TR", pi/2 + sg*.32, 132, 8, M_INK)):
+                ("GRAVEL" if gravel else "MAXXIS", -pi/2, 166, 15, M_YELLOW),
+                ("TUBELESS" if gravel else "REKON RACE", pi/2 - sg*.23, 157, 13, M_INK),
+                ("700 x 45 C" if gravel else "29 x 2.40    EXO    TR", pi/2 + sg*.32, 132, 8, M_INK)):
             lettering(f"{tag} {body} {sg}", body, width, height, sidewall, ink, C_WHEELS)
     add(tag + " rim valve patch", [p_box((c[0], sg*16.9, c[1]-309), (15,0,0),
                                           (0,.36,0), (0,0,7)) for sg in (-1,1)], M_RED, C_WHEELS)
@@ -887,12 +902,12 @@ for sg in (-1, 1):
     add(f"Lever clamp {sg}", p_cyl(bar_pt(sg*235), bar_pt(sg*248), 14), M_BLACK, C_COCKPIT)
     # Hydraulic housings run from the lever bodies to fork guide and frame port.
     x, y, z = bar_pt(sg*220)
-    hose = [(x+26,y,z-14),(x+65,sg*168,z-32),(550,sg*84,586)]
+    hose = [(x+26,y,z-14),(x+65,sg*168,z-32),(550+dx,sg*84,586+dz)]
     if sg > 0:
-        hose += [(547,60,510),fp3(125,46,65),fp3(173,41,68),
+        hose += [(547+dx,60,510),fp3(125,46,65),fp3(173,41,68),
                  fp3(242,-5,82),fp3(410,-11,78),(_fc[0]+10,49,_fc[1]+14)]
     else:
-        hose += [(518,-43,549),(463,-24,533)]
+        hose += [(518+dx,-43,549),(463+dx,-24,533)]
     add(f"Brake hose {sg}", p_tube([p+(2.55,2.55) for p in hose], seg=10, sub=8), M_RUBBER, C_BRAKES)
 
 add("Caliper mounts", [
@@ -922,9 +937,9 @@ def housing(name, a, b, radius, width, coll):
 
 housing("Flight Attendant damper",fp3(9,-5,-65),fp3(56,-24,-65),16,19,C_FORK)
 housing("Flight Attendant shock", (116,0,322),(172,0,365),16,19,C_SUS)
-housing("Reverb AXS", v3(along(ST_TOP,ST_UP,94)),(-74,0,505),15,18,C_COCKPIT)
+housing("Reverb AXS", v3(along(ST_TOP,ST_UP,94)),(-74,0,505+SEAT_TUBE-405),15,18,C_COCKPIT)
 housing("AXS battery",(-468,-94,13),(-433,-94,-31),16,14,C_DRIVE)
-housing("AXS controller",bar_pt(-206),(463,-214,596),12,14,C_COCKPIT)
+housing("AXS controller",bar_pt(-206),(463+dx,-214,596+dz),12,14,C_COCKPIT)
 housing("Chain guide",(-38,-55,76),(0,-55,84),8,9,C_DRIVE)
 
 # Counterbores, socket heads and captive pivot washers.
@@ -1048,6 +1063,14 @@ for screen in bpy.data.screens:
                         pass
 
 # =====================================================================
+if gravel:
+    import runpy
+    gravel_parts = runpy.run_path(str(HERE.parent/'gravel.py'), init_globals=globals())
+    top_tube = gravel_parts['top_tube']
+    down_tube = gravel_parts['down_tube']
+    _gd, _gn = gravel_parts['_gd'], gravel_parts['_gn']
+    M_FRAME = gravel_parts["sage"]
+
 # VERIFY: measure the built meshes against the published chart
 # =====================================================================
 
@@ -1093,7 +1116,7 @@ rows = [
     ("BB drop", BB_DROP, (ra.z - bb.z) * mm, "mm"),
     ("Standover", STANDOVER, standover * mm, "mm"),
 ]
-print("\nGEOMETRY CHECK (size M) - published vs measured on the model")
+print("\nGEOMETRY CHECK - published vs measured on the model")
 for name, pub, got, unit in rows:
     assert abs(got - pub) < .1, f"{name} out of tolerance: {got}"
     print(f"  {name:<30}{pub:>9.1f}{got:>10.2f} {unit}   diff {got - pub:+.2f}")
