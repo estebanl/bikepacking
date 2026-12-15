@@ -1,0 +1,83 @@
+import {useRef,useState} from 'react'
+import {Bookmark,Copy,Trash2,X} from 'lucide-react'
+import {serialize,deserialize,link,type Rig} from './rigFile'
+
+const prefix='bikepacking:blur:rig:'
+export function Library({rig,restore}:{rig:Rig,restore:(next:Rig)=>void}){
+  const dialog=useRef<HTMLDialogElement>(null)
+  const [names,setNames]=useState<string[]>([])
+  const [name,setName]=useState('')
+  const [message,notify]=useState('')
+  const [manual,setManual]=useState('')
+  const [pending,confirm]=useState<string|null>(null)
+  const key=name.trim()
+  function refresh(){
+    try{
+      setNames(Object.keys(localStorage).filter(k=>k.startsWith(prefix)).map(k=>k.slice(prefix.length)).sort())
+    }catch{notify('Local storage unavailable. You can still copy a link.')}
+  }
+  function save(){
+    if(!key)return
+    try{
+      if(localStorage.getItem(prefix+key)!==null){
+        refresh()
+        notify('That name is already in use. Choose a different name.')
+        return
+      }
+      localStorage.setItem(prefix+key,serialize(rig))
+      refresh()
+      notify('Saved “'+key+'” in this browser.')
+      setName('')
+    }catch{notify('Unable to save. Check available browser storage.')}
+  }
+  function open(saved:string){
+    try{
+      const next=deserialize(localStorage.getItem(prefix+saved)??'')
+      restore(next)
+      dialog.current?.close()
+    }catch(e){notify('Could not restore. '+(e instanceof Error?e.message:''))}
+  }
+  async function copy(){
+    const url=link(rig,new URL(location.href))
+    try{
+      await navigator.clipboard.writeText(url)
+      notify('Link copied.')
+      setManual('')
+    }catch{
+      setManual(url)
+      notify('Select and copy the link below.')
+    }
+  }
+  return <>
+    <button className="library" onClick={()=>{
+      notify('');confirm(null);setManual('');refresh();dialog.current?.showModal()
+    }}><Bookmark/>Save &amp; share</button>
+    <dialog ref={dialog} aria-labelledby="library-title">
+      <div className="row"><h2 id="library-title">Save &amp; share</h2>
+        <button aria-label="Close" onClick={()=>dialog.current?.close()}><X/></button></div>
+      <p>Saved rigs stay in this browser. A link includes the current gear, payload and dropper position. Your saved name stays private.</p>
+      <form className="row" onSubmit={e=>{e.preventDefault();save()}}>
+        <input autoFocus aria-label="Rig name" value={name} maxLength={60} placeholder="Rig name" onChange={e=>setName(e.target.value)}/>
+        <button className="install" disabled={!key}>Save rig</button>
+      </form>
+      <button className="copy" onClick={copy}><Copy/>Copy current link</button>
+      <p role="status">{message}</p>
+      {manual&&<input aria-label="Share link" readOnly value={manual} onFocus={e=>e.target.select()}/>}
+      <h3>Saved rigs</h3>
+      {!names.length&&<p>No rigs saved here yet.</p>}
+      {names.map(n=><div className="row saved" key={n}>
+        <span>{n}</span>
+        {pending===n?<>
+          <button onClick={()=>confirm(null)}>Cancel</button>
+          <button className="hit" onClick={()=>{
+            try{localStorage.removeItem(prefix+n);refresh();confirm(null);notify('Rig deleted.')}
+            catch{notify('Unable to delete this rig.')}
+          }}>Delete</button>
+        </>:<>
+          <button aria-label={'Restore '+n} onClick={()=>open(n)}>Restore</button>
+          <button aria-label={'Delete '+n} onClick={()=>confirm(n)}><Trash2/></button>
+        </>}
+      </div>)}
+    </dialog>
+  </>
+}

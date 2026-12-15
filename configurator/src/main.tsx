@@ -3,12 +3,43 @@ import {createRoot} from 'react-dom/client'
 import {create} from 'zustand'
 import {Mountain, Rotate3d, Plus, Minus, RotateCcw, Check, ArrowUpRight, ChevronDown, Info, Focus, X, Bike, LoaderCircle} from 'lucide-react'
 import {studio,views,type Options,type Studio,type View} from './studio'
-import {pack, mounts, catalog, items, estimate, assemblies, baseGrams, type Payload, type Mount} from './catalog'
+import {pack, mounts, catalog, items, estimate, assemblies, baseGrams, type Mount} from './catalog'
+import {Library} from './Library'
+import {readURL,link,type Rig} from './rigFile'
 import './style.css'
 
-const params=new URLSearchParams(location.search)
-const view=views.find(v=>v===params.get('view'))??'Overview'
-const useRig=create<Options & {payload:Payload,bottleGrams?:number}>(()=>({payload:{},view,spin:false,fitted:params.has('pack'),drop:0,load:params.has('gear')?{Frame:'Half','Top tube':'Zip08',Handlebar:'Roll','Down tube':'Bottle'}:{}}))
+function fromLocation(){
+  const url=new URL(location.href)
+  const view=views.find(v=>v===url.searchParams.get('view'))??'Overview'
+  try{return {...readURL(url),view,spin:false,error:''}}
+  catch(e){
+    return {...readURL(new URL(url.origin)),view,spin:false,
+      error:e instanceof Error?e.message:'Invalid setup.'}
+  }
+}
+const useRig=create<Options & Rig & {error:string}>(()=>fromLocation())
+let navigating=false
+let editing=false
+function navigate(next:ReturnType<typeof fromLocation>){
+  navigating=true
+  editing=false
+  try{useRig.setState(next)}finally{navigating=false}
+}
+window.addEventListener('popstate',()=>navigate(fromLocation()))
+function restore(next:Rig){
+  history.pushState(null,'',link(next,new URL(location.href)))
+  navigate(fromLocation())
+}
+useRig.subscribe((next,prev)=>{
+  if(navigating || (next.load===prev.load && next.fitted===prev.fitted && next.drop===prev.drop &&
+    next.payload===prev.payload && next.bottleGrams===prev.bottleGrams))return
+  // Keep one history entry per edit session, with the latest slider and input values.
+  const url=link(next,new URL(location.href))
+  if(editing)history.replaceState(null,'',url)
+  else history.pushState(null,'',url)
+  editing=true
+  if(next.error)useRig.setState({error:''})
+})
 function manual(){useRig.setState({view:null,spin:false})}
 function select(view:View){useRig.setState({view,spin:false})}
 function kg(g:number){return (g/1000).toFixed(3)+' kg'}
@@ -47,6 +78,7 @@ function App(){
     <header>
       <div className="wordmark"><Mountain size={30} strokeWidth={2.3}/>Rig Studio</div>
       <span className="divider"/><span className="sub">Bikepacking configurator</span>
+      <Library rig={settings} restore={restore}/>
       <a href="../">Route map <ArrowUpRight size={16}/></a>
     </header>
     <main>
@@ -54,6 +86,9 @@ function App(){
         <div className={'caption'+(clash||warnings.length?' warning':'')}><span className="dot"/>{clash?'Saddle overlaps pack':warnings.length?'Modeled interference':count?'Fit unverified · '+(count + Number(fitted))+' installed':fitted?'AeroPack installed':'Bare bike'}</div>
         <div className="scene" ref={host}/>
         {!ready && <div className="message" role="status">{state==='loading'?<><LoaderCircle className="loader"/> Loading model…</>:<>Unable to load 3D. Check WebGL and your connection. <button onClick={()=>location.reload()}>Retry</button></>}</div>}
+        {settings.error&&<div className="linkError" role="alert">Could not open this rig. {settings.error} Showing the bare bike.
+          <button onClick={()=>restore({load:{},payload:{},fitted:false,drop:0})}>Start fresh</button>
+        </div>}
         <div className="zoom">
           <button title="Zoom in" disabled={!ready} onClick={()=>api.current?.zoom(.82)}><Plus/></button>
           <button title="Zoom out" disabled={!ready} onClick={()=>api.current?.zoom(1/.82)}><Minus/></button>
