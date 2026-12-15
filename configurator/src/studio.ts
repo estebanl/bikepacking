@@ -145,7 +145,6 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
   const materials=new Map<T.MeshPhysicalMaterial,T.MeshPhysicalMaterial>()
   function repaint(){
     const finish=finishFor(options.paint)
-    const matte=finish.name.startsWith('Matte')
     for(const [material,original] of materials){
       if(finish.id==='cherry'){
         material.copy(original)
@@ -153,8 +152,9 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
         material.color.set(finish.ink)
       }else{
         material.color.set(finish.frame)
-        material.roughness=matte ? .65 : original.roughness
-        material.clearcoat=matte ? .05 : original.clearcoat
+        material.metalness=finish.sheen==='anodized' ? .65 : original.metalness
+        material.roughness=finish.sheen==='matte' ? .65 : finish.sheen==='anodized' ? .38 : original.roughness
+        material.clearcoat=finish.sheen==='gloss' ? original.clearcoat : .05
       }
     }
   }
