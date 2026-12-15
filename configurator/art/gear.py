@@ -5,6 +5,9 @@ axis = Vector((cos(bike['_al']),0,sin(bike['_al'])))
 up = Vector((-axis.z,0,axis.x))
 side = Vector((0,1,0))
 origin = Vector(v3(bike['_so']))
+if solo:
+    # The gear template uses a point 65 mm forward of the BB.
+    origin += axis*((65-STANDOVER_X)/axis.x)
 shell = frame.evaluated_get(bpy.context.evaluated_depsgraph_get())
 
 
@@ -89,11 +92,13 @@ for f in (-1,1):
     detail('Coil',tube(track,.8,1.6),alloy)
     detail('Pull cord',tube([track[-2],track[-2]+side*f*4-up*9,track[-2]-axis*10-up*24+side*f*5],1.8,2),M_BLACK)
 
+# Leave room for the headset on the shorter Solo top tubes.
+zip_end = (REACH-65)/axis.x-55 if solo else 330
 for name,length,width,height,shoulder in [('Zip08',224,65,100,83),('Zip11',249,75,104,89)]:
     begin(name)
-    for s in (129,263):
+    for s in (zip_end-201,zip_end-67):
         strap(s,1)
-    rows=[(330-length+x,w,h,6) for x,w,h in
+    rows=[(zip_end-length+x,w,h,6) for x,w,h in
           [(0,16,9),(7,20,24),(48,24,68),(72,26,shoulder),(length-96,width/2-3,height-6),
            (length-53,width/2,height),(length-23,width/2-3,height-10),(length-10,23,68),(length,18,19)]]
     bag(rows,1)
@@ -153,7 +158,9 @@ bpy.context.view_layer.update()
 targets = {'Shock':list(C_SUS.objects), 'Fork':list(C_FORK.objects),
            'Brake hose':[o for o in scene.objects if o.name.startswith('Brake hose')],
            'Rear tire':[bpy.data.objects['Rear '+tire_label]],
-           'Front tire':[bpy.data.objects['Front '+tire_label]], 'Frame':[frame], 'Latch':[bpy.data.objects['Glovebox Latch']]}
+           'Front tire':[bpy.data.objects['Front '+tire_label]], 'Frame':[frame]}
+if not solo:
+    targets['Latch']=[bpy.data.objects['Glovebox Latch']]
 checks = {key:[tree(o) for o in objs if o.type=='MESH'] for key,objs in targets.items()}
 contacts = {}
 for key,obj in items.items():
@@ -177,7 +184,7 @@ export('gear',list(gear.objects))
 # Record estimated horizontal load centers in the same datum as the frame.
 centers = {'Rear': round(nose-215),'Roll': round(BAR_C[0]+123),
            'Bottle': round((bottom+rail*115).x),'Half':round(top(62,0,-82).x),
-           'Zip08':round(top(218,0,53).x),'Zip11':round(top(205.5,0,55).x)}
+           'Zip08':round(top(zip_end-112,0,53).x),'Zip11':round(top(zip_end-124.5,0,55).x)}
 if gravel:
     del centers['Roll']
 (reports/'centers.json').write_text(json.dumps(centers)+'\n')

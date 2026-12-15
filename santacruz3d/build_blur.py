@@ -57,6 +57,7 @@ ROTOR_F, ROTOR_R = 180.0, 180.0
 # Optional dimension record supplied by the configurator build.
 spec = globals().get('geometry')
 gravel = globals().get('gravel', False)
+solo = globals().get('solo', False)
 if spec:
     REACH, STACK, WHEELBASE = spec['reach'], spec['stack'], spec['wheelbase']
     SEAT_TUBE, SEAT_ANGLE, REAR_CENTER = spec['seat'], spec['angle'], spec['rear']
@@ -65,6 +66,10 @@ if spec:
 if gravel:
     SEAT_TUBE_ACTUAL, TIRE_W, STEM, CHAINRING_T = 74, 45, 80, 40
     ROTOR_F = ROTOR_R = 160
+if solo:
+    STANDOVER_X = 200
+    SEAT_TUBE_ACTUAL, TIRE_W, CHAINRING_T = SEAT_ANGLE, 38, 42
+    STEM, CRANK = spec['stem'], spec['crank']
 dx = REACH - 450
 dz = STACK - 588
 
@@ -522,8 +527,9 @@ def frame_print(u, w, depth):
     return (x, pt.y/S + sg*(.28+depth), z)
 
 
-for sg, side in ((-1, "R"), (1, "L")):
-    lettering("Down Tube Wordmark " + side, "SANTA CRUZ", 348, 34, frame_print, M_DECAL, C_FRAME, True)
+if not gravel:
+    for sg, side in ((-1, "R"), (1, "L")):
+        lettering("Down Tube Wordmark " + side, "SANTA CRUZ", 348, 34, frame_print, M_DECAL, C_FRAME, True)
 
 # =====================================================================
 # REAR TRIANGLE (flex-stay swingarm)
@@ -876,8 +882,8 @@ for tag, c in (("Rear", RAX), ("Front", FAX)):
         for body, angle, width, height, ink in (
                 ("GRAVEL" if gravel else "MAXXIS", -pi/2, 166, 15, M_YELLOW),
                 ("TUBELESS" if gravel else "REKON RACE", pi/2 - sg*.23, 157, 13, M_INK),
-                ("700 x 45 C" if gravel else "29 x 2.40    EXO    TR", pi/2 + sg*.32, 132, 8, M_INK)):
-            lettering(f"{tag} {body} {sg}", body, width, height, sidewall, ink, C_WHEELS)
+                (f"700 x {TIRE_W} C" if gravel else "29 x 2.40    EXO    TR", pi/2 + sg*.32, 132, 8, M_INK)):
+            lettering(f"{tag} {body} {sg}", body, width, height, sidewall, M_MATTE if solo else ink, C_WHEELS)
     add(tag + " rim valve patch", [p_box((c[0], sg*16.9, c[1]-309), (15,0,0),
                                           (0,.36,0), (0,0,7)) for sg in (-1,1)], M_RED, C_WHEELS)
 
@@ -1069,7 +1075,7 @@ if gravel:
     top_tube = gravel_parts['top_tube']
     down_tube = gravel_parts['down_tube']
     _gd, _gn = gravel_parts['_gd'], gravel_parts['_gn']
-    M_FRAME = gravel_parts["sage"]
+    M_FRAME = gravel_parts["paint"]
 
 # VERIFY: measure the built meshes against the published chart
 # =====================================================================

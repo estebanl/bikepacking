@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {Box3,Vector3} from 'three'
 import {assemble,loader,node} from '../src/rig.js'
-import {bikes,fit,estimate,models} from '../src/catalog.ts'
+import {isGravel,bikes,fit,estimate,models} from '../src/catalog.ts'
 import {serialize,deserialize,changeBike} from '../src/rigFile.ts'
 
 const decode=loader()
@@ -14,7 +14,7 @@ async function asset(path){
 const near=(a,b,t=.2)=>assert.ok(Math.abs(a-b)<t,a+' vs '+b)
 const center=object=>new Box3().setFromObject(object,true).getCenter(new Vector3())
 for(const model of models)test(model+' exported chassis, mounting points, travel and rig links',async()=>{
-  const b=bikes[model], gravel=model==='stigmata-m'
+  const b=bikes[model], gravel=isGravel(model), solo=model.startsWith('solo-')
   const path=model==='blur-m'?'':model+'/'
   const [bike,pack,gear]=await Promise.all([path?'bike':'blur','pack','gear'].map(id=>asset(path+id)))
   const rig=assemble(bike,pack,b.wheelbase,gravel)
@@ -27,11 +27,15 @@ for(const model of models)test(model+' exported chassis, mounting points, travel
   near((rig.front.x-rig.rear.x)*1000,b.wheelbase)
   for(const end of ['Front','Rear']){
     const hub=center(node(bike,end+'_Hub'))
-    const bounds=new Box3().setFromObject(node(bike,end+(gravel?'_Tyre_700x45':'_Tyre_29x24')),true)
+    const bounds=new Box3().setFromObject(node(bike,end+(solo?'_Tyre_700x38':gravel?'_Tyre_700x45':'_Tyre_29x24')),true)
     near(hub.distanceTo(rig.mount(end))*1000,0)
     near(bounds.min.y*1000,0)
     near(bounds.max.y*1000,2*(b.height+b.drop),1)
-    near((bounds.max.z-bounds.min.z)*1000,gravel?45:61,2)
+    near((bounds.max.z-bounds.min.z)*1000,solo?38:gravel?45:61,2)
+  }
+  if(solo){
+    assert.equal(node(bike,'Solo_Alloy_front_triangle').children[0].material.name,'Red Red Wine')
+    assert.equal(node(bike,'Solo_wordmark').children[0].material.name,'Highway to Hell')
   }
   rig.install(1)
   for(const key of ['Post','Left','Right','Rear']){

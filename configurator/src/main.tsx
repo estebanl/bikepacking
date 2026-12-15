@@ -4,7 +4,7 @@ import {createRoot} from 'react-dom/client'
 import {create} from 'zustand'
 import {Mountain, Rotate3d, Plus, Minus, RotateCcw, Check, ArrowUpRight, ChevronDown, Info, Focus, X, Bike, LoaderCircle} from 'lucide-react'
 import {studio,views,type Options,type Studio,type View} from './studio'
-import {pack, mounts, catalog, items, estimate, assemblies, bikes, models, type Model, type Mount} from './catalog'
+import {bikeInfo, isGravel, pack, mounts, catalog, items, estimate, assemblies, bikes, models, type Model, type Mount} from './catalog'
 import {Library} from './Library'
 import {changeBike,readURL,link,type Rig} from './rigFile'
 import './style.css'
@@ -59,7 +59,9 @@ function App(){
   const {model,view,spin,fitted,drop,load,payload,bottleGrams}=settings
   const paint=finishFor(settings.paint)
   const bike=bikes[model]
-  const gravel=model==='stigmata-m'
+  const gravel=isGravel(model)
+  const info=bikeInfo(model)
+  useEffect(()=>{document.title=info.name+' · Rig Studio'},[info.name])
   const [mount,setMount]=useState<Mount|null>(null)
   const result=estimate(load,fitted,drop,payload,bottleGrams,model)
   const {warnings,clash,affected,installed,missing,total,front}=result
@@ -112,9 +114,10 @@ function App(){
       <aside>
         <div className="identity">
           <div className="eyebrow"><Bike size={17}/>Your bike</div>
-          <h1>Santa Cruz {gravel?'Stigmata':'Blur'}</h1>
-          <p>2027 · {gravel?'Apex':'XX AXS Race FA RSV'} · Size {bike.size}</p>
-          {gravel?<div className="paint sage"><i/>Gloss Sage Luster</div>:
+          <h1>{info.name}</h1>
+          <p>{info.year} · {info.build} · Size {bike.size}</p>
+          {model.startsWith('solo-')?<div className="paint wine"><i/>Red Red Wine / Highway to Hell</div>:
+           gravel?<div className="paint sage"><i/>Gloss Sage Luster</div>:
             <div className="palette" role="group" aria-label="Frame colour">
               <div className="finish" aria-live="polite">{paint.name}<span>{paint.years}</span></div>
               <div className="swatches">{finishes.map(f=>{
@@ -131,7 +134,7 @@ function App(){
               editing=false
               useRig.setState({...changeBike(settings,target),view:'Overview',spin:false})
             }}>
-              {models.map(id=><option key={id} value={id}>{id==='stigmata-m'?'Stigmata':'Blur'} · Size {bikes[id].size}</option>)}
+              {models.map(id=><option key={id} value={id}>{bikeInfo(id).name} · Size {bikes[id].size}</option>)}
             </select>
             <p>{bike.wheelbase} mm wheelbase · {bike.reach} mm reach · {bike.stack} mm stack</p>
             {settings.notice&&<p role="status">{settings.notice}</p>}

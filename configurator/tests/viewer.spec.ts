@@ -226,7 +226,7 @@ test('storage and clipboard failures leave a usable share link',async({browser,b
 })
 
 for(const mobile of [false,true]){
-  for(const model of ['blur-s','blur-l','blur-xl','stigmata-m']){
+  for(const model of ['blur-s','blur-l','blur-xl','stigmata-m','solo-m']){
     const name=(mobile?'mobile':'desktop')+'-'+model
     test('catalog '+name,async({browser,baseURL})=>{
       const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:920},
@@ -239,7 +239,11 @@ for(const mobile of [false,true]){
       await expect(button('Remove AeroPack')).toBeEnabled({timeout:20000})
       await page.getByRole('slider').press('End')
       await page.getByRole('combobox').selectOption(model)
-      const gravel=model==='stigmata-m'
+      const gravel=!model.startsWith('blur-')
+      if(model==='solo-m'){
+        await expect(page.locator('h1')).toHaveText('Rocky Mountain Solo Alloy 50')
+        await expect(page.locator('.paint')).toHaveText('Red Red Wine / Highway to Hell')
+      }
       await expect(canvas).toHaveAttribute('data-model',model)
       await expect(canvas).toHaveAttribute('data-gear',gravel?'Zip08,Half,Bottle':'Zip08,Half,Roll,Bottle',{timeout:20000})
       await expect(canvas).toHaveAttribute('data-fitted','true')
@@ -289,7 +293,7 @@ for(const mobile of [false,true]){
 test('library restores each model directly from a different bike',async({browser,baseURL})=>{
   const page=await browser.newPage({reducedMotion:'reduce'})
   const button=(name:string)=>page.getByRole('button',{name,exact:true})
-  const models=['blur-s','blur-l','blur-xl','stigmata-m']
+  const models=['blur-s','blur-l','blur-xl','stigmata-m','solo-m']
   for(const id of models){
     await page.goto(baseURL+'?bike='+id+'&pack&gear')
     await expect(button('Remove AeroPack')).toBeEnabled({timeout:20000})
