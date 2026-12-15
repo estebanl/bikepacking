@@ -9,7 +9,7 @@ chart = json.loads((ROOT.parent/'src/bikes.json').read_text())[model]
 reports = ROOT.parent/'src' if model=='blur-m' else ROOT.parent/'src/fit'/model
 reports.mkdir(exist_ok=True,parents=True)
 bike = runpy.run_path(str(WORK / 'build_blur.py'),init_globals={
-    'geometry':chart,'gravel':model=='stigmata-m'})
+    'geometry':chart,'gravel':not model.startswith('blur-'),'solo':model.startswith('solo-')})
 # Use the bike generator's primitives, materials and datum without duplicating them.
 globals().update({k: v for k, v in bike.items() if not k.startswith('_')})
 
@@ -37,13 +37,13 @@ for key, p in {**mounts, 'Front': v3(FAX), 'Seat': v3(SADDLE_K),
                'Head':v3(HT_TOP),'BB':(0,0,0),'Collar': v3(ST_TOP), 'Bar': v3(BAR_C)}.items():
     marker('Mount'+key, p, C_FRAME)
 bpy.context.view_layer.update()
-tire_label = 'Tyre 700x45' if gravel else 'Tyre 29x2.4'
+tire_label = f'Tyre 700x{TIRE_W}' if gravel else 'Tyre 29x2.4'
 if gravel:
     for end in ('Front','Rear'):
         bpy.data.objects[end+' Tyre 29x2.4'].name = end+' '+tire_label
-    frame.name = 'Stigmata front triangle'
-    bpy.data.objects['Stem 60mm'].name = 'Stem 80mm'
-    bpy.data.objects['Chainring 34T'].name = 'Chainring 40T'
+    frame.name = 'Solo Alloy front triangle' if solo else 'Stigmata front triangle'
+    bpy.data.objects['Stem 60mm'].name = f'Stem {STEM}mm'
+    bpy.data.objects['Chainring 34T'].name = f'Chainring {CHAINRING_T}T'
 export('blur', [obj for obj in bpy.context.visible_objects
                 if obj.type in ('MESH','EMPTY') and obj.name != 'Floor'])
 

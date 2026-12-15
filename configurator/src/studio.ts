@@ -5,7 +5,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {assemble, loader, node} from './rig'
 
-import {bikes,fit,type Model,mounts,items,catalog,type Loadout} from './catalog'
+import {bikeInfo,isGravel,bikes,fit,type Model,mounts,items,catalog,type Loadout} from './catalog'
 
 export const views = ['Overview','Drive side','Left side','Rear','Axle','Seatpost',...mounts] as const
 export type View = typeof views[number]
@@ -13,13 +13,13 @@ export type Options = { paint?:Paint, view:View|null, fitted:boolean, drop:numbe
 export type Studio = ReturnType<typeof studio>
 
 export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>void, fail:()=>void) {
-  const gravel=model==='stigmata-m'
+  const gravel=isGravel(model)
   const renderer = new T.WebGLRenderer({antialias:true,alpha:true})
   renderer.setPixelRatio(Math.min(devicePixelRatio,2))
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.02
   const canvas = renderer.domElement
-  canvas.setAttribute('aria-label','Interactive Santa Cruz '+(gravel?'Stigmata':'Blur')+'. Drag to orbit, pinch or scroll to zoom.')
+  canvas.setAttribute('aria-label','Interactive '+bikeInfo(model).name+'. Drag to orbit, pinch or scroll to zoom.')
   host.append(canvas)
   const scene = new T.Scene()
   const {skyDome,terrain}=rockies()

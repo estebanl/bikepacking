@@ -12,6 +12,21 @@ import xl_centers from './fit/blur-xl/centers.json' with {type:'json'}
 import gm_contacts from './fit/stigmata-m/contacts.json' with {type:'json'}
 import gm_overlap from './fit/stigmata-m/overlap.json' with {type:'json'}
 import gm_centers from './fit/stigmata-m/centers.json' with {type:'json'}
+import solo_xs_contacts from './fit/solo-xs/contacts.json' with {type:'json'}
+import solo_xs_overlap from './fit/solo-xs/overlap.json' with {type:'json'}
+import solo_xs_centers from './fit/solo-xs/centers.json' with {type:'json'}
+import solo_s_contacts from './fit/solo-s/contacts.json' with {type:'json'}
+import solo_s_overlap from './fit/solo-s/overlap.json' with {type:'json'}
+import solo_s_centers from './fit/solo-s/centers.json' with {type:'json'}
+import solo_m_contacts from './fit/solo-m/contacts.json' with {type:'json'}
+import solo_m_overlap from './fit/solo-m/overlap.json' with {type:'json'}
+import solo_m_centers from './fit/solo-m/centers.json' with {type:'json'}
+import solo_l_contacts from './fit/solo-l/contacts.json' with {type:'json'}
+import solo_l_overlap from './fit/solo-l/overlap.json' with {type:'json'}
+import solo_l_centers from './fit/solo-l/centers.json' with {type:'json'}
+import solo_xl_contacts from './fit/solo-xl/contacts.json' with {type:'json'}
+import solo_xl_overlap from './fit/solo-xl/overlap.json' with {type:'json'}
+import solo_xl_centers from './fit/solo-xl/centers.json' with {type:'json'}
 import contacts from './contacts.json' with {type:'json'}
 import overlap from './overlap.json' with {type:'json'}
 
@@ -49,13 +64,24 @@ export const assemblies = {...catalog,Rear:{
 export {bikes}
 export type Model=keyof typeof bikes
 export const models=Object.keys(bikes) as Model[]
+export const isGravel=(id:Model)=>!id.startsWith('blur-')
+export function bikeInfo(id:Model){
+  if(id.startsWith('solo-'))return {name:'Rocky Mountain Solo Alloy 50',year:2024,build:'SRAM Apex 1×12',key:'rocky-mountain-solo-alloy-50-2024'}
+  if(id==='stigmata-m')return {name:'Santa Cruz Stigmata',year:2027,build:'Apex',key:'santa-cruz-stigmata-2027-apex'}
+  return {name:'Santa Cruz Blur',year:2027,build:'XX AXS Race FA RSV',key:'santa-cruz-blur-2027-xx-axs-fa-rsv'}
+}
 type Fit={contacts:Partial<Record<Item,string[]>>,overlap:number[],centers:Partial<Record<Assembly,number>>}
 export const fit:Record<Model,Fit>={
   'blur-m': {contacts,overlap,centers},
   'blur-s': {contacts:s_contacts, overlap:s_overlap, centers:s_centers},
   'blur-l': {contacts:l_contacts, overlap:l_overlap, centers:l_centers},
   'blur-xl': {contacts:xl_contacts, overlap:xl_overlap, centers:xl_centers},
-  'stigmata-m': {contacts:gm_contacts, overlap:gm_overlap, centers:gm_centers}
+  'stigmata-m': {contacts:gm_contacts, overlap:gm_overlap, centers:gm_centers},
+  'solo-xs': {contacts:solo_xs_contacts, overlap:solo_xs_overlap, centers:solo_xs_centers},
+  'solo-s': {contacts:solo_s_contacts, overlap:solo_s_overlap, centers:solo_s_centers},
+  'solo-m': {contacts:solo_m_contacts, overlap:solo_m_overlap, centers:solo_m_centers},
+  'solo-l': {contacts:solo_l_contacts, overlap:solo_l_overlap, centers:solo_l_centers},
+  'solo-xl': {contacts:solo_xl_contacts, overlap:solo_xl_overlap, centers:solo_xl_centers}
 }
 export function dimensions(model:Model){
   const b=bikes[model]
@@ -68,7 +94,7 @@ export function estimate(load:Loadout,fitted:boolean,drop:number,payload:Payload
   const geometry=dimensions(model)
   const baseGrams=bikes[model].grams
   const report=fit[model]
-  if(model==='stigmata-m' && drop!==0) throw Error('Rigid post')
+  if(isGravel(model) && drop!==0) throw Error('Rigid post')
   if(!Number.isInteger(drop)||drop<0||drop>150||drop%5!==0) throw Error('Invalid travel')
   const installed:Assembly[]=[]
   for(const [slot,id] of Object.entries(load)){
