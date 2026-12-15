@@ -79,3 +79,16 @@ The size M axle coordinates use the 435 mm rear center, 38.5 mm bottom bracket d
 The usable estimate counts nominal litres including water and pockets only for items without detected intersections. All installed mass still contributes to both loads. Both tire meshes are checked at rest. The saddle sweep samples 0–150 mm every 5 mm. Unknown clearances, weight ratings, steering, bottle removal and packing shape require independent verification.
 
 The screenshots use 120 g for the bottle and cage, 750 g of water and 2000 g in the rear pack as test inputs. The 16.336 kg total splits into 10.071 kg rear and 6.265 kg front. Of 32.85 L nominal, 21.8 L remain after excluding the three assemblies with detected interference.
+
+## Phase 5 saved rigs and links
+
+Choose **Save & share**, type a name and select **Save rig**. Restore a saved setup or delete it with confirmation. Each name stores one snapshot in this browser's local storage. Use a different name for a revision. Clearing site data removes these snapshots. If storage is blocked, sharing still works.
+
+**Copy current link** captures the current setup without saving it first. If clipboard access fails, select the link in the dialog and copy it manually. Anyone with the link can read the configuration. A local preview URL only works on the machine running that preview. Use the deployed site for links to other people.
+
+[Desktop dialog](review/desktop-share.jpg) · [Phone dialog](review/mobile-share.jpg) · [Version 1 format](src/rigFile.ts)
+
+- Each named snapshot and link contains version, bike identifier, size, rear assembly, mount-to-item mapping, dropper travel in mm, contents in grams by item and optional bottle assembly mass. The bike size and named mounts determine geometry. Local names, camera position and derived metrics are excluded.
+- The URL fragment starts with `#rig=` followed by percent-encoded JSON. It takes precedence over the original preview flags. Editing creates a history entry and subsequent edits update it. Restoring a named rig creates another entry. Reload, Back and Forward read the configuration from the URL.
+- The viewer validates the whole setup before applying it. Invalid links show an alert and a bare bike. Unavailable saved rigs leave the current setup unchanged. Future changes to item identity or format require explicit migration or rejection.
+- After deployment the Pages workflow runs both browser sharing tests against the published URL. To repeat this check, run `RIG_STUDIO_URL=https://estebanl.github.io/bikepacking/configurator/ npm run review -- -g "named rigs"` with Chromium installed.
