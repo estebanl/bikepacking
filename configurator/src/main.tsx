@@ -3,21 +3,24 @@ import {createRoot} from 'react-dom/client'
 import {create} from 'zustand'
 import {Mountain, Rotate3d, Plus, Minus, RotateCcw, Check, ArrowUpRight, ChevronDown, Info, Focus, X, Bike, LoaderCircle} from 'lucide-react'
 import {studio,views,type Options,type Studio,type View} from './studio'
-import {pack, mounts, catalog, items, estimate, assemblies, baseGrams, type Mount} from './catalog'
+import {pack, mounts, catalog, items, estimate, assemblies, bikes, models, type Model, type Mount} from './catalog'
 import {Library} from './Library'
-import {readURL,link,type Rig} from './rigFile'
+import {changeBike,readURL,link,type Rig} from './rigFile'
 import './style.css'
 
 function fromLocation(){
   const url=new URL(location.href)
   const view=views.find(v=>v===url.searchParams.get('view'))??'Overview'
-  try{return {...readURL(url),view,spin:false,error:''}}
+  try{
+    const rig=readURL(url)
+    return {...rig,model:rig.model??'blur-m',notice:'',view,spin:false,error:''}
+  }
   catch(e){
-    return {...readURL(new URL(url.origin)),view,spin:false,
+    return {...readURL(new URL(url.origin)),model:'blur-m' as Model,notice:'',view,spin:false,
       error:e instanceof Error?e.message:'Invalid setup.'}
   }
 }
-const useRig=create<Options & Rig & {error:string}>(()=>fromLocation())
+const useRig=create<Options & Rig & {model:Model,notice:string,error:string}>(()=>fromLocation())
 let navigating=false
 let editing=false
 function navigate(next:ReturnType<typeof fromLocation>){
@@ -31,7 +34,7 @@ function restore(next:Rig){
   navigate(fromLocation())
 }
 useRig.subscribe((next,prev)=>{
-  if(navigating || (next.load===prev.load && next.fitted===prev.fitted && next.drop===prev.drop &&
+  if(navigating || (next.model===prev.model && next.load===prev.load && next.fitted===prev.fitted && next.drop===prev.drop &&
     next.payload===prev.payload && next.bottleGrams===prev.bottleGrams))return
   // Keep one history entry per edit session, with the latest slider and input values.
   const url=link(next,new URL(location.href))
@@ -52,9 +55,11 @@ function gramsInput(label:string,value:number|undefined, update:(g:number|undefi
 }
 function App(){
   const settings=useRig()
-  const {view,spin,fitted,drop,load,payload,bottleGrams}=settings
+  const {model,view,spin,fitted,drop,load,payload,bottleGrams}=settings
+  const bike=bikes[model]
+  const gravel=model==='stigmata-m'
   const [mount,setMount]=useState<Mount|null>(null)
-  const result=estimate(load,fitted,drop,payload,bottleGrams)
+  const result=estimate(load,fitted,drop,payload,bottleGrams,model)
   const {warnings,clash,affected,installed,missing,total,front}=result
   const partial=missing.length>0
   const split=front/total*100
@@ -66,13 +71,15 @@ function App(){
   const [details,setDetails]=useState(false)
   useEffect(()=>{
     try {
-      const viewer=studio(host.current!,manual,()=>change('ready'),()=>change('error'))
+      change('loading')
+      setMount(null)
+      const viewer=studio(model,host.current!,manual,()=>change('ready'),()=>change('error'))
       api.current=viewer
       viewer.update(useRig.getState())
-      const unsub=useRig.subscribe(s=>viewer.update(s))
+      const unsub=useRig.subscribe(s=>{if(s.model===model)viewer.update(s)})
       return ()=>{unsub();viewer.dispose()}
     } catch {change('error')}
-  },[])
+  },[model])
   const ready=state==='ready'
   return <>
     <header>
@@ -103,9 +110,20 @@ function App(){
       <aside>
         <div className="identity">
           <div className="eyebrow"><Bike size={17}/>Your bike</div>
-          <h1>Santa Cruz Blur</h1>
-          <p>2027 · XX AXS Race FA RSV · Size M</p>
-          <div className="paint"><i/>Gloss Tart Cherry</div>
+          <h1>Santa Cruz {gravel?'Stigmata':'Blur'}</h1>
+          <p>2027 · {gravel?'Apex':'XX AXS Race FA RSV'} · Size {bike.size}</p>
+          <div className={'paint'+(gravel?' sage':'')}><i/>{gravel?'Gloss Sage Luster':'Gloss Tart Cherry'}</div>
+          <div className="bikePicker">
+            <select aria-label="Bike and size" value={model} onChange={e=>{
+              const target=e.target.value as Model
+              editing=false
+              useRig.setState({...changeBike(settings,target),view:'Overview',spin:false})
+            }}>
+              {models.map(id=><option key={id} value={id}>{id==='stigmata-m'?'Stigmata':'Blur'} · Size {bikes[id].size}</option>)}
+            </select>
+            <p>{bike.wheelbase} mm wheelbase · {bike.reach} mm reach · {bike.stack} mm stack</p>
+            {settings.notice&&<p role="status">{settings.notice}</p>}
+          </div>
         </div>
         <section className="weights">
           <details>
@@ -119,7 +137,7 @@ function App(){
               <p>{partial?'Known mass only · ':''}Static estimate · No rider</p>
             </div>
             <dl>
-              <dt>Base bike</dt><dd>{kg(baseGrams)}</dd>
+              <dt>Base bike</dt><dd>{kg(bike.grams)}</dd>
               <dt>Installed gear{partial?' (known)':''}</dt><dd>{kg(result.gear)}</dd>
               <dt>Payload</dt><dd>{kg(result.cargo)}</dd>
               <dt>Nominal capacity</dt><dd>{+result.capacity.toFixed(2)} L</dd>
@@ -147,10 +165,11 @@ function App(){
         <section className="mounts">
           <h2>Attachment points</h2>
           <div className="detailViews">{mounts.map(m=>
-            <button className={load[m]&&affected.has(load[m])?'hit':''} key={m} disabled={!ready} aria-pressed={mount===m} onClick={()=>{
+            <button className={load[m]&&affected.has(load[m])?'hit':''} key={m} disabled={!ready||(gravel&&m==='Handlebar')} aria-pressed={mount===m} onClick={()=>{
               setMount(m)
               select(m)
             }}>{load[m]?<Check/>:<Focus/>}{m}</button>)}</div>
+          {gravel&&<p>Bar Cage unavailable with these drop bars.</p>}
           {mount && <div className="options">
             {items.filter(i=>catalog[i].mount===mount).map(i=>{
               const item=catalog[i]
@@ -194,9 +213,9 @@ function App(){
         <section className="inspect">
           <h2>Inspect fit</h2>
           <div className="detailViews">{views.slice(4,6).map(v=><button key={v} disabled={!ready} aria-pressed={view===v} onClick={()=>select(v)}><Focus/>{v}</button>)}</div>
-          <label htmlFor="drop">Dropper travel <output>{drop} mm</output></label>
+          {gravel?<p>Fixed seatpost</p>:<><label htmlFor="drop">Dropper travel <output>{drop} mm</output></label>
           <input id="drop" type="range" min="0" max="150" step="5" disabled={!ready} value={drop} onChange={e=>useRig.setState({drop:+e.target.value})}/>
-          <div className="scale"><span>Extended</span><span>Lowered</span></div>
+          <div className="scale"><span>Extended</span><span>Lowered</span></div></>}
           <div className={'note'+(clash?' warning':'')} role="status"><Info/><div><strong>{clash?'Saddle overlaps pack':'Fit unverified'}</strong><p>{clash?'The modeled saddle intersects this load. Raise the post or remove the bag. ':''}Confirm axle thread, post clearance and full suspension travel before riding. The rear wheel is shown at rest.</p></div></div>
         </section>
       </aside>

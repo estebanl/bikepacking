@@ -224,3 +224,89 @@ test('storage and clipboard failures leave a usable share link',async({browser,b
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
   await page.close()
 })
+
+for(const mobile of [false,true]){
+  for(const model of ['blur-s','blur-l','blur-xl','stigmata-m']){
+    const name=(mobile?'mobile':'desktop')+'-'+model
+    test('catalog '+name,async({browser,baseURL})=>{
+      const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:920},
+        hasTouch:mobile,isMobile:mobile,reducedMotion:'reduce'})
+      const errors:string[]=[]
+      page.on('pageerror',e=>errors.push(e.message))
+      await page.goto(baseURL+'?gear&pack')
+      const canvas=page.locator('canvas')
+      const button=(name:string)=>page.getByRole('button',{name,exact:true})
+      await expect(button('Remove AeroPack')).toBeEnabled({timeout:20000})
+      await page.getByRole('slider').press('End')
+      await page.getByRole('combobox').selectOption(model)
+      const gravel=model==='stigmata-m'
+      await expect(canvas).toHaveAttribute('data-model',model)
+      await expect(canvas).toHaveAttribute('data-gear',gravel?'Zip08,Half,Bottle':'Zip08,Half,Roll,Bottle',{timeout:20000})
+      await expect(canvas).toHaveAttribute('data-fitted','true')
+      await expect(canvas).toHaveAttribute('data-drop',gravel?'0':'150')
+      if(gravel){
+        await expect(page.getByText(/Bar Cage and contents removed/)).toBeVisible()
+        await expect(button('Handlebar')).toBeDisabled()
+      }
+      if(!gravel)await page.getByRole('slider').press('Home')
+      const total=await page.locator('.weights').textContent()
+      const warnings=await page.locator('.fit').textContent()
+      await page.reload()
+      await expect(button('Remove AeroPack')).toBeEnabled({timeout:20000})
+      await expect(page.getByRole('combobox')).toHaveValue(model)
+      await expect(page.locator('.weights')).toHaveText(total!)
+      await expect(page.locator('.fit')).toHaveText(warnings!)
+      const stats=await page.evaluate(()=>({
+        ms:performance.getEntriesByName('rig-visible')[0].startTime,
+        files:performance.getEntriesByType('resource').filter(e=>e.name.endsWith('.glb')).map(e=>e.name),
+        width:document.documentElement.scrollWidth
+      }))
+      console.log(name,Math.round(stats.ms))
+      expect(stats.files).toHaveLength(3)
+      expect(stats.files.every(url=>url.includes('/'+model+'/'))).toBeTruthy()
+      expect(stats.width).toBe(page.viewportSize()!.width)
+      await button('Drive side').click()
+      await expect(canvas).toHaveAttribute('data-view','Drive side')
+      await page.evaluate(()=>window.scrollTo(0,0))
+      await page.screenshot({path:'review/'+name+'.jpg',quality:90})
+      if(gravel){
+        for(const slot of ['Frame','Top tube','Down tube']){
+          await button(slot).click()
+          await page.getByRole('button',{name:/^Remove [0-9]/}).click()
+        }
+        await button('Remove AeroPack').click()
+        await button('Overview').click()
+        await expect(canvas).toHaveAttribute('data-fitted','false')
+        await page.evaluate(()=>window.scrollTo(0,0))
+        await page.screenshot({path:'review/'+name+'-bare.jpg',quality:90})
+      }
+      expect(errors).toEqual([])
+      await page.close()
+    })
+  }
+}
+
+test('library restores each model directly from a different bike',async({browser,baseURL})=>{
+  const page=await browser.newPage({reducedMotion:'reduce'})
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  const models=['blur-s','blur-l','blur-xl','stigmata-m']
+  for(const id of models){
+    await page.goto(baseURL+'?bike='+id+'&pack&gear')
+    await expect(button('Remove AeroPack')).toBeEnabled({timeout:20000})
+    await expect(page.getByRole('combobox')).toHaveValue(id)
+    await page.locator('.weights summary').click()
+    await page.getByLabel('Tailfin AeroPack payload in grams').fill('925')
+    await button('Save & share').click()
+    await page.getByLabel('Rig name').fill(id)
+    await button('Save rig').click()
+    await expect(button('Restore '+id)).toBeVisible()
+  }
+  for(const id of models){
+    if(!await page.getByRole('dialog').isVisible())await button('Save & share').click()
+    await button('Restore '+id).click()
+    await expect(page.locator('canvas')).toHaveAttribute('data-model',id)
+    await expect(button('Remove AeroPack')).toBeEnabled({timeout:20000})
+    await expect(page.getByLabel('Tailfin AeroPack payload in grams')).toHaveValue('925')
+  }
+  await page.close()
+})

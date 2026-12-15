@@ -1,0 +1,7 @@
+{
+  "blur-s":{"size":"S","reach":425,"stack":588,"wheelbase":1151,"rear":433,"seat":405,"angle":75.7,"head":90,"stand":735,"drop":38.5,"height":334,"steering":66,"grams":11440},
+  "blur-m":{"size":"M","reach":450,"stack":588,"wheelbase":1178,"rear":435,"seat":405,"angle":76,"head":90,"stand":743,"drop":38.5,"height":334,"steering":66,"grams":11440},
+  "blur-l":{"size":"L","reach":475,"stack":597,"wheelbase":1209,"rear":437,"seat":440,"angle":76.1,"head":100,"stand":745,"drop":38.5,"height":334,"steering":66,"grams":11440},
+  "blur-xl":{"size":"XL","reach":500,"stack":611,"wheelbase":1242,"rear":439,"seat":490,"angle":76.2,"head":115,"stand":744,"drop":38.5,"height":334,"steering":66,"grams":11440},
+  "stigmata-m":{"size":"M","reach":405,"stack":576,"wheelbase":1063,"rear":430,"seat":485,"angle":74,"head":120,"stand":753,"drop":76,"height":280,"steering":69.5,"grams":9460}
+}

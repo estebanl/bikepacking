@@ -1,3 +1,17 @@
+import bikes from './bikes.json' with {type:'json'}
+import centers from './centers.json' with {type:'json'}
+import s_contacts from './fit/blur-s/contacts.json' with {type:'json'}
+import s_overlap from './fit/blur-s/overlap.json' with {type:'json'}
+import s_centers from './fit/blur-s/centers.json' with {type:'json'}
+import l_contacts from './fit/blur-l/contacts.json' with {type:'json'}
+import l_overlap from './fit/blur-l/overlap.json' with {type:'json'}
+import l_centers from './fit/blur-l/centers.json' with {type:'json'}
+import xl_contacts from './fit/blur-xl/contacts.json' with {type:'json'}
+import xl_overlap from './fit/blur-xl/overlap.json' with {type:'json'}
+import xl_centers from './fit/blur-xl/centers.json' with {type:'json'}
+import gm_contacts from './fit/stigmata-m/contacts.json' with {type:'json'}
+import gm_overlap from './fit/stigmata-m/overlap.json' with {type:'json'}
+import gm_centers from './fit/stigmata-m/centers.json' with {type:'json'}
 import contacts from './contacts.json' with {type:'json'}
 import overlap from './overlap.json' with {type:'json'}
 
@@ -32,15 +46,33 @@ export const assemblies = {...catalog,Rear:{
 }}
 
 // Horizontal millimetres from the bottom bracket, matching build_blur.py.
-export const geometry = {rearX:-Math.sqrt(435**2-38.5**2),wheelbase:1178}
-export const baseGrams=11440
+export {bikes}
+export type Model=keyof typeof bikes
+export const models=Object.keys(bikes) as Model[]
+type Fit={contacts:Partial<Record<Item,string[]>>,overlap:number[],centers:Partial<Record<Assembly,number>>}
+export const fit:Record<Model,Fit>={
+  'blur-m': {contacts,overlap,centers},
+  'blur-s': {contacts:s_contacts, overlap:s_overlap, centers:s_centers},
+  'blur-l': {contacts:l_contacts, overlap:l_overlap, centers:l_centers},
+  'blur-xl': {contacts:xl_contacts, overlap:xl_overlap, centers:xl_centers},
+  'stigmata-m': {contacts:gm_contacts, overlap:gm_overlap, centers:gm_centers}
+}
+export function dimensions(model:Model){
+  const b=bikes[model]
+  return {rearX:-Math.sqrt(b.rear**2-b.drop**2),wheelbase:b.wheelbase}
+}
+export const geometry=dimensions('blur-m')
 export const frontFraction=.45
 
-export function estimate(load:Loadout,fitted:boolean,drop:number,payload:Payload={},bottleGrams?:number) {
+export function estimate(load:Loadout,fitted:boolean,drop:number,payload:Payload={},bottleGrams?:number,model:Model='blur-m') {
+  const geometry=dimensions(model)
+  const baseGrams=bikes[model].grams
+  const report=fit[model]
+  if(model==='stigmata-m' && drop!==0) throw Error('Rigid post')
   if(!Number.isInteger(drop)||drop<0||drop>150||drop%5!==0) throw Error('Invalid travel')
   const installed:Assembly[]=[]
   for(const [slot,id] of Object.entries(load)){
-    if(!items.includes(id)||catalog[id].mount!==slot) throw Error('Invalid mount')
+    if(!items.includes(id)||catalog[id].mount!==slot||!report.contacts[id]) throw Error('Invalid mount')
     installed.push(id)
   }
   if(fitted) installed.push('Rear')
@@ -50,7 +82,7 @@ export function estimate(load:Loadout,fitted:boolean,drop:number,payload:Payload
   }
   if(bottleGrams!==undefined && (!Number.isSafeInteger(bottleGrams)||bottleGrams<=0||bottleGrams>99999))
     throw Error('Invalid bottle mass')
-  const clash=fitted&&overlap.includes(drop)
+  const clash=fitted&&report.overlap.includes(drop)
   const warnings:string[]=[]
   const affected=new Set<Assembly>()
   const missing:Assembly[]=[]
@@ -58,7 +90,7 @@ export function estimate(load:Loadout,fitted:boolean,drop:number,payload:Payload
   let front=baseGrams*frontFraction
   for(const id of installed){
     const part=assemblies[id]
-    const hits:string[]=id==='Rear'?(clash?['Saddle']:[]):contacts[id]
+    const hits:string[]=id==='Rear'?(clash?['Saddle']:[]):report.contacts[id]!
     for(const hit of hits){
       const other=items.find(i=>i===hit)
       if(other&&!installed.includes(other)) continue
@@ -72,7 +104,8 @@ export function estimate(load:Loadout,fitted:boolean,drop:number,payload:Payload
     gear+=dry??0
     cargo+=contents
     capacity+=part.litres
-    front+=((dry??0)+contents)*(part.x-geometry.rearX)/geometry.wheelbase
+    const x=part.x+report.centers[id]!-centers[id]
+    front+=((dry??0)+contents)*(x-geometry.rearX)/geometry.wheelbase
   }
   for(const id of installed) if(!affected.has(id)) usable+=assemblies[id].litres
   const total=baseGrams+gear+cargo

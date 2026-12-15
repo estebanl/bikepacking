@@ -46,7 +46,7 @@ def strap(s, sign):
     detail('Frame band',tube(points,1.5,8,ref=axis),webbing)
     base = surface(center,up*sign)
     detail('V mount',p_box(base+up*sign*3,axis*15,side*14,up*3.5),M_BLACK)
-    detail('Keeper',p_box(points[24]-side*2,axis*11,side*3,up*5),binding)
+    detail('Keeper',p_box(points[24]-side*3.5,axis*11,side*3,up*5),binding)
 
 
 def bag(rows, sign):
@@ -104,32 +104,33 @@ for name,length,width,height,shoulder in [('Zip08',224,65,100,83),('Zip11',249,7
     detail('Loop',tube([track[-3]+axis*x+side*y+up*z for x,y,z in
           [(0,0,4),(-22,-4,5),(-32,0,5),(-22,4,5),(0,0,4)]],1.4,1.5),binding)
 
-begin('Roll')
-x,z=BAR_C
-for f in (-1,1):
-    y=f*36
-    detail('Split clamp',p_rev(bar_pt(y),side,[(-5.5,15.9),(-5.5,20),(5.5,20),(5.5,15.9)],closed=True),alloy)
-    detail('Cage arm',tube([(x+16,y,z),(x+35,y,z),(x+50,y,z)],9,5.5),alloy)
-    detail('Clamp bolt',p_ydisc((x+50,z),y-7,y+7,6),M_STEEL)
-    detail('Carrier',tube([(x+dx,f*92,z+dz) for dx,dz in [(87,24),(63,11),(50,0),(50,-36),(66,-76),(96,-92)]],3,12),M_BLACK)
-for dx,dz in [(50,0),(51,-28),(94,-91)]:
-    detail('Bridge',tube([(x+dx,y,z+dz) for y in (-120,120)],9,3,ref=(1,0,0)),alloy)
-cx,cz=x+123,z-25
-detail('Dry bag',p_tube([(cx,y,cz,r,r) for y,r in
-       [(-212,25),(-202,46),(-184,62),(-157,68),(-92,65),(0,68),(92,65),(157,68),(184,62),(202,46),(212,25)]],
-       ref=(1,0,0),seg=48,exp=2.15),fabric)
-for f in (-1,1):
-    for y,r,half,mat in [(92,67,10,webbing),(160,68,1.4,binding),(198,53,4,pocket)]:
-        detail('Compression band',p_rev((cx,y*f,cz),side,[(-half,r-3),(-half,r),(half,r),(half,r-3)],closed=True),mat)
-    detail('Cam buckle',block((cx+65,92*f,cz),10,26,23),M_BLACK)
-    detail('Lock',block((cx+71,92*f,cz),3,16,5),amber)
-    detail('Rolled end',tube([(cx,y*f,cz+h) for y,h in [(185,42),(212,29),(217,0),(212,-29),(185,-42)]],7,9,ref=(1,0,0)),pocket)
-print_mark('Dry bag print','tailfin',76,15,lambda u,v,d:(cx+69+d,u,cz+v),silver)
+if not gravel:
+    begin('Roll')
+    x,z=BAR_C
+    for f in (-1,1):
+        y=f*36
+        detail('Split clamp',p_rev(bar_pt(y),side,[(-5.5,15.9),(-5.5,20),(5.5,20),(5.5,15.9)],closed=True),alloy)
+        detail('Cage arm',tube([(x+16,y,z),(x+35,y,z),(x+50,y,z)],9,5.5),alloy)
+        detail('Clamp bolt',p_ydisc((x+50,z),y-7,y+7,6),M_STEEL)
+        detail('Carrier',tube([(x+dx,f*92,z+dz) for dx,dz in [(87,24),(63,11),(50,0),(50,-36),(66,-76),(96,-92)]],3,12),M_BLACK)
+    for dx,dz in [(50,0),(51,-28),(94,-91)]:
+        detail('Bridge',tube([(x+dx,y,z+dz) for y in (-120,120)],9,3,ref=(1,0,0)),alloy)
+    cx,cz=x+123,z-25
+    detail('Dry bag',p_tube([(cx,y,cz,r,r) for y,r in
+           [(-212,25),(-202,46),(-184,62),(-157,68),(-92,65),(0,68),(92,65),(157,68),(184,62),(202,46),(212,25)]],
+           ref=(1,0,0),seg=48,exp=2.15),fabric)
+    for f in (-1,1):
+        for y,r,half,mat in [(92,67,10,webbing),(160,68,1.4,binding),(198,53,4,pocket)]:
+            detail('Compression band',p_rev((cx,y*f,cz),side,[(-half,r-3),(-half,r),(half,r),(half,r-3)],closed=True),mat)
+        detail('Cam buckle',block((cx+65,92*f,cz),10,26,23),M_BLACK)
+        detail('Lock',block((cx+71,92*f,cz),3,16,5),amber)
+        detail('Rolled end',tube([(cx,y*f,cz+h) for y,h in [(185,42),(212,29),(217,0),(212,-29),(185,-42)]],7,9,ref=(1,0,0)),pocket)
+    print_mark('Dry bag print','tailfin',76,15,lambda u,v,d:(cx+69+d,u,cz+v),silver)
 
 begin('Bottle')
 rail = Vector(v3(bike['_gd']))
 normal = Vector(v3(bike['_gn']))
-datum = Vector((205,0,160))-rail*36
+datum = rail*165 if gravel else Vector((205,0,160))-rail*36
 feet = [surface(datum+rail*s,normal) for s in (0,64)]
 bottom = feet[0]-rail*54+normal*49
 for foot in feet:
@@ -151,8 +152,8 @@ detail('Valve',p_rev(bottom,rail,[(217,9),(226,9),(227,12),(230,11)]),M_RUBBER)
 bpy.context.view_layer.update()
 targets = {'Shock':list(C_SUS.objects), 'Fork':list(C_FORK.objects),
            'Brake hose':[o for o in scene.objects if o.name.startswith('Brake hose')],
-           'Rear tire':[bpy.data.objects['Rear Tyre 29x2.4']],
-           'Front tire':[bpy.data.objects['Front Tyre 29x2.4']], 'Frame':[frame], 'Latch':[bpy.data.objects['Glovebox Latch']]}
+           'Rear tire':[bpy.data.objects['Rear '+tire_label]],
+           'Front tire':[bpy.data.objects['Front '+tire_label]], 'Frame':[frame], 'Latch':[bpy.data.objects['Glovebox Latch']]}
 checks = {key:[tree(o) for o in objs if o.type=='MESH'] for key,objs in targets.items()}
 contacts = {}
 for key,obj in items.items():
@@ -170,5 +171,13 @@ for key,obj in items.items():
                 break
     checks[key]=list(meshes.values())
 print('Gear contact',contacts)
-(ROOT.parent/'src'/'contacts.json').write_text(json.dumps(contacts,indent=2)+'\n')
+(reports/'contacts.json').write_text(json.dumps(contacts,indent=2)+'\n')
 export('gear',list(gear.objects))
+
+# Record estimated horizontal load centers in the same datum as the frame.
+centers = {'Rear': round(nose-215),'Roll': round(BAR_C[0]+123),
+           'Bottle': round((bottom+rail*115).x),'Half':round(top(62,0,-82).x),
+           'Zip08':round(top(218,0,53).x),'Zip11':round(top(205.5,0,55).x)}
+if gravel:
+    del centers['Roll']
+(reports/'centers.json').write_text(json.dumps(centers)+'\n')
