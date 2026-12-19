@@ -439,6 +439,18 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' request gear
   const posts:Record<string,string>[]=[]
   let release!:()=>void
   const pending=new Promise<void>(resolve=>{release=resolve})
+  await page.route('https://challenges.cloudflare.com/turnstile/**',route=>route.fulfill({
+    contentType:'application/javascript',body:`
+      let count=0
+      window.turnstile={
+        render(el,options){
+          if(options.action!=='gear_request'||!options.sitekey)throw Error()
+          options.callback('mock-'+(++count))
+          return String(count)
+        },
+        remove(){}
+      }`
+  }))
   await page.route('https://script.google.com/**',async route=>{
     const req=route.request()
     expect(req.method()).toBe('POST')
@@ -448,6 +460,7 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' request gear
     if(posts.length===1)return route.fulfill({status:429})
     if(posts.length===2)return route.abort()
     if(posts.length===3)return route.fulfill({json:{error:'limited'}})
+    if(posts.length===4)return route.fulfill({json:{error:'verification'}})
     await pending
     await route.fulfill({json:{accepted:true}})
   })
@@ -518,6 +531,8 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' request gear
     await expect(status).toContainText('Could not confirm')
     await check.click()
     await expect(status).toContainText('Too many requests')
+    await check.click()
+    await expect(status).toContainText('Verification failed')
     await expect(email).toHaveValue(mobile?'':'rider@example.com')
     await check.click()
     await expect(check).toBeDisabled()
@@ -528,11 +543,12 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' request gear
     release()
     await expect(status).toContainText('Request accepted')
     await expect(check).toHaveCount(0)
-    expect(posts).toHaveLength(4)
+    expect(posts).toHaveLength(5)
     expect(posts[0]).toMatchObject({bike:expect.stringContaining('Solo Alloy 50'),size:'XS',
       product:'Trail duffel',brand:'Example',category:'Other',variant:'XL',notes:'Private note',
       url:'https://example.com/gear',email:mobile?'':'rider@example.com',website:'',id:expect.any(String)})
-    for(const post of posts)expect(post).toEqual(posts[0])
+    expect(new Set(posts.map(post=>post.token)).size).toBe(5)
+    for(const post of posts)expect(post).toEqual({...posts[0],token:expect.stringMatching(/^mock-/)})
     expect(new Set(requests).size).toBe(1)
   }
   await page.keyboard.press('Escape')

@@ -1,11 +1,13 @@
 import {useEffect,useRef,useState} from 'react'
+import {GearVerification} from './GearVerification'
 import {X} from 'lucide-react'
 import {bikeInfo,bikes,type Model} from './catalog'
 
 type Props={model:Model,search:string,category:string,categories:string[],onClose:()=>void}
 
 const deployment=import.meta.env.VITE_GEAR_SCRIPT_ID?.trim()
-const endpoint=deployment&&/^[a-z0-9_-]+$/i.test(deployment)?'https://script.google.com/macros/s/'+deployment+'/exec':null
+const sitekey=import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim()
+const endpoint=sitekey&&deployment&&/^[a-z0-9_-]+$/i.test(deployment)?'https://script.google.com/macros/s/'+deployment+'/exec':null
 
 function isProductLink(value:string){
   if(!/^https?:\/\//i.test(value))return false
@@ -23,6 +25,8 @@ export function GearRequest({model,search,category,categories,onClose}:Props){
   const [status,setStatus]=useState('')
   const [sending,setSending]=useState(false)
   const [accepted,setAccepted]=useState(false)
+  const [token,setToken]=useState('')
+  const [attempt,setAttempt]=useState(0)
   const requestId=useRef('')
   const submitted=useRef(false)
   useEffect(()=>{dialog.current?.showModal()},[])
@@ -51,8 +55,12 @@ export function GearRequest({model,search,category,categories,onClose}:Props){
       return
     }
 
+    if(!token){
+      setStatus('Complete the spam check to send your request.')
+      return
+    }
     requestId.current ||= crypto.randomUUID()
-    const body=JSON.stringify({...Object.fromEntries(new FormData(form)),id:requestId.current})
+    const body=JSON.stringify({...Object.fromEntries(new FormData(form)),id:requestId.current,token})
     submitted.current=true
     setSending(true)
     setStatus('Sending…')
@@ -68,11 +76,15 @@ export function GearRequest({model,search,category,categories,onClose}:Props){
         return
       }
       if(response.status===429||result?.error==='limited')setStatus('Too many requests. Try again later.')
-      else if(result?.error==='invalid')setStatus('Check your details and try again.')
+      else if(result?.error==='verification')setStatus('Verification failed. Complete the new spam check and retry.')
+      else if(result?.error==='invalid')setStatus('Check the product link and email address, then try again.')
       else setStatus('Could not confirm delivery. Please try again.')
     }catch{
       setStatus('Could not confirm delivery. Check your connection and try again.')
     }
+    // Turnstile tokens are single use. Keep the request ID for unchanged retries.
+    setToken('')
+    setAttempt(n=>n+1)
     submitted.current=false
     setSending(false)
   }
@@ -97,7 +109,7 @@ export function GearRequest({model,search,category,categories,onClose}:Props){
     <p>{bike} · Size {size}</p>
     {accepted?<p role="status">Request accepted for manual review. Adding a model may take time.</p>:<>
     {!endpoint&&<p className="preview">Preview only. Delivery is unavailable.</p>}
-    <p>{endpoint?'Your request goes privately to the maintainer via Google for manual review. ':''}
+    <p>{endpoint?'Cloudflare checks for spam. Your request goes privately to the maintainer via Google for manual review. ':''}
       Add an email if you’d like to hear when the model is available. Closing clears this draft.</p>
     <form method="dialog" autoComplete="off" noValidate onChange={e=>{
       requestId.current=''
@@ -119,7 +131,8 @@ export function GearRequest({model,search,category,categories,onClose}:Props){
         <div><label htmlFor="request-notes">Notes (optional)</label>
           <textarea name="notes" id="request-notes" rows={2} maxLength={2000}/></div>
         {field('email','Notification email','email','',false)}
-        <button className="install">{endpoint?'Send request':'Check details'}</button>
+        {endpoint&&<GearVerification key={attempt} sitekey={sitekey} onToken={setToken}/>}
+        <button className="install" disabled={!!endpoint&&!token}>{endpoint?'Send request':'Check details'}</button>
       </fieldset>
       <span role="status">{status}</span>
     </form>

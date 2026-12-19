@@ -29,6 +29,7 @@ jobs:
       - name: Test and build Rig Studio
         working-directory: configurator
         env:
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.RIG_STUDIO_TURNSTILE_SITE_KEY }}
           VITE_GEAR_SCRIPT_ID: ${{ vars.RIG_STUDIO_GEAR_SCRIPT_ID }}
         run: |
           npm ci
