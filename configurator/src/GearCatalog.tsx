@@ -1,6 +1,6 @@
 import {useRef,useState} from 'react'
 import {ArrowUpRight,Search,X} from 'lucide-react'
-import {assemblies,bikeInfo,bikes,catalog,divide,estimate,fit,items,mounts,pack,type Assembly,type Model} from './catalog'
+import {assemblies,bikeInfo,bikes,catalog,divide,estimate,unavailableReason,items,mounts,pack,type Assembly,type Model} from './catalog'
 import {GearRequest} from './GearRequest'
 import type {Rig} from './rigFile'
 
@@ -8,7 +8,9 @@ const zip={category:'Bags',variant:'Strap mount',url:'https://www.tailfin.cc/ca/
 const details={
   Zip08:zip, Zip11:zip,
   Half:{category:'Bags',variant:'With straps',url:'https://www.tailfin.cc/ca/product/frame-bags/half-frame-bag/'},
-  Roll:{category:'Bags',variant:'Small',url:'https://www.tailfin.cc/ca/product/bar-systems/bar-cage/'},
+  Roll:{category:'Bags',variant:'Small · 448 mm',url:'https://www.tailfin.cc/ca/product/bar-systems/bar-cage/'},
+  Pack9:{category:'Bags',variant:'Straps and spacers · 400 mm',url:'https://downloads.ortlieb.com/datasheet/en/handlebar_pack.pdf'},
+  PackQR:{category:'Bags',variant:'Bar-Lock · 320 mm',url:'https://downloads.ortlieb.com/datasheet/en/handlebar_pack_qr.pdf'},
   Bottle:{category:'Hydration',variant:'Generic model',url:null},
   Rear:{category:'Bags',variant:pack.currentName+' · '+pack.variant,url:pack.url},
   Divide:{category:'Racks',variant:'Axle Fit Kit · Bags sold separately',url:divide.url}
@@ -67,7 +69,8 @@ export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:bo
           const mount=rear?'Rear':catalog[id].mount
           const current=rear?fitted:load[catalog[id].mount]
           const action=current===id?'Remove':current?'Swap to':'Install'
-          const available=rear||!!fit[model].contacts[id]
+          const reason=rear?undefined:unavailableReason(model,id)
+          const available=!reason
           const conflict=available&&estimate(rear?load:{...load,[mount]:id},rear?id:fitted,drop,{},undefined,model).affected.has(id)
           const size=id==='Rear'?pack.capacity+' L + '+pack.pockets+' L pockets':rear?volume(litres):catalog[id].size
           return <article key={id}>
@@ -78,7 +81,7 @@ export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:bo
               <p>{variant}</p>
               <p>{size} · {grams===null?'Dry weight unknown':grams+' g'}</p>
               {url&&<a href={url} target="_blank" rel="noreferrer">Manufacturer specs <ArrowUpRight/></a>}
-              <p className={conflict?'hit':''}>{!available?'Unavailable · No 3D model for these drop bars':
+              <p className={conflict?'hit':''}>{!available?'Unavailable · '+reason:
                 conflict?'3D preview · Modeled overlap':'3D preview available'}</p>
             </div>
             {available&&<button className="install" disabled={!ready} aria-label={action+' '+name+' '+size}

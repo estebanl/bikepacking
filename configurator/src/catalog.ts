@@ -51,6 +51,8 @@ export const catalog:Record<Item,{mount:Mount,name:string,size:string,grams:numb
   Zip11:{mount:'Top tube',name:'Tailfin Top Tube Bag · Zip',size:'1.1 L',grams:166,litres:1.1,x:248},
   Half:{mount:'Frame',name:'Tailfin Half Frame Bag',size:'2.3 L',grams:248,litres:2.3,x:144},
   Roll:{mount:'Handlebar',name:'Tailfin Bar Cage + Dry Bag',size:'8 L',grams:499,litres:8,x:615},
+  Pack9:{mount:'Handlebar',name:'ORTLIEB Handlebar-Pack',size:'9 L',grams:375,litres:9,x:607},
+  PackQR:{mount:'Handlebar',name:'ORTLIEB Handlebar-Pack QR',size:'11 L',grams:530,litres:11,x:624},
   Bottle:{mount:'Down tube',name:'Bottle + cage',size:'750 ml',grams:null,litres:0.75,x:136}
 }
 export const items = Object.keys(catalog) as Item[]
@@ -88,6 +90,12 @@ export const fit:Record<Model,Fit>={
   'solo-m': {contacts:solo_m_contacts, overlap:solo_m_overlap, centers:solo_m_centers},
   'solo-l': {contacts:solo_l_contacts, overlap:solo_l_overlap, centers:solo_l_centers},
   'solo-xl': {contacts:solo_xl_contacts, overlap:solo_xl_overlap, centers:solo_xl_centers}
+}
+export function unavailableReason(model:Model,id:Item){
+  if(fit[model].contacts[id])return
+  if(id==='Roll')return 'The 448 mm roll is wider than the space between the hoods.'
+  if(id==='Pack9')return 'The 400 mm roll needs 410 mm between hoods with our 5 mm allowance per side.'
+  return 'No 3D model for this bike size.'
 }
 export function dimensions(model:Model){
   const b=bikes[model]

@@ -4,7 +4,7 @@ import {createRoot} from 'react-dom/client'
 import {create} from 'zustand'
 import {Mountain, Rotate3d, Plus, Minus, RotateCcw, Check, ArrowUpRight, ChevronDown, Info, Focus, X, Bike, LoaderCircle} from 'lucide-react'
 import {studio,views,type Options,type Studio,type View} from './studio'
-import {bikeInfo, isGravel, pack, divide, type Assembly, type Rear, mounts, catalog, items, estimate, assemblies, bikes, models, type Model, type Mount} from './catalog'
+import {unavailableReason, bikeInfo, isGravel, pack, divide, type Assembly, type Rear, mounts, catalog, items, estimate, assemblies, bikes, models, type Model, type Mount} from './catalog'
 import {GearCatalog} from './GearCatalog'
 import {Library} from './Library'
 import {changeBike,readURL,link,type Rig} from './rigFile'
@@ -202,18 +202,23 @@ function App(){
           }}/>
           <h2>Attachment points</h2>
           <div className="detailViews">{mounts.map(m=>
-            <button className={load[m]&&affected.has(load[m])?'hit':''} key={m} disabled={!ready||(gravel&&m==='Handlebar')} aria-pressed={mount===m} onClick={()=>{
+            <button className={load[m]&&affected.has(load[m])?'hit':''} key={m} disabled={!ready} aria-pressed={mount===m} onClick={()=>{
               setMount(m)
               select(m)
             }}>{load[m]?<Check/>:<Focus/>}{m}</button>)}</div>
-          {gravel&&<p>Bar Cage unavailable with these drop bars.</p>}
           {mount && <div className="options">
             {items.filter(i=>catalog[i].mount===mount).map(i=>{
               const item=catalog[i]
+              const reason=unavailableReason(model,i)
               const action=selected===i?'Remove':selected?'Swap to':'Install'
               return <div className="choice" key={i}>
-                <div><h3>{item.name}</h3><p>{item.size}</p></div>
-                <button disabled={!ready} aria-label={action+' '+item.size} onClick={()=>toggleGear(i)}>{action}</button>
+                <div>
+                  <h3>{item.name}</h3>
+                  <p>{item.size}{reason&&' · Unavailable'}</p>
+                  {reason&&<p>{reason}</p>}
+                </div>
+                {!reason&&
+                  <button disabled={!ready} aria-label={action+' '+item.size} onClick={()=>toggleGear(i)}>{action}</button>}
               </div>
             })}
           </div>}

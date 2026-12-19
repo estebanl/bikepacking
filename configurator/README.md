@@ -2,7 +2,7 @@
 
 [Open the configurator](https://estebanl.github.io/bikepacking/configurator/) · [See the fitted AeroPack](https://estebanl.github.io/bikepacking/configurator/?pack&view=Drive%20side) · [Epic #15](https://github.com/estebanl/bikepacking/issues/15)
 
-Choose **Browse gear** above Attachment points to search the seven modeled variants. Filters combine and stay active when you switch bikes. Capacity includes pockets and water. Choose **No storage** for the bare rack. The generic bottle has no manufacturer listing or known dry weight. The thumbnail renders use the Blur M models.
+Choose **Browse gear** above Attachment points to search the nine modeled variants. Filters combine and stay active when you switch bikes. Capacity includes pockets and water. Choose **No storage** for the bare rack. The generic bottle has no manufacturer listing or known dry weight. The thumbnail renders use the Blur M models.
 
 A missing model prevents installation on the selected bike. A modeled overlap still allows preview and excludes the affected volume from the usable estimate. Neither status establishes physical fit. Run `npm run review -- -g "searchable gear"` after building to check both screen sizes.
 
@@ -76,6 +76,8 @@ The selection follows [catalog research #5](https://github.com/estebanl/bikepack
 | [Half Frame Bag](https://www.tailfin.cc/ca/product/frame-bags/half-frame-bag/) | 2.3 L, 412 long, 119 maximum depth, 67 rear depth. Width tapers from 64 to 52. | [Frame](review/desktop-Half.jpg) | [Frame](review/mobile-Half.jpg) |
 | [Top Tube Bag Zip](https://www.tailfin.cc/ca/product/top-tube-cockpit/top-tube-bag/) | 0.8 L, 224 × 65 × 100. 1.1 L, 249 × 75 × 104. Both use 134 between strap centers. | [0.8](review/desktop-Zip08.jpg) · [1.1](review/desktop-Zip11.jpg) | [0.8](review/mobile-Zip08.jpg) · [1.1](review/mobile-Zip11.jpg) |
 | [Bar Cage and bag](https://www.tailfin.cc/ca/product/bar-systems/bar-cage/) | 8 L, diameter 135, width 360–540. Modeled roll about 448 wide including closures. Simplified 240 wide carrier, 50 pivot offset, 11 wide clamps on 31.8 bar. Estimated clamp spacing 72. | [Bar](review/desktop-Roll.jpg) | [Bar](review/mobile-Roll.jpg) |
+| [ORTLIEB Handlebar-Pack](https://downloads.ortlieb.com/datasheet/en/handlebar_pack.pdf) | 9 L, 400 wide × 160 high × 160 deep before spacers. Simplified dual straps and foam spacers. Estimated center 115 forward and 24 below the bar. | [Blur M](review/desktop-Pack9.jpg) | [Blur M](review/mobile-Pack9.jpg) |
+| [ORTLIEB Handlebar-Pack QR](https://downloads.ortlieb.com/datasheet/en/handlebar_pack_qr.pdf) | 11 L, 260–320 wide × 220 high × 180 deep, 240 deep with Bar-Lock. Estimated center 132 forward and 46 below the bar. | [Solo XS](review/desktop-PackQR.jpg) | [Solo XS](review/mobile-PackQR.jpg) |
 | Generic bottle and cage | 750 ml target from #18. Estimated diameter 74, height 230, 64 boss spacing. Assumed lower boss 36 below the generator's down tube reference. No manufacturer fit data. | [Bottle](review/desktop-Bottle.jpg) | [Bottle](review/mobile-Bottle.jpg) |
 | All mounts | Includes the AeroPack and 1.1 L top bag | [Combined](review/desktop-combined.jpg) | [Combined](review/mobile-combined.jpg) |
 
@@ -96,6 +98,8 @@ The [Santa Cruz specification](https://www.santacruzbicycles.com/en-ca/collectio
 | Zip 0.8 L with straps | 150 | 259 |
 | Zip 1.1 L with straps | 166 | 248 |
 | Bar Cage and small bag | 499 | 615 |
+| ORTLIEB 9 L with straps and spacers | 375 | 607 |
+| ORTLIEB QR 11 L with Bar-Lock | 530 | 624 |
 | Bottle and cage | User measurement | 136 |
 
 The size M axle coordinates use the 435 mm rear center, 38.5 mm bottom bracket drop and 1178 mm wheelbase. The bare bike is assumed to carry 45% of its mass at the front on level ground. Each installed mass, including contents, contributes its mass multiplied by horizontal distance from the rear axle divided by wheelbase to the front load. Rear load is the difference from the total. Calculations use unrounded moments. Displayed loads sum to the nearest gram. No rider, braking, suspension motion or changes in bike center of mass from lowering the seat are included.
@@ -119,7 +123,7 @@ Choose **Save & share**, type a name and select **Save rig**. Restore a saved se
 
 ## Phase 6 bikes and sizes
 
-Use the bike and size selector under **Your bike**. Each option loads a separate chassis, rear assembly and gear file. Changing size preserves compatible selections, payload and dropper travel and recalculates balance and intersections. A switch to the Stigmata or Solo removes the bar assembly and its payload with a notice because the modeled 448 mm roll exceeds the space between the hoods. The rigid post resets dropper travel to zero. Switching back does not reinstall removed gear. Use Back to recover the previous rig.
+Use the bike and size selector under **Your bike**. Each option loads a separate chassis, rear assembly and gear file. Changing size preserves compatible selections, payload and dropper travel and recalculates balance and intersections. Changing bikes removes an unsupported bag and its payload with a notice. The 448 mm Tailfin fits only the modeled Blur bars. The 400 mm ORTLIEB is available on the Blur and Solo L and XL. We allow 5 mm per side for packing variation, a modeling assumption. The measured inner hood gaps are about 386 mm on Stigmata M and 382, 402, 402, 422 and 422 mm on Solo XS through XL. The 320 mm QR is available on every size. All three bags have a modeled brake hose overlap on the Blur. The rigid post resets dropper travel to zero. Switching back does not reinstall removed gear. Use Back to recover the previous rig.
 
 The [Blur chart](https://www.santacruzbicycles.com/collections/blur), [Solo chart](https://bikes.com/products/solo-50-24) and [Stigmata chart](https://www.santacruzbicycles.com/en-ca/collections/stigmata) supply the dimensions below in millimetres. The GLB column gives the combined size of the three files in decimal MB. Saddle contact is the first sampled dropper position where the loaded AeroPack intersects the saddle assembly.
 

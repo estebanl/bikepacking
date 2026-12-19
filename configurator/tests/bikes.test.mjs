@@ -71,6 +71,37 @@ for(const model of models)test(model+' exported chassis, mounting points, travel
     assert.deepEqual(saved.load,barRig.load)
     assert.deepEqual(saved.payload,barRig.payload)
   }
+  for(const [id,width,height,depth,offset,grams,litres] of [
+    ['Pack9',400,160,160,115,375,9],
+    ['PackQR',320,220,240,132,530,11]
+  ]){
+    const packed={model,load:{Handlebar:id},payload:{[id]:250},drop:0,fitted:null}
+    if(id==='Pack9'&&gravel&&b.bar!==460){
+      assert.equal(gear.getObjectByName(id),undefined)
+      assert.equal(fit[model].centers[id],undefined)
+      assert.throws(()=>deserialize(serialize(packed)),/410 mm/)
+      assert.deepEqual(changeBike(packed,model).payload,{})
+      continue
+    }
+    const part=node(gear,id)
+    const size=new Box3().setFromObject(part,true).getSize(new Vector3())
+    near(size.z*1000,width,1)
+    near(size.y*1000,height,2)
+    // The 9 L depth excludes spacers. QR includes its adapter.
+    const body=id==='Pack9'?node(part,'Double_roll'):part
+    near(new Box3().setFromObject(body,true).getSize(new Vector3()).x*1000,depth,2)
+    near(fit[model].centers[id],(rig.mount('Bar').x-bb.x)*1000+offset,.6)
+    assert.deepEqual(fit[model].contacts[id],gravel?[]:['Brake hose'])
+    const saved=deserialize(serialize(packed))
+    assert.deepEqual(saved.payload,packed.payload)
+    assert.deepEqual(saved.load,packed.load)
+    assert.equal(saved.model??'blur-m',model)
+    const result=estimate(saved.load,null,0,saved.payload,undefined,model)
+    assert.equal(result.gear,grams)
+    assert.equal(result.total,b.grams+grams+250)
+    assert.equal(result.capacity,litres)
+    assert.equal(result.usable,gravel?litres:0)
+  }
   const drop=gravel?0:150
   const r={load:{Frame:'Half','Top tube':'Zip08','Down tube':'Bottle'},payload:{Half:600,Rear:500},fitted:'Rear',model,drop}
   const parsed=deserialize(serialize(r))
