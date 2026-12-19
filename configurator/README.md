@@ -10,6 +10,8 @@ Choose **Request gear** in the catalog or below an empty search. **Send request*
 
 The first release pairs the 2027 Santa Cruz Blur XX AXS Race FA RSV in size M with a fixed alloy Tailfin AeroPack. Drag to orbit, scroll or pinch to zoom, or use the camera buttons. Install the pack as a unit, inspect the axle and seatpost, then lower the saddle. The viewer respects reduced motion for installation and dropper changes.
 
+Maintainers can follow the [3D model release runbook](MODEL_RELEASE.md) and copy the [product task template](MODEL_TASK.md) to turn private requests into catalog entries.
+
 ## Old Man Mountain Divide
 
 [Desktop preview](review/desktop-divide.jpg) · [Mobile preview](review/mobile-divide.jpg)
