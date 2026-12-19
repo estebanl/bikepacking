@@ -127,3 +127,21 @@ dialog .copy{border:1px solid var(--line);width:100%}
 .swatches button[aria-pressed=true] i{outline:2px solid #262827;outline-offset:2px}
 @media(max-width:345px){.swatches{grid-template-columns:repeat(5,1fr)}}
 .gear>div+div{margin-top:22px}
+
+.browse{width:100%;border:1px solid var(--line);background:var(--paper);margin-bottom:18px;min-height:44px}
+.catalog{width:min(590px,95vw);max-height:90dvh}
+.catalog input{margin:16px 0 8px}
+.catalog .filters{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.filters select{font:inherit;color:inherit;background:white;border:1px solid #ccc;border-radius:9px;min-width:0;padding:0 6px;height:42px}
+.catalog .row{justify-content:space-between}
+.catalog [role=status]{color:var(--muted);font-size:13px}
+.catalog article{display:grid;grid-template-columns:22% 1fr auto;align-items:center;gap:14px;border-top:1px solid var(--line);padding:16px 0}
+.catalog img{width:100%;background:var(--paper);border-radius:12px;aspect-ratio:1;object-fit:contain}
+.catalog h3,.catalog article p{margin:3px 0}
+.catalog a{color:var(--red);font-size:13px;width:fit-content;gap:4px;padding:4px 0}
+.catalog .hit{color:var(--red);font-weight:550}
+@media(max-width:520px){
+  .catalog article{grid-template-columns:25% 1fr;gap:9px}
+  .catalog .install{grid-column:1/-1}
+  .filters select{font-size:13px;padding:0 2px}
+}

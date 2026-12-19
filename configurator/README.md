@@ -2,6 +2,10 @@
 
 [Open the configurator](https://estebanl.github.io/bikepacking/configurator/) · [See the fitted AeroPack](https://estebanl.github.io/bikepacking/configurator/?pack&view=Drive%20side) · [Epic #15](https://github.com/estebanl/bikepacking/issues/15)
 
+Choose **Browse gear** above Attachment points to search the seven modeled variants. Filters combine and stay active when you switch bikes. Capacity includes pockets and water. Choose **No storage** for the bare rack. The generic bottle has no manufacturer listing or known dry weight. The thumbnail renders use the Blur M models.
+
+A missing model prevents installation on the selected bike. A modeled overlap still allows preview and excludes the affected volume from the usable estimate. Neither status establishes physical fit. Run `npm run review -- -g "searchable gear"` after building to check both screen sizes.
+
 The first release pairs the 2027 Santa Cruz Blur XX AXS Race FA RSV in size M with a fixed alloy Tailfin AeroPack. Drag to orbit, scroll or pinch to zoom, or use the camera buttons. Install the pack as a unit, inspect the axle and seatpost, then lower the saddle. The viewer respects reduced motion for installation and dropper changes.
 
 ## Old Man Mountain Divide

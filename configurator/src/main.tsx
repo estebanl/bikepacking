@@ -4,7 +4,8 @@ import {createRoot} from 'react-dom/client'
 import {create} from 'zustand'
 import {Mountain, Rotate3d, Plus, Minus, RotateCcw, Check, ArrowUpRight, ChevronDown, Info, Focus, X, Bike, LoaderCircle} from 'lucide-react'
 import {studio,views,type Options,type Studio,type View} from './studio'
-import {bikeInfo, isGravel, pack, divide, type Rear, mounts, catalog, items, estimate, assemblies, bikes, models, type Model, type Mount} from './catalog'
+import {bikeInfo, isGravel, pack, divide, type Assembly, type Rear, mounts, catalog, items, estimate, assemblies, bikes, models, type Model, type Mount} from './catalog'
+import {GearCatalog} from './GearCatalog'
 import {Library} from './Library'
 import {changeBike,readURL,link,type Rig} from './rigFile'
 import './style.css'
@@ -73,10 +74,20 @@ function App(){
   const api=useRef<Studio|null>(null)
   const [state,change]=useState<'loading'|'ready'|'error'>('loading')
   const [details,setDetails]=useState<Rear|null>(null)
-  function toggleRear(id:Rear){
+  function toggleGear(id:Assembly){
     const contents={...payload}
-    if(fitted)delete contents[fitted]
-    useRig.setState({fitted:fitted===id?null:id,payload:contents})
+    if(id==='Rear'||id==='Divide'){
+      if(fitted)delete contents[fitted]
+      useRig.setState({fitted:fitted===id?null:id,payload:contents})
+      return
+    }
+    const slot=catalog[id].mount
+    const next={...load}
+    const previous=load[slot]
+    if(previous)delete contents[previous]
+    if(previous===id)delete next[slot]
+    else next[slot]=id
+    useRig.setState({load:next,payload:contents})
   }
   useEffect(()=>{
     try {
@@ -183,6 +194,12 @@ function App(){
           {partial&&<p className="hit">Bottle and cage dry mass missing. Totals and axle estimates are partial.</p>}
         </section>
         <section className="mounts">
+          <GearCatalog rig={settings} ready={ready} toggle={id=>{
+            toggleGear(id)
+            const slot=id==='Rear'||id==='Divide'?null:catalog[id].mount
+            setMount(slot)
+            select(slot??'Drive side')
+          }}/>
           <h2>Attachment points</h2>
           <div className="detailViews">{mounts.map(m=>
             <button className={load[m]&&affected.has(load[m])?'hit':''} key={m} disabled={!ready||(gravel&&m==='Handlebar')} aria-pressed={mount===m} onClick={()=>{
@@ -196,14 +213,7 @@ function App(){
               const action=selected===i?'Remove':selected?'Swap to':'Install'
               return <div className="choice" key={i}>
                 <div><h3>{item.name}</h3><p>{item.size}</p></div>
-                <button disabled={!ready} aria-label={action+' '+item.size} onClick={()=>{
-                  const next={...load}
-                  if(selected===i) delete next[mount]
-                  else next[mount]=i
-                  const contents={...payload}
-                  if(selected) delete contents[selected]
-                  useRig.setState({load:next,payload:contents})
-                }}>{action}</button>
+                <button disabled={!ready} aria-label={action+' '+item.size} onClick={()=>toggleGear(i)}>{action}</button>
               </div>
             })}
           </div>}
@@ -228,7 +238,7 @@ function App(){
                       <><p>{pack.variant}</p><p>{pack.capacity} L main bag + {pack.pockets} L pockets</p></>}
                   </div>
                 </div>
-                <button className="install" disabled={!ready} onClick={()=>toggleRear(id)}>
+                <button className="install" disabled={!ready} onClick={()=>toggleGear(id)}>
                   {active?<Minus/>:<Plus/>}{active?'Remove':fitted?'Swap to':'Install'} {label}
                 </button>
               </div>

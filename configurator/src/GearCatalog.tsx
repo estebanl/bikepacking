@@ -1,0 +1,87 @@
+import {useRef,useState} from 'react'
+import {ArrowUpRight,Search,X} from 'lucide-react'
+import {assemblies,bikeInfo,bikes,catalog,divide,estimate,fit,items,mounts,pack,type Assembly,type Model} from './catalog'
+import type {Rig} from './rigFile'
+
+const zip={category:'Bags',variant:'Strap mount',url:'https://www.tailfin.cc/ca/product/top-tube-cockpit/top-tube-bag/'}
+const details={
+  Zip08:zip, Zip11:zip,
+  Half:{category:'Bags',variant:'With straps',url:'https://www.tailfin.cc/ca/product/frame-bags/half-frame-bag/'},
+  Roll:{category:'Bags',variant:'Small',url:'https://www.tailfin.cc/ca/product/bar-systems/bar-cage/'},
+  Bottle:{category:'Hydration',variant:'Generic model',url:null},
+  Rear:{category:'Bags',variant:pack.currentName+' · '+pack.variant,url:pack.url},
+  Divide:{category:'Racks',variant:'Axle Fit Kit · Bags sold separately',url:divide.url}
+}
+const variants=[...items,'Rear','Divide'] as const
+const categories=[...new Set(variants.map(id=>details[id].category))]
+const capacities=[...new Set(variants.map(id=>assemblies[id].litres))].sort((a,b)=>a-b)
+const volume=(litres:number)=>litres?litres+' L':'No storage'
+const empty={search:'',category:'',mount:'',capacity:''}
+
+export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:boolean,toggle:(id:Assembly)=>void}){
+  const dialog=useRef<HTMLDialogElement>(null)
+  const [open,setOpen]=useState(false)
+  const [filters,set]=useState(empty)
+  const {model,load,fitted,drop}=rig
+  const results=open?variants.filter(id=>{
+    const {category,variant}=details[id]
+    const {name,litres}=assemblies[id]
+    const mount=id==='Rear'||id==='Divide'?'Rear':catalog[id].mount
+    const terms=[name,variant,volume(litres),id==='Bottle'?catalog.Bottle.size:''].join(' ').toLowerCase()
+    return filters.search.toLowerCase().trim().split(/\s+/).every(word=>terms.includes(word))
+      && (!filters.category||category===filters.category)
+      && (!filters.mount||mount===filters.mount)
+      && (!filters.capacity||litres===Number(filters.capacity))
+  }):[]
+  function filter(key:'category'|'mount'|'capacity',label:string,options:readonly string[]){
+    return <select aria-label={label} value={filters[key]} onChange={e=>set({...filters,[key]:e.target.value})}>
+      <option value="">{label}</option>
+      {options.map(value=><option key={value} value={value}>{key==='capacity'?volume(Number(value)):value}</option>)}
+    </select>
+  }
+  return <>
+    <button className="browse" onClick={()=>{setOpen(true);dialog.current?.showModal();dialog.current?.scrollTo(0,0)}}><Search/>Browse gear</button>
+    <dialog onClose={()=>setOpen(false)} className="catalog" ref={dialog} aria-labelledby="catalog-title">
+      <div className="row"><h2 id="catalog-title">Gear catalog</h2>
+        <button aria-label="Close catalog" onClick={()=>dialog.current?.close()}><X/></button></div>
+      {open&&<>
+        <p>{bikeInfo(model).name} · Size {bikes[model].size} · Fit unverified</p>
+        <input type="search" aria-label="Search gear" placeholder="Search brand or product" value={filters.search}
+          onChange={e=>set({...filters,search:e.target.value})}/>
+        <div className="filters">
+          {filter('category','Category',categories)}
+          {filter('mount','Mount',[...mounts,'Rear'])}
+          {filter('capacity','Capacity',capacities.map(String))}
+        </div>
+        <div className="row"><span role="status">{results.length} of {variants.length} variants</span>
+          <button onClick={()=>set(empty)}>Clear filters</button></div>
+        {!results.length&&<p>No gear matches. Try another brand or clear filters to see all gear.</p>}
+        {results.map(id=>{
+          const {category,variant,url}=details[id]
+          const {name,grams,litres}=assemblies[id]
+          const rear=id==='Rear'||id==='Divide'
+          const mount=rear?'Rear':catalog[id].mount
+          const current=rear?fitted:load[catalog[id].mount]
+          const action=current===id?'Remove':current?'Swap to':'Install'
+          const available=rear||!!fit[model].contacts[id]
+          const conflict=available&&estimate(rear?load:{...load,[mount]:id},rear?id:fitted,drop,{},undefined,model).affected.has(id)
+          const size=id==='Rear'?pack.capacity+' L + '+pack.pockets+' L pockets':rear?volume(litres):catalog[id].size
+          return <article key={id}>
+            <img src={id==='Rear'?'./pack.png':id==='Divide'?'./divide.png':'./'+id+'.webp'} alt=""/>
+            <div>
+              <small>{category} · {mount}</small>
+              <h3>{name}</h3>
+              <p>{variant}</p>
+              <p>{size} · {grams===null?'Dry weight unknown':grams+' g'}</p>
+              {url&&<a href={url} target="_blank" rel="noreferrer">Manufacturer specs <ArrowUpRight/></a>}
+              <p className={conflict?'hit':''}>{!available?'Unavailable · No 3D model for these drop bars':
+                conflict?'3D preview · Modeled overlap':'3D preview available'}</p>
+            </div>
+            {available&&<button className="install" disabled={!ready} aria-label={action+' '+name+' '+size}
+              onClick={()=>{toggle(id);dialog.current?.close()}}>{action}</button>}
+          </article>
+        })}
+      </>}
+    </dialog>
+  </>
+}
