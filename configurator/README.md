@@ -6,6 +6,8 @@ Choose **Browse gear** above Attachment points to search the seven modeled varia
 
 A missing model prevents installation on the selected bike. A modeled overlap still allows preview and excludes the affected volume from the usable estimate. Neither status establishes physical fit. Run `npm run review -- -g "searchable gear"` after building to check both screen sizes.
 
+Choose **Request gear** in the catalog or below an empty search to preview a request. **Check details** validates the draft locally. Private delivery is pending [#34](https://github.com/estebanl/bikepacking/issues/34). Closing the form discards the draft, and rig links exclude it. Run `npm run review -- -g "request gear"` after building to check desktop and mobile.
+
 The first release pairs the 2027 Santa Cruz Blur XX AXS Race FA RSV in size M with a fixed alloy Tailfin AeroPack. Drag to orbit, scroll or pinch to zoom, or use the camera buttons. Install the pack as a unit, inspect the axle and seatpost, then lower the saddle. The viewer respects reduced motion for installation and dropper changes.
 
 ## Old Man Mountain Divide

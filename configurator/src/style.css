@@ -145,3 +145,14 @@ dialog .copy{border:1px solid var(--line);width:100%}
   .catalog .install{grid-column:1/-1}
   .filters select{font-size:13px;padding:0 2px}
 }
+
+.requestGear{color:var(--red);border:1px solid var(--line);padding:0 9px}
+.emptyGear{text-align:center;padding:20px 0}
+.emptyGear button{margin-top:12px}
+.gearRequest{max-height:90dvh;width:min(520px,95vw)}
+.gearRequest .preview{background:var(--paper);padding:10px;border-radius:9px;font-weight:550}
+.gearRequest form{display:grid;gap:12px}
+.gearRequest label{margin:0 0 5px}
+.gearRequest select,.gearRequest textarea{width:100%;font:inherit;font-size:16px;color:inherit;background:white;border:1px solid #ccc;border-radius:9px;padding:10px}
+.gearRequest small,.gearRequest [aria-invalid=true]{border-color:var(--red);color:var(--red)}
+.gearRequest small{display:block;margin-top:4px}

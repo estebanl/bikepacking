@@ -1,6 +1,7 @@
 import {useRef,useState} from 'react'
 import {ArrowUpRight,Search,X} from 'lucide-react'
 import {assemblies,bikeInfo,bikes,catalog,divide,estimate,fit,items,mounts,pack,type Assembly,type Model} from './catalog'
+import {GearRequest} from './GearRequest'
 import type {Rig} from './rigFile'
 
 const zip={category:'Bags',variant:'Strap mount',url:'https://www.tailfin.cc/ca/product/top-tube-cockpit/top-tube-bag/'}
@@ -21,6 +22,7 @@ const empty={search:'',category:'',mount:'',capacity:''}
 export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:boolean,toggle:(id:Assembly)=>void}){
   const dialog=useRef<HTMLDialogElement>(null)
   const [open,setOpen]=useState(false)
+  const [requesting,setRequesting]=useState(false)
   const [filters,set]=useState(empty)
   const {model,load,fitted,drop}=rig
   const results=open?variants.filter(id=>{
@@ -39,10 +41,12 @@ export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:bo
       {options.map(value=><option key={value} value={value}>{key==='capacity'?volume(Number(value)):value}</option>)}
     </select>
   }
+  const request=<button className="requestGear" onClick={()=>setRequesting(true)}>Request gear</button>
   return <>
     <button className="browse" onClick={()=>{setOpen(true);dialog.current?.showModal();dialog.current?.scrollTo(0,0)}}><Search/>Browse gear</button>
     <dialog onClose={()=>setOpen(false)} className="catalog" ref={dialog} aria-labelledby="catalog-title">
       <div className="row"><h2 id="catalog-title">Gear catalog</h2>
+        {!!results.length&&request}
         <button aria-label="Close catalog" onClick={()=>dialog.current?.close()}><X/></button></div>
       {open&&<>
         <p>{bikeInfo(model).name} · Size {bikes[model].size} · Fit unverified</p>
@@ -55,7 +59,7 @@ export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:bo
         </div>
         <div className="row"><span role="status">{results.length} of {variants.length} variants</span>
           <button onClick={()=>set(empty)}>Clear filters</button></div>
-        {!results.length&&<p>No gear matches. Try another brand or clear filters to see all gear.</p>}
+        {!results.length&&<div className="emptyGear"><p>No gear matches. Try another brand or clear filters to see all gear.</p>{request}</div>}
         {results.map(id=>{
           const {category,variant,url}=details[id]
           const {name,grams,litres}=assemblies[id]
@@ -83,5 +87,7 @@ export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:bo
         })}
       </>}
     </dialog>
+    {requesting&&<GearRequest model={model} search={filters.search} category={filters.category}
+      categories={categories} onClose={()=>setRequesting(false)}/>}
   </>
 }
