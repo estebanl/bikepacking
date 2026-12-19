@@ -50,9 +50,26 @@ for(const model of models)test(model+' exported chassis, mounting points, travel
     near(node(pack,'Socket'+key).getWorldPosition(new Vector3()).distanceTo(rig.mount(key))*1000,0)
   }
   assert.deepEqual(gear.children.map(o=>o.name).sort(),Object.keys(fit[model].contacts).sort())
-  if(!gravel){
-    const clamp=node(gear,'Roll').children.find(c=>c.name.startsWith('Split_clamp'))
-    near(center(clamp).x*1000,rig.mount('Bar').x*1000)
+  const roll=gear.getObjectByName('Roll')
+  const barRig={model,load:{Handlebar:'Roll'},payload:{Roll:250},drop:0,fitted:null}
+  if(gravel){
+    assert.equal(roll,undefined)
+    assert.equal(fit[model].centers.Roll,undefined)
+    assert.throws(()=>deserialize(serialize(barRig)),/Unavailable gear/)
+  }else{
+    const bar=rig.mount('Bar')
+    const clamps=roll.children.filter(c=>c.name.startsWith('Split_clamp')).map(center).sort((a,b)=>a.z-b.z)
+    assert.equal(clamps.length,2)
+    for(const [i,clamp] of clamps.entries()){
+      near(clamp.distanceTo(bar.clone().setZ(bar.z+(i?0.036:-0.036)))*1000,0)
+    }
+    const size=new Box3().setFromObject(roll,true).getSize(new Vector3())
+    near(size.z*1000,448,3)
+    near(fit[model].centers.Roll,(bar.x-bb.x)*1000+123,0.6)
+    assert.deepEqual(fit[model].contacts.Roll,['Brake hose'])
+    const saved=deserialize(serialize(barRig))
+    assert.deepEqual(saved.load,barRig.load)
+    assert.deepEqual(saved.payload,barRig.payload)
   }
   const drop=gravel?0:150
   const r={load:{Frame:'Half','Top tube':'Zip08','Down tube':'Bottle'},payload:{Half:600,Rear:500},fitted:'Rear',model,drop}
