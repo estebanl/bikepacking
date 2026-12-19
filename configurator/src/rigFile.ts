@@ -1,5 +1,5 @@
 import {finishes,type Paint} from './paint.ts'
-import {bikeInfo,isGravel,estimate,bikes,models,type Model,type Loadout,type Rear,type Payload} from './catalog.ts'
+import {unavailableReason,catalog,items,bikeInfo,isGravel,estimate,bikes,models,type Model,type Loadout,type Rear,type Payload} from './catalog.ts'
 
 export type Rig = {
   model?:Model
@@ -38,6 +38,11 @@ export function deserialize(raw:string):Rig{
   const paint=finishes.find(f=>f.id===data.paint)?.id
   if(data.paint!==undefined&&(!paint||isGravel(model)))throw Error(invalid)
   const rig:Rig={...(paint?{paint}:{}),load:load as Loadout,drop,payload:payload as Payload,bottleGrams,fitted:data.rear===packId?'Rear':data.rear===divideId?'Divide':null}
+  const bar=rig.load.Handlebar
+  if(bar&&items.includes(bar)){
+    const reason=unavailableReason(model,bar)
+    if(reason)throw Error('Unavailable gear. '+reason)
+  }
   // Run the same catalog, mount, travel and mass checks before changing any state.
   try{estimate(rig.load,rig.fitted,drop,rig.payload,bottleGrams,model)}
   catch{throw Error('Unavailable gear, incompatible mount, or invalid travel or payload.')}
@@ -59,7 +64,7 @@ export function readURL(url:URL):Rig{
   const model=models.find(m=>m===(params.get('bike')??'blur-m'))
   if(!model)throw Error('This bike or size is unavailable.')
   const load:Loadout=params.has('gear')?{Frame:'Half','Top tube':'Zip08','Down tube':'Bottle'}:{}
-  if(params.has('gear')&&!isGravel(model))load.Handlebar='Roll'
+  if(params.has('gear')&&!unavailableReason(model,'Roll'))load.Handlebar='Roll'
   return {...(model==='blur-m'?{}:{model}),load,
     fitted:params.has('divide')?'Divide':params.has('pack')?'Rear':null,payload:{},drop:0,bottleGrams:undefined}
 }
@@ -68,12 +73,14 @@ export function changeBike(rig:Rig,model:Model){
   const load={...rig.load}, payload={...rig.payload}
   const removed:string[]=[]
   let drop=rig.drop
+  const bar=load.Handlebar
+  const reason=bar&&unavailableReason(model,bar)
+  if(bar&&reason){
+    delete load.Handlebar
+    delete payload[bar]
+    removed.push((bar==='Roll'?'Bar Cage':catalog[bar].name)+' and contents removed. '+reason)
+  }
   if(isGravel(model)){
-    if(load.Handlebar){
-      delete load.Handlebar
-      delete payload.Roll
-      removed.push('Bar Cage and contents removed. The modeled roll is wider than the space between the hoods.')
-    }
     if(drop)removed.push('Dropper reset for the fixed seatpost.')
     drop=0
   }

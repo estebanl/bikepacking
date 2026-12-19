@@ -132,6 +132,50 @@ if not gravel:
         detail('Rolled end',tube([(cx,y*f,cz+h) for y,h in [(185,42),(212,29),(217,0),(212,-29),(185,-42)]],7,9,ref=(1,0,0)),pocket)
     print_mark('Dry bag print','tailfin',76,15,lambda u,v,d:(cx+69+d,u,cz+v),silver)
 
+# Compare the packed envelope with the inside faces of the modeled hoods.
+x,z=BAR_C
+hood_half_gap=min((abs(v.co.y)/S for o in C_COCKPIT.objects
+                   if o.name.startswith('Hood') for v in o.data.vertices),default=float('inf'))
+print('Inside hood gap',hood_half_gap*2)
+# Allow 5 mm per side for packing variation (model assumption).
+if hood_half_gap>=205:
+    begin('Pack9')
+    cx,cz=x+115,z-24
+    detail('Double roll',p_tube([(cx,y,cz,r,r) for y,r in
+        [(-193,28),(-178,60),(-145,78),(-68,77),(0,80),(68,77),(145,78),(178,60),(193,28)]],
+        ref=(1,0,0),seg=48),fabric)
+    for f in (-1,1):
+        y=f*67.5
+        anchor=(x,y,z) if gravel else bar_pt(y)
+        detail('Bar strap',p_rev(anchor,side,[(-10,15),(-10,18),(10,18),(10,15)],closed=True),webbing)
+        detail('Foam spacer',block((x+26,y,z-5),28,32,32),M_RUBBER)
+        detail('Roll strap',p_rev((cx,y,cz),side,[(-10,76),(-10,79),(10,79),(10,76)],closed=True),webbing)
+        detail('Cam lock',block((cx+71,y,cz+27),13,25,16),M_BLACK)
+        detail('Roll seam',p_rev((cx,f*145,cz),side,[(-2,76),(-2,79),(2,79),(2,76)],closed=True),binding)
+        detail('End fold',p_ydisc((cx,cz),f*190,f*200,31),pocket)
+    print_mark('Pack print','ORTLIEB',78,13,lambda u,v,d:(cx+81+d,u,cz+v),silver)
+
+# Bar-Lock adapter and tapered roll-top. Depth including adapter is 240 mm.
+begin('PackQR')
+cx,cz=x+132,z-46
+detail('Bar Lock plate',block((x+44,0,z-20),12,124,76),M_BLACK)
+for f in (-1,1):
+    y=f*42
+    detail('Bar Lock loop',p_rev((x,y,z),side,[(-6,15.9),(-6,18),(6,18),(6,15.9)],closed=True),webbing)
+    detail('Bar Lock arm',block((x+28,y,z),30,20,22),alloy)
+    detail('Release tab',block((x+35,y,z+12),12,17,6),amber)
+detail('QR body',p_tube([(cx,0,cz+h,b,a) for h,a,b in
+       [(-110,71,111),(-99,87,130),(-30,90,139),(40,87,150),(78,65,157),(99,18,156)]],
+       ref=(1,0,0),exp=3.6,seg=48),fabric)
+detail('QR closure',tube([(cx,y,cz+99) for y in (-160,160)],11,16,ref=(1,0,0)),binding)
+detail('Mesh pocket',p_tube([(cx,0,cz+h,b,a) for h,a,b in
+        [(-96,85,133),(-26,89,146),(14,89,151)]],ref=(1,0,0),exp=3.6),pocket)
+for f in (-1,1):
+    detail('QR webbing',tube([(cx+dx,92*f,cz+h) for dx,h in
+        [(0,108),(58,78),(85,36),(87,-32),(81,-94),(48,-108)]],2,9),webbing)
+    detail('QR buckle',block((cx+82,f*92,cz+35),12,23,24),M_BLACK)
+print_mark('QR print','ORTLIEB',85,14,lambda u,v,d:(cx+91+d,u,cz+4+v),silver)
+
 begin('Bottle')
 rail = Vector(v3(bike['_gd']))
 normal = Vector(v3(bike['_gn']))
@@ -167,6 +211,8 @@ for key,obj in items.items():
     meshes = {child.name:tree(child) for child in obj.children if child.type=='MESH'}
     contacts[key]=[]
     for name,other in checks.items():
+        if key in ('Pack9','PackQR') and name in ('Roll','Pack9'):
+            continue
         if key=='Zip11' and name=='Zip08':
             continue
         for part_name,a in meshes.items():
@@ -187,4 +233,21 @@ centers = {'Rear': round(nose-215),'Roll': round(BAR_C[0]+123),
            'Zip08':round(top(zip_end-112,0,53).x),'Zip11':round(top(zip_end-124.5,0,55).x)}
 if gravel:
     del centers['Roll']
+if 'Pack9' in items:
+    centers['Pack9']=round(BAR_C[0]+115)
+centers['PackQR']=round(BAR_C[0]+132)
 (reports/'centers.json').write_text(json.dumps(centers)+'\n')
+
+if model=='blur-m':
+    scene.render.image_settings.file_format='WEBP'
+    for key,offset in [('Pack9',115),('PackQR',132)]:
+        for obj in scene.objects:
+            if obj.type=='MESH':
+                obj.hide_render=obj.parent!=items[key]
+        target=Vector(((BAR_C[0]+offset)*S,0,(BAR_C[1]+BB_HEIGHT-35)*S))
+        cam_side.data.ortho_scale=.49
+        cam_side.location=target+Vector((1.5,-.9,.55))
+        aim(cam_side,target)
+        scene.render.filepath=str(ROOT.parent/'public'/(key+'.webp'))
+        bpy.ops.render.render(write_still=True)
+    scene.render.image_settings.file_format='PNG'
