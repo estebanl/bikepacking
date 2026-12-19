@@ -12,6 +12,14 @@ The first release pairs the 2027 Santa Cruz Blur XX AXS Race FA RSV in size M wi
 
 Maintainers can follow the [3D model release runbook](MODEL_RELEASE.md) and copy the [product task template](MODEL_TASK.md) to turn private requests into catalog entries.
 
+## Handlebar clearance
+
+Choose **Handlebar**, install a pack and select a measurement to highlight that part in orange. On drop bars, **Between hoods** shows the available width before installation. This width check uses the packed envelope and can block a variant before a 3D assembly exists. An installed pack’s **Hoods** row measures the closest surface gap instead.
+
+Run `npm run clearance` to rebuild [the report](src/clearance.json) from the compressed bike and gear meshes. The asset export also runs this step. The generator measures minimum triangle distances in world space, rounds positive gaps to the nearest millimetre and reports intersecting surfaces as interference. Only the bar check omits clamp hardware, mounting arms, straps at the bar and foam spacers. Missing geometry gives an unknown result. The checks can miss complete enclosure and cannot predict steering, hose movement, suspension compression or changes in packing.
+
+After building, run `npm run review -- -g "handlebar clearance"` for desktop and emulated mobile checks. The Blur roll intersects a hose. On the Solo XS the 448 mm roll exceeds the 382 mm hood opening, and the narrower QR model leaves only 4 mm above the stationary tire.
+
 ## Old Man Mountain Divide
 
 [Desktop preview](review/desktop-divide.jpg) · [Mobile preview](review/mobile-divide.jpg)

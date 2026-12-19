@@ -4,7 +4,7 @@ import {createRoot} from 'react-dom/client'
 import {create} from 'zustand'
 import {Mountain, Rotate3d, Plus, Minus, RotateCcw, Check, ArrowUpRight, ChevronDown, Info, Focus, X, Bike, LoaderCircle} from 'lucide-react'
 import {studio,views,type Options,type Studio,type View} from './studio'
-import {unavailableReason, bikeInfo, isGravel, pack, divide, type Assembly, type Rear, mounts, catalog, items, estimate, assemblies, bikes, models, type Model, type Mount} from './catalog'
+import {clearance, parts, unavailableReason, bikeInfo, isGravel, pack, divide, type Assembly, type Rear, mounts, catalog, items, estimate, assemblies, bikes, models, type Model, type Mount} from './catalog'
 import {GearCatalog} from './GearCatalog'
 import {Library} from './Library'
 import {changeBike,readURL,link,type Rig} from './rigFile'
@@ -69,6 +69,7 @@ function App(){
   const partial=missing.length>0
   const split=front/total*100
   const count=Object.keys(load).length
+  const {hoodWidth,gaps}=clearance(model,load.Handlebar)
   const selected=mount && load[mount]
   const host=useRef<HTMLDivElement>(null)
   const api=useRef<Studio|null>(null)
@@ -87,7 +88,7 @@ function App(){
     if(previous)delete contents[previous]
     if(previous===id)delete next[slot]
     else next[slot]=id
-    useRig.setState({load:next,payload:contents})
+    useRig.setState({load:next,payload:contents,...(slot==='Handlebar'?{view:slot,spin:false}:{})})
   }
   useEffect(()=>{
     try {
@@ -187,7 +188,7 @@ function App(){
             {load['Down tube']&&<label>Bottle + cage dry mass {gramsInput('Bottle + cage dry mass in grams',bottleGrams,g=>useRig.setState({bottleGrams:g}))} g</label>}
             <h3>Clearance</h3>
             {warnings.map(w=><p className="hit" key={w}>{w}</p>)}
-            <p>{installed.length&&!warnings.some(w=>w.includes('tire'))?'No tire overlap detected at rest. ':''}Suspension travel and bottle removal clearance unknown. Usable volume excludes items with detected overlap. Fit remains unverified.</p>
+            <p>{installed.length&&(!load.Handlebar||typeof gaps?.['Front tire']==='number')&&!warnings.some(w=>w.includes('tire'))?'No tire overlap detected at rest. ':''}Suspension travel and bottle removal clearance unknown. Usable volume excludes items with detected overlap. Fit remains unverified.</p>
             <h3>Assumptions</h3>
             <p>Level ground, 45% of the bare bike mass on the front wheel. Contents sit at each assembly’s estimated center. Hardware is counted once per assembly. {fitted?'Replacement axle and adapter mass differences are unknown and omitted. ':''}Volume includes pockets and water. No load limits are inferred.</p>
           </details>
@@ -222,6 +223,23 @@ function App(){
               </div>
             })}
           </div>}
+          {((mount==='Handlebar'&&hoodWidth)||load.Handlebar)&&<section className="clearance" aria-label="Handlebar clearance">
+            <h3>Handlebar clearance{load.Handlebar&&' · '+catalog[load.Handlebar].size}</h3>
+            {hoodWidth&&!load.Handlebar&&<button disabled={!ready} aria-pressed={view==='Hoods'} onClick={()=>select('Hoods')}>
+              <Focus/>Between hoods <span>{hoodWidth} mm</span></button>}
+            {load.Handlebar&&<>
+              {hoodWidth&&<p>{hoodWidth} mm between hoods</p>}
+              {parts.map(part=>{
+                const gap=gaps?.[part]
+                if(gap===undefined)return <div key={part}>{part}<span>Unknown</span></div>
+                return <button key={part} disabled={!ready} aria-pressed={view===part}
+                  className={gap==='interference'?'hit':''} onClick={()=>select(part)}>
+                  <Focus/>{part}<span>{typeof gap==='number'?(gap===0?'<1':gap)+' mm':'Interference'}</span>
+                </button>
+              })}
+              <p>Select a part to highlight it. Gaps are measured at rest, excluding bar mounts. Steering can shift hoses and suspension compression can reduce tire clearance. Neither is simulated.</p>
+            </>}
+          </section>}
           {(mount||count>0)&&<div className="fit" role="status">
             {warnings.map(w=><strong key={w}>{w}</strong>)}
             <p>Fit unverified. {warnings.length?'These parts overlap in the model. ':''}Check straps, cable routing, steering and suspension travel.</p>

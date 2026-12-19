@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {Box3,Vector3} from 'three'
 import {assemble,loader,node} from '../src/rig.js'
-import {isGravel,bikes,fit,estimate,models} from '../src/catalog.ts'
+import {isGravel,bikes,fit,estimate,models,clearance,unavailableReason} from '../src/catalog.ts'
 import {serialize,deserialize,changeBike} from '../src/rigFile.ts'
 
 const decode=loader()
@@ -124,4 +124,35 @@ test('bike changes preserve compatible contents and remove only unsupported opti
   assert.equal(changeBike(from,'blur-xl').drop,120)
   assert.throws(()=>deserialize(serialize({...from,model:'stigmata-m',drop:0})))
   assert.throws(()=>deserialize(serialize({...from,...gravel,drop:5})))
+})
+
+test('clearance covers each exported handlebar assembly and excludes bar mounts',()=>{
+  for(const model of models){
+    for(const id of ['Roll','Pack9','PackQR']){
+      const {gaps}=clearance(model,id)
+      if(!fit[model].contacts[id]){
+        assert.equal(gaps,undefined)
+        continue
+      }
+      const gravel=isGravel(model)
+      for(const key of ['Bars','Levers','Front tire',gravel?'Hoods':'Grips'])
+        assert.ok(gaps[key]>0,model+' '+id+' '+key)
+      assert.equal(gaps[gravel?'Grips':'Hoods'],undefined)
+      if(gravel)assert.ok(gaps['Brake hose']>0)
+      else assert.equal(gaps['Brake hose'],'interference')
+      const {warnings}=estimate({Handlebar:id},null,0,{},undefined,model)
+      assert.equal(warnings.length,gravel?0:1)
+    }
+  }
+})
+
+test('hood obstruction, packing allowance and narrower roll surface gaps are distinct',()=>{
+  assert.equal(clearance('solo-xs').hoodWidth,382)
+  assert.match(unavailableReason('solo-xs','Roll'),/448 mm.*382 mm/)
+  assert.match(unavailableReason('solo-m','Pack9'),/410 mm.*402 mm/)
+  assert.equal(clearance('solo-xs','PackQR').gaps['Front tire'],4)
+  assert.equal(clearance('solo-l','Pack9').gaps.Hoods,16)
+  assert.equal(clearance('solo-l','PackQR').gaps.Hoods,58)
+  assert.equal(clearance('blur-m','PackQR').gaps.Grips,143)
+  assert.equal(clearance('missing','PackQR').gaps,undefined)
 })

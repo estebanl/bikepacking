@@ -6,9 +6,10 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {assemble, loader, node} from './rig'
 
-import {bikeInfo,isGravel,bikes,fit,type Model,mounts,items,catalog,type Loadout} from './catalog'
+import {obstacles} from './clearance.js'
+import {parts,bikeInfo,isGravel,bikes,fit,type Model,mounts,items,catalog,type Loadout} from './catalog'
 
-export const views = ['Overview','Drive side','Left side','Rear','Axle','Seatpost',...mounts] as const
+export const views = ['Overview','Drive side','Left side','Rear','Axle','Seatpost',...mounts,...parts] as const
 export type View = typeof views[number]
 export type Options = { paint?:Paint, view:View|null, fitted:Rear|null, drop:number, spin:boolean, load:Loadout }
 export type Studio = ReturnType<typeof studio>
@@ -91,6 +92,27 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     render()
     if(progress!==Number(!!options.fitted) || stroke!==options.drop || orbit.autoRotate) request()
   }
+  let bikeRoot:T.Group|undefined
+  const highlights=new T.Group()
+  scene.add(highlights)
+  const accent=new T.MeshBasicMaterial({color:0xff6a15,toneMapped:false,transparent:true,
+    opacity:.82,depthTest:false,depthWrite:false,side:T.FrontSide})
+  function highlight(view:View|null){
+    highlights.clear()
+    const part=parts.find(p=>p===view)
+    if(part&&bikeRoot){
+      // Bike meshes are static in world space at the cockpit.
+      bikeRoot.traverse(obj=>{
+        if(obj instanceof T.Mesh&&obstacles[part].test(obj.parent!.name)){
+          const overlay=new T.Mesh(obj.geometry,accent)
+          overlay.matrixAutoUpdate=false
+          overlay.matrix.copy(obj.matrixWorld)
+          highlights.add(overlay)
+        }
+      })
+    }
+    canvas.dataset.highlight=part&&highlights.children.length?part:''
+  }
   function show(view:View) {
     if(!rig) return
     const {rear,front,mount}=rig
@@ -112,6 +134,18 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     if(view==='Frame'){target.set(.14,.68,0);direction.set(-.06,-.16,1);width=.62;height=.54}
     if(view==='Handlebar'){target.copy(mount('Bar'));target.x+=.05;target.y-=.08
       direction.set(-.8,-.45,1);width=.68;height=.63}
+    if(view==='Hoods'||view==='Grips'||view==='Levers'||view==='Bars'){
+      target.copy(mount('Bar'));target.x+=.055
+      direction.set(.22,1,.05);width=gravel ? .68 : .94;height=.52
+    }
+    if(view==='Brake hose'){
+      target.copy(mount('Bar'));target.x+=.055;target.y-=.07
+      direction.set(-.65,-.42,1);width=.56;height=.46
+    }
+    if(view==='Front tire'){
+      target.copy(mount('Bar'));target.x+=.13;target.y-=.16
+      direction.set(.1,.04,1);width=.55;height=.62
+    }
     if(view==='Down tube'){target.set(.13,.52,0);direction.set(.28,.15,1);width=.5;height=.46}
     // Keep the complete bike clear of the toolbars. Close-ups fill the canvas.
     if(views.indexOf(view)<4){
@@ -177,6 +211,9 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
       })
       repaint()
     }
+    bikeRoot=bike.scene
+    bikeRoot.updateMatrixWorld()
+    highlight(options.view)
     gear=accessories.scene
     fitGear()
     scene.add(bike.scene,pack.scene,gear,divide.scene)
@@ -202,6 +239,7 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
       if(recolour)repaint()
       if(refit) fitGear()
       orbit.autoRotate=next.spin
+      if(changed)highlight(next.view)
       if(changed && next.view) show(next.view)
       request()
     },
@@ -217,6 +255,8 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
       cancelAnimationFrame(frame)
       observer.disconnect()
       orbit.dispose()
+      highlights.clear()
+      accent.dispose()
       scene.traverse(o=>{
         if(o instanceof T.Mesh){
           o.geometry.dispose()
