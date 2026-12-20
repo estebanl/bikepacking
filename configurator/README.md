@@ -189,3 +189,11 @@ The [Blur chart](https://www.santacruzbicycles.com/collections/blur), [Solo char
 - The Stigmata chart gives a 423 rear center and 76 drop. The 430 mm inclined stay from [issue #4](https://github.com/estebanl/bikepacking/issues/4) projects to 423.23 mm horizontally. The chart's 645 front center and 423 rear center sum to 1068. The model holds the listed 1063 wheelbase and locates the front axle 639.77 mm ahead of the bottom bracket. The 753 standover is a reconstruction input from #4. Tire envelopes are 712 × 45 on the Stigmata and 745 × 61 on the Blur. Component detailing, rider setup, hardware and tube cross-sections are estimates.
 - The [gravel generator](art/gravel.py) builds the rigid fork, stays, frame, bars, hoods and fixed post. Wheel and drivetrain details share the original component library. The export checks the dimensional guides, evaluated shell, both tires and rear hardware. No modeled tire contact with luggage was found at rest. The Blur S adds a bottle to half-bag conflict. The Stigmata half bag meets the frame and the bottle boss meets the latch. Check actual fit, steering, axle adapters and travel before riding.
 - Run `npm run assets` for every size or `npm run assets -- stigmata-m` for one. [Geometry tests](tests/bikes.test.mjs) inspect the compressed assets. Version 1 links retain the same bike and size fields and older M links remain supported. For direct previews use `?bike=stigmata-m&gear&pack` or substitute a Blur ID such as `blur-xl`. Explicit saved setups with unsupported mounts are rejected.
+
+## Trip plans
+
+Open **Trip plans** above **Shopping list** and select **New trip**. Enter a name and both dates. Duration counts both dates, so a day ride lasts one day. Add terrain and expected conditions as needed. **Save trip** stores the plan with a copy of the current rig and shopping list in this browser. Clearing site data removes the plans.
+
+**Open** restores the snapshot in the editor. **Edit** and **Duplicate** keep the saved snapshot unless you select **Use current rig and shopping list instead**. Save a duplicate to plan another ride independently. Shared rig links omit trip details and shopping choices.
+
+After building, run `npm run review -- -g "trip plans|trip storage"` to check desktop, mobile and storage failure handling.
