@@ -1127,3 +1127,56 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' bag assignme
   await expect(dialog).toContainText('250 g payload')
   await page.close()
 })
+
+for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' departure checklist and print export',async({browser,baseURL},testInfo)=>{
+  const page=await browser.newPage({viewport:mobile?{width:360,height:740}:{width:1360,height:900},
+    isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'})
+  const click=async(name:string)=>{
+    const button=page.getByRole('button',{name,exact:true})
+    if(mobile)await button.tap()
+    else await button.click()
+  }
+  await page.goto(baseURL!)
+  await page.evaluate(()=>{
+    const rig=JSON.stringify({v:1,bike:'santa-cruz-blur-2027-xx-axs-fa-rsv',size:'M',rear:'tailfin-fixed-alloy-fast-release',
+      load:{Frame:'Half','Down tube':'Bottle'},drop:100,payload:{}})
+    const packing=Array.from({length:90},(_,i)=>({id:String(i),name:'Supply-'+String(i).padStart(3,'0')+(i===50?'x'.repeat(140):''),
+      category:'Gear',quantity:i===0?4:1,grams:80,ml:i===0?1500:undefined}))
+    localStorage.setItem('bikepacking:trip:ride',JSON.stringify({v:1,name:'Lake',start:'2028-01-01',end:'2028-01-02',
+      terrain:'Gravel',conditions:'Cold',rig,packing,shopping:{currency:'CAD',entries:{Half:{status:'Owned'}}},
+      assignments:[{item:'0',bag:'Half',quantity:2},{item:'0',bag:'Rear',quantity:1}]}))
+  })
+  await click('Trip plans')
+  await click('Checklist for Lake')
+  const dialog=page.locator('dialog.trips')
+  const boxes=dialog.getByRole('checkbox')
+  const count=await boxes.count()
+  expect(count).toBeGreaterThan(95)
+  for(const text of ['Unassigned','Pending purchases','Check kit','Over capacity','Missing weight','Modeled overlap','Volume unknown'])
+    await expect(dialog).toContainText(text)
+  expect(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth)).toBe(true)
+  await dialog.getByText(/2 × Supply-000/).click()
+  await boxes.last().check()
+  await expect(dialog).toContainText((count-2)+' of '+count+' outstanding')
+  await page.reload()
+  await click('Trip plans')
+  await click('Checklist for Lake')
+  await expect(boxes.first()).toBeChecked()
+  await expect(boxes.nth(1)).not.toBeChecked()
+  await expect(boxes.last()).toBeChecked()
+  await page.emulateMedia({media:'print'})
+  const print=page.locator('.trip-print')
+  await expect(print.locator('.task')).toHaveCount(count)
+  await expect(print.locator('.task span').filter({hasText:'X'})).toHaveCount(2)
+  await expect(page.locator('#root')).toBeHidden()
+  expect(await print.evaluate(d=>d.scrollWidth<=d.clientWidth)).toBe(true)
+  await page.pdf({path:testInfo.outputPath('departure.pdf'),format:mobile?'A4':'Letter',
+    margin:{top:'12mm',bottom:'12mm',left:'12mm',right:'12mm'}})
+  await page.emulateMedia({media:'screen'})
+  await click('Back to trips')
+  await click('Duplicate Lake')
+  await click('Save trip')
+  await click('Checklist for Lake (copy)')
+  await expect(dialog.locator('input:checked')).toHaveCount(0)
+  await page.close()
+})

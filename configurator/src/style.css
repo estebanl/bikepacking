@@ -226,3 +226,19 @@ dialog .copy{border:1px solid var(--line);width:100%}
 .trips button:disabled{cursor:default;opacity:.55}
 .trips label.allocation{width:100%;grid-template-columns:1fr 76px;align-items:center;gap:12px;margin:0}
 .trips .allocation input{min-width:0;width:100%}
+.trips .progress{position:sticky;top:0;background:white;padding:10px 0;border-bottom:1px solid var(--line)}
+.trips .progress .row{justify-content:space-between}
+.departure h3 small{display:block;color:var(--muted);font-weight:400}
+.departure label.replace{cursor:pointer;margin:0;min-height:44px;padding:6px 0;border-bottom:1px solid var(--line)}
+.departure input[type=checkbox]{cursor:pointer;accent-color:#262827}
+.departure input:checked+span{text-decoration:line-through;color:var(--muted)}
+.trip-print{display:none}
+@media print{
+  body:has(.trip-print)>:not(.trip-print){display:none!important}
+  .trip-print{display:block;color:black;font:11pt/1.4 Arial,sans-serif;overflow-wrap:anywhere}
+  .trip-print h2,.trip-print h3,.trip-print p{margin:4pt 0;break-after:avoid}
+  .trip-print h3{margin-top:12pt;border-bottom:1pt solid}
+  .trip-print small{font-weight:400;margin-left:6pt}
+  .trip-print .task{break-inside:avoid;padding:3pt 0 3pt 18pt}
+  .trip-print .task span{float:left;margin:2pt 0 0 -18pt;border:1pt solid;width:12pt;height:12pt;text-align:center;line-height:10pt}
+}

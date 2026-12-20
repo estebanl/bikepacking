@@ -1,12 +1,14 @@
+import {createPortal} from 'react-dom'
+import {departure} from './departure'
 import {bagIds,packedLoad,type Assignment} from './assignments'
 import type {Payload} from './catalog'
 import {Inventory,Packing,Summary} from './Packing'
-import {useRef,useState} from 'react'
+import {useMemo,useRef,useState} from 'react'
 import {CalendarDays,X} from 'lucide-react'
 import {bikeInfo,bikes} from './catalog'
 import type {Rig} from './rigFile'
 import type {Shopping} from './shopping'
-import {duration,loadTrips,saveTrip,type Details,type Trip} from './trips'
+import {duration,loadTrips,saveChecked,saveTrip,type Details,type Trip} from './trips'
 
 type Props={rig:Rig,shopping:Shopping,restore:(rig:Rig,shopping:Shopping,assigned:Payload)=>void}
 type Draft={rig:Rig,assignments:Assignment[],fields:Details,packing:Trip['packing'],source?:Trip,duplicate:boolean}
@@ -16,10 +18,12 @@ function lengthLabel(days:number){return days+' day'+(days===1?'':'s')}
 export function TripPlans({rig,shopping,restore}:Props){
   const dialog=useRef<HTMLDialogElement>(null)
   const [plans,setPlans]=useState<ReturnType<typeof loadTrips>>()
+  const [checklist,setChecklist]=useState<Trip>()
   const [draft,setDraft]=useState<Draft>()
   const [replace,setReplace]=useState(false)
   const [error,setError]=useState('')
   function list(){
+    setChecklist(undefined)
     setDraft(undefined)
     setError('')
     try{setPlans(loadTrips())}
@@ -59,13 +63,14 @@ export function TripPlans({rig,shopping,restore}:Props){
   }
   return <>
     <button className="browse" onClick={()=>{list();dialog.current?.showModal()}}><CalendarDays/>Trip plans</button>
-    <dialog className="trips" ref={dialog} aria-labelledby="trips-title">
-      <div className="row"><h2 id="trips-title">{!draft?'Trip plans':draft.duplicate?'Duplicate trip':draft.source?'Edit trip':'New trip'}</h2>
+    <dialog className="trips" ref={dialog} onClose={()=>setChecklist(undefined)} aria-labelledby="trips-title">
+      <div className="row"><h2 id="trips-title">{checklist?'Departure checklist':!draft?'Trip plans':draft.duplicate?'Duplicate trip':draft.source?'Edit trip':'New trip'}</h2>
         <button aria-label="Close trip plans" onClick={()=>dialog.current?.close()}><X/></button></div>
-      {draft&&fields?<form onSubmit={e=>{
+      {checklist?<Checklist trip={checklist} back={list}/>:draft&&fields?<form onSubmit={e=>{
         e.preventDefault()
         try{
-          saveTrip(fields,target,snapshot?.shopping??shopping,draft.duplicate?undefined:draft.source?.id,draft.packing,assignments)
+          saveTrip(fields,target,snapshot?.shopping??shopping,draft.duplicate?undefined:draft.source?.id,draft.packing,assignments,
+            draft.duplicate?[]:draft.source?.checked)
           list()
         }catch(e){setError((e as Error).message)}
       }}>
@@ -108,9 +113,63 @@ export function TripPlans({rig,shopping,restore}:Props){
               <button aria-label={'Edit '+trip.name} onClick={()=>edit(trip)}>Edit</button>
               <button aria-label={'Duplicate '+trip.name} onClick={()=>edit(trip,true)}>Duplicate</button>
             </div>
+            <button className="copy" aria-label={'Checklist for '+trip.name} onClick={()=>{
+              setChecklist(trip)
+              dialog.current?.scrollTo(0,0)
+            }}>Departure checklist</button>
           </article>)}
         </>}
       </>}
     </dialog>
+  </>
+}
+
+function Checklist({trip,back}:{trip:Trip,back:()=>void}){
+  const [checked,setChecked]=useState(new Set(trip.checked))
+  const [error,setError]=useState('')
+  const groups=useMemo(()=>departure(trip),[trip])
+  function toggle(key:string){
+    const next=new Set(checked)
+    if(next.has(key))next.delete(key)
+    else next.add(key)
+    try{
+      saveChecked(trip.id,[...next])
+      setChecked(next)
+      setError('')
+    }catch(e){setError((e as Error).message)}
+  }
+  function count(tasks:{key:string}[]){
+    return tasks.filter(t=>!checked.has(t.key)).length+' of '+tasks.length+' outstanding'
+  }
+  const progress=count(groups.flatMap(g=>g.tasks))
+  function sheet(print:boolean){
+    return <div className={print?'trip-print':'departure'}>
+      {print&&<h2>Departure checklist · {progress}</h2>}
+      <h3>{trip.name}</h3>
+      <p>{trip.start} – {trip.end} · {lengthLabel(trip.days)}</p>
+      <p>{bike(trip.rig)}</p>
+      {(trip.terrain||trip.conditions)&&<p>{[trip.terrain,trip.conditions].filter(Boolean).join(' · ')}</p>}
+      <Summary items={trip.packing}/>
+      {groups.map(({title,notes,tasks})=><div key={title}>
+        <h3>{title} <small>{count(tasks)}</small></h3>
+        {notes?.map(note=><p key={note}>{note}</p>)}
+        {tasks.map(({key,label})=>print?
+          <div className="task" key={key}><span>{checked.has(key)?'X':''}</span>{label}</div>:
+          <label className="replace" key={key}>
+            <input type="checkbox" checked={checked.has(key)} onChange={()=>toggle(key)}/>
+            <span>{label}</span>
+          </label>)}
+      </div>)}
+    </div>
+  }
+  return <>
+    <div className="progress">
+      <div className="row"><button onClick={back}>Back to trips</button>
+        <button className="install" onClick={()=>window.print()}>Print / Save PDF</button></div>
+      <p aria-live="polite"><strong>{progress}</strong></p>
+      {error&&<p role="alert">{error}</p>}
+    </div>
+    {sheet(false)}
+    {createPortal(sheet(true),document.body)}
   </>
 }

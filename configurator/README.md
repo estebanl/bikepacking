@@ -206,4 +206,10 @@ Existing payload counts as additional manual contents with unknown volume. If it
 
 To change bags, open the trip, change the rig, then edit the trip and select **Use current rig and shopping list instead**. Items from removed bags return to **Unassigned**. Save to update the trip snapshot.
 
-After building, run `npm run review -- -g "trip plans|trip storage|packing inventory|bag assignments"` to check desktop, mobile and storage failure handling.
+### Departure checklist
+
+Choose **Departure checklist** on a saved trip. Each checkbox covers the full quantity shown for that bag or the unassigned remainder. The outstanding counts include pending purchases, kit checks and fit tasks. Checking a task saves progress in this browser without changing shopping status or clearing warnings. Moving items or changing quantities resets the affected rows. Duplicates start unchecked.
+
+Choose **Print / Save PDF** to print the current checklist or save it as a PDF through the browser’s print dialog.
+
+After building, run `npm run review -- -g "trip plans|trip storage|packing inventory|bag assignments|departure checklist"` to check desktop, mobile and storage failure handling.
