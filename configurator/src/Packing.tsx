@@ -1,3 +1,6 @@
+import {assemblies,type Payload} from './catalog'
+import {packedLoad,type Assignment} from './assignments'
+import type {Rig} from './rigFile'
 import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {createPortal} from 'react-dom'
 import {X} from 'lucide-react'
@@ -110,18 +113,68 @@ export function Inventory({trip}:{trip?:PackingProps}){
   </>
 }
 
-export function Packing(props:PackingProps){
-  const {items,change}=props
+type TripPacking={rig:Rig,items:Item[],assignments:Assignment[],update:(items:Item[],assignments:Assignment[],payload?:Payload)=>void}
+
+export function Packing({rig,items,assignments,update}:TripPacking){
   const [editing,setEditing]=useState<Item>()
+  const [error,setError]=useState('')
+  const {bags,remaining,result}=packedLoad(rig,items,assignments)
+  const unassigned=items.filter(i=>remaining.get(i.id))
   return <section>
     <h3>Trip packing list</h3>
     {!!items.length&&<Summary items={items}/>}
-    <Inventory trip={props}/>
+    <Inventory trip={{items,change:next=>update(next,assignments)}}/>
+    {!!items.length&&<>
+      <h3>Loaded bike</h3>
+      <p aria-live="polite"><strong>{(result.total/1000).toFixed(3)} kg{result.missing.length?' known':''}</strong> · {result.cargo} g payload<br/>
+        Front {Math.round(result.front)} g · Rear {Math.round(result.rear)} g</p>
+      {!bags.length&&<p>Install a bag on the rig to assign items.</p>}
+      {!!bags.length&&<p>Manual grams include existing payload. Subtract anything you assign below that was already counted.</p>}
+      {bags.map(({id,grams,manual,ml,unknown})=>{
+        const {name,litres}=assemblies[id]
+        return <div key={id}>
+          <label className="allocation"><span><strong>{name}</strong><br/>{grams} g assigned · Manual (g)</span>
+            <input type="number" aria-label={name+' manual grams'} min="0" max={99999-grams}
+              placeholder="0" value={manual||''} onChange={e=>{
+                const value=Number(e.target.value)
+                if(!Number.isSafeInteger(value)||value<0||value>99999-grams)return
+                const payload={...rig.payload}
+                if(value)payload[id]=value
+                else delete payload[id]
+                update(items,assignments,payload)
+              }}/>
+          </label>
+          <p>
+            {ml/1000} / {litres} L known
+            {ml>litres*1000&&<strong className="hit"> · Over capacity</strong>}
+            {unknown&&<span className="hit"> · Unknown volume</span>}</p>
+        </div>
+      })}
+      <h3>Unassigned</h3>
+      <p>{unassigned.map(i=>remaining.get(i.id)+' × '+i.name).join(' · ')||'All items assigned'}</p>
+    </>}
     {items.map(item=><Entry key={item.id} item={item}>
       <button type="button" aria-label={'Edit '+item.name} onClick={()=>setEditing(item)}>Edit</button>
-      <button type="button" aria-label={'Remove '+item.name} onClick={()=>change(items.filter(i=>i!==item))}>Remove</button>
+      <button type="button" aria-label={'Remove '+item.name} onClick={()=>update(items.filter(i=>i!==item),assignments.filter(a=>a.item!==item.id))}>Remove</button>
+      {bags.map(({id})=>{
+        const matches=(a:Assignment)=>a.item===item.id&&a.bag===id
+        const count=assignments.filter(matches).reduce((sum,a)=>sum+a.quantity,0)
+        const max=count+remaining.get(item.id)!
+        return <label className="allocation" key={id}>{assemblies[id].name}
+          <input aria-label={item.name+' in '+assemblies[id].name} type="number" min="0" max={max}
+            placeholder="0" value={count||''} onChange={e=>{
+              const quantity=Number(e.target.value)
+              if(!Number.isSafeInteger(quantity)||quantity<0||quantity>max)return
+              const next=assignments.filter(a=>!matches(a))
+              if(quantity)next.push({item:item.id,bag:id,quantity})
+              try{update(items,next);setError('')}
+              catch(e){setError((e as Error).message)}
+            }}/>
+        </label>
+      })}
     </Entry>)}
+    {error&&<p role="alert">{error}</p>}
     {editing&&<Editor item={editing} close={()=>setEditing(undefined)}
-      save={next=>change(readItems(items.map(i=>i===editing?next:i)))}/>}
+      save={next=>update(readItems(items.map(i=>i===editing?next:i)),assignments)}/>}
   </section>
 }

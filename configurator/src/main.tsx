@@ -1,3 +1,5 @@
+import {manualRig} from './assignments'
+import type {Payload} from './catalog'
 import {finishes,finishFor} from './paint'
 import {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -16,19 +18,20 @@ import {emptyShopping,readShopping,type Shopping} from './shopping'
 import './style.css'
 
 function fromLocation(){
+  const assigned:Payload=history.state?.assigned??{}
   const shopping=readShopping(history.state?.shopping)
   const url=new URL(location.href)
   const view=views.find(v=>v===url.searchParams.get('view'))??'Overview'
   try{
     const rig=readURL(url)
-    return {shopping,paint:undefined,...rig,model:rig.model??'blur-m',notice:'',view,spin:false,error:''}
+    return {shopping,assigned,paint:undefined,...rig,model:rig.model??'blur-m',notice:'',view,spin:false,error:''}
   }
   catch(e){
-    return {shopping,paint:undefined,...readURL(new URL(url.origin)),model:'blur-m' as Model,notice:'',view,spin:false,
+    return {shopping,assigned,paint:undefined,...readURL(new URL(url.origin)),model:'blur-m' as Model,notice:'',view,spin:false,
       error:e instanceof Error?e.message:'Invalid setup.'}
   }
 }
-const useRig=create<Options & Rig & {shopping:Shopping,model:Model,notice:string,error:string}>(()=>fromLocation())
+const useRig=create<Options & Rig & {assigned:Payload,shopping:Shopping,model:Model,notice:string,error:string}>(()=>fromLocation())
 let navigating=false
 let editing=false
 function navigate(next:ReturnType<typeof fromLocation>){
@@ -37,19 +40,20 @@ function navigate(next:ReturnType<typeof fromLocation>){
   try{useRig.setState(next)}finally{navigating=false}
 }
 window.addEventListener('popstate',()=>navigate(fromLocation()))
-function restore(next:Rig,shopping:Shopping=emptyShopping()){
-  history.pushState({shopping},'',link(next,new URL(location.href)))
+function restore(next:Rig,shopping:Shopping=emptyShopping(),assigned:Payload={}){
+  history.pushState({shopping,assigned},'',link(next,new URL(location.href)))
   navigate(fromLocation())
 }
 useRig.subscribe((next,prev)=>{
   if(navigating)return
-  if(next.shopping!==prev.shopping)history.replaceState({shopping:next.shopping},'')
+  const state={shopping:next.shopping,assigned:next.assigned}
+  if(next.shopping!==prev.shopping)history.replaceState(state,'')
   if(next.paint===prev.paint && next.model===prev.model && next.load===prev.load && next.fitted===prev.fitted && next.drop===prev.drop &&
     next.payload===prev.payload && next.bottleGrams===prev.bottleGrams)return
   // Keep one history entry per edit session, with the latest slider and input values.
   const url=link(next,new URL(location.href))
-  if(editing)history.replaceState({shopping:next.shopping},'',url)
-  else history.pushState({shopping:next.shopping},'',url)
+  if(editing)history.replaceState(state,'',url)
+  else history.pushState(state,'',url)
   editing=true
   if(next.error)useRig.setState({error:''})
 })
@@ -66,6 +70,7 @@ function gramsInput(label:string,value:number|undefined, update:(g:number|undefi
 function App(){
   const settings=useRig()
   const {model,view,spin,fitted,drop,load,payload,bottleGrams}=settings
+  const manualContents=manualRig(settings,settings.assigned)
   const paint=finishFor(settings.paint)
   const bike=bikes[model]
   const gravel=isGravel(model)
@@ -84,10 +89,17 @@ function App(){
   const api=useRef<Studio|null>(null)
   const [state,change]=useState<'loading'|'ready'|'error'>('loading')
   const [details,setDetails]=useState<Rear|null>(null)
+  function retainedAssignments(contents:Payload){
+    const assigned={...settings.assigned}
+    for(const id of Object.keys(assigned) as Assembly[]){
+      if(!contents[id])delete assigned[id]
+    }
+    return assigned
+  }
   function toggleGear(id:Assembly){
     const changes=toggleItem(settings,id)
     const bar=id!=='Rear'&&id!=='Divide'&&catalog[id].mount==='Handlebar'
-    useRig.setState({...changes,...(bar?{view:'Handlebar',spin:false}:{})})
+    useRig.setState({...changes,assigned:retainedAssignments(changes.payload),...(bar?{view:'Handlebar',spin:false}:{})})
   }
   useEffect(()=>{
     try {
@@ -148,7 +160,8 @@ function App(){
             <select aria-label="Bike and size" value={model} onChange={e=>{
               const target=e.target.value as Model
               editing=false
-              useRig.setState({...changeBike(settings,target),view:'Overview',spin:false})
+              const changes=changeBike(settings,target)
+              useRig.setState({...changes,assigned:retainedAssignments(changes.payload),view:'Overview',spin:false})
             }}>
               {models.map(id=><option key={id} value={id}>{bikeInfo(id).name} · Size {bikes[id].size}
                 {load.Handlebar&&unavailableReason(id,load.Handlebar)?' · Removes '+catalog[load.Handlebar].name+' and cargo':''}</option>)}
@@ -178,10 +191,12 @@ function App(){
             <h3>Payload by item</h3>
             {!installed.length&&<p>Install gear to add contents.</p>}
             {installed.map(id=><label key={id} className={affected.has(id)?'hit':''}>
-              <span>{assemblies[id].name}<small>{assemblies[id].grams??bottleGrams??'Unknown'} g dry · {assemblies[id].litres} L</small></span>
-              {gramsInput(assemblies[id].name+' payload in grams',payload[id],g=>{
+              <span>{assemblies[id].name}<small>{assemblies[id].grams??bottleGrams??'Unknown'} g dry · {assemblies[id].litres} L</small>{settings.assigned[id]&&<small>{settings.assigned[id]} g assigned · Manual extra</small>}</span>
+              {gramsInput(assemblies[id].name+' payload in grams',manualContents.payload[id],g=>{
+                const combined=(g??0)+(settings.assigned[id]??0)
+                if(combined>99999)return
                 const next={...payload}
-                if(g)next[id]=g
+                if(combined)next[id]=combined
                 else delete next[id]
                 useRig.setState({payload:next})
               })} g
@@ -200,7 +215,7 @@ function App(){
         </section>
         <CompatibilityReport result={result} model={model} view={view} ready={ready} select={select}/>
         <section className="mounts">
-          <TripPlans rig={settings} shopping={settings.shopping} restore={restore}/>
+          <TripPlans rig={manualContents} shopping={settings.shopping} restore={restore}/>
           <ShoppingList installed={installed} model={model} shopping={settings.shopping} update={shopping=>useRig.setState({shopping})}/>
           <GearCatalog rig={settings} ready={ready} toggle={id=>{
             toggleGear(id)
