@@ -11,6 +11,7 @@ import {GearCatalog} from './GearCatalog'
 import {Library} from './Library'
 import {toggleItem,changeBike,readURL,link,type Rig} from './rigFile'
 import {ShoppingList} from './ShoppingList'
+import {TripPlans} from './TripPlans'
 import {emptyShopping,readShopping,type Shopping} from './shopping'
 import './style.css'
 
@@ -199,6 +200,7 @@ function App(){
         </section>
         <CompatibilityReport result={result} model={model} view={view} ready={ready} select={select}/>
         <section className="mounts">
+          <TripPlans rig={settings} shopping={settings.shopping} restore={restore}/>
           <ShoppingList installed={installed} model={model} shopping={settings.shopping} update={shopping=>useRig.setState({shopping})}/>
           <GearCatalog rig={settings} ready={ready} toggle={id=>{
             toggleGear(id)

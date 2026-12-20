@@ -209,3 +209,14 @@ dialog .copy{border:1px solid var(--line);width:100%}
 .shopping select{font:inherit;font-size:16px;color:inherit;border:1px solid #ccc;border-radius:9px;background:white;padding:0 8px;height:43px}
 .shopping a{color:var(--red);white-space:nowrap;font-size:13px}
 .shopping input::placeholder{color:var(--muted)}
+
+.trips{max-height:90dvh;overflow-wrap:anywhere}
+.trips article{border-top:1px solid var(--line);margin-top:16px}
+.trips .row:not(:first-child),.trips>.install{margin-top:14px}
+.trips article button{background:var(--paper);padding:0 10px}
+.trips label{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;margin-top:14px}
+.trips .dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(174px,1fr));gap:0 10px}
+.trips input{background:white}
+.trips .replace{display:flex;justify-content:start}
+.trips .replace input{width:20px;height:20px;flex:none}
+.trips [role=alert]{color:var(--red)}
