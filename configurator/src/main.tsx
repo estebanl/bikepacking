@@ -10,21 +10,24 @@ import {HardwareDetails} from './HardwareDetails'
 import {GearCatalog} from './GearCatalog'
 import {Library} from './Library'
 import {toggleItem,changeBike,readURL,link,type Rig} from './rigFile'
+import {ShoppingList} from './ShoppingList'
+import {emptyShopping,readShopping,type Shopping} from './shopping'
 import './style.css'
 
 function fromLocation(){
+  const shopping=readShopping(history.state?.shopping)
   const url=new URL(location.href)
   const view=views.find(v=>v===url.searchParams.get('view'))??'Overview'
   try{
     const rig=readURL(url)
-    return {paint:undefined,...rig,model:rig.model??'blur-m',notice:'',view,spin:false,error:''}
+    return {shopping,paint:undefined,...rig,model:rig.model??'blur-m',notice:'',view,spin:false,error:''}
   }
   catch(e){
-    return {paint:undefined,...readURL(new URL(url.origin)),model:'blur-m' as Model,notice:'',view,spin:false,
+    return {shopping,paint:undefined,...readURL(new URL(url.origin)),model:'blur-m' as Model,notice:'',view,spin:false,
       error:e instanceof Error?e.message:'Invalid setup.'}
   }
 }
-const useRig=create<Options & Rig & {model:Model,notice:string,error:string}>(()=>fromLocation())
+const useRig=create<Options & Rig & {shopping:Shopping,model:Model,notice:string,error:string}>(()=>fromLocation())
 let navigating=false
 let editing=false
 function navigate(next:ReturnType<typeof fromLocation>){
@@ -33,17 +36,19 @@ function navigate(next:ReturnType<typeof fromLocation>){
   try{useRig.setState(next)}finally{navigating=false}
 }
 window.addEventListener('popstate',()=>navigate(fromLocation()))
-function restore(next:Rig){
-  history.pushState(null,'',link(next,new URL(location.href)))
+function restore(next:Rig,shopping:Shopping=emptyShopping()){
+  history.pushState({shopping},'',link(next,new URL(location.href)))
   navigate(fromLocation())
 }
 useRig.subscribe((next,prev)=>{
-  if(navigating || (next.paint===prev.paint && next.model===prev.model && next.load===prev.load && next.fitted===prev.fitted && next.drop===prev.drop &&
-    next.payload===prev.payload && next.bottleGrams===prev.bottleGrams))return
+  if(navigating)return
+  if(next.shopping!==prev.shopping)history.replaceState({shopping:next.shopping},'')
+  if(next.paint===prev.paint && next.model===prev.model && next.load===prev.load && next.fitted===prev.fitted && next.drop===prev.drop &&
+    next.payload===prev.payload && next.bottleGrams===prev.bottleGrams)return
   // Keep one history entry per edit session, with the latest slider and input values.
   const url=link(next,new URL(location.href))
-  if(editing)history.replaceState(null,'',url)
-  else history.pushState(null,'',url)
+  if(editing)history.replaceState({shopping:next.shopping},'',url)
+  else history.pushState({shopping:next.shopping},'',url)
   editing=true
   if(next.error)useRig.setState({error:''})
 })
@@ -99,7 +104,7 @@ function App(){
     <header>
       <div className="wordmark"><Mountain size={30} strokeWidth={2.3}/>Rig Studio</div>
       <span className="divider"/><span className="sub">Bikepacking configurator</span>
-      <Library rig={settings} restore={restore}/>
+      <Library shopping={settings.shopping} rig={settings} restore={restore}/>
       <a href="../">Route map <ArrowUpRight size={16}/></a>
     </header>
     <main>
@@ -194,6 +199,7 @@ function App(){
         </section>
         <CompatibilityReport result={result} model={model} view={view} ready={ready} select={select}/>
         <section className="mounts">
+          <ShoppingList installed={installed} model={model} shopping={settings.shopping} update={shopping=>useRig.setState({shopping})}/>
           <GearCatalog rig={settings} ready={ready} toggle={id=>{
             toggleGear(id)
             const slot=id==='Rear'||id==='Divide'?null:mounts.find(m=>m===catalog[id].mount)??null

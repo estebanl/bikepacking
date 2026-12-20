@@ -150,6 +150,10 @@ The screenshots use 120 g for the bottle and cage, 750 g of water and 2000 g in 
 
 Choose **Save & share**, type a name and select **Save rig**. Restore a saved setup or delete it with confirmation. Each name stores one snapshot in this browser's local storage. Use a different name for a revision. Clearing site data removes these snapshots. If storage is blocked, sharing still works.
 
+Open **Shopping list** above **Browse gear** to mark installed items owned, add product links and enter prices. Each pannier counts separately. Check whether the AeroPack kit includes the axle before marking it needed. Owned and included items stay out of the estimate. A known subtotal omits missing prices and unresolved purchases. Switching currency keeps separate prices without conversion.
+
+The draft follows the current browser history entry through reloads. **Save rig** stores a local copy with the setup. Older saves open with a fresh list. Shared links omit ownership, prices and custom links.
+
 Select **Compare** beside a saved rig to see it alongside your current setup. Choose another saved rig in either column or use **Swap** to switch sides. On phones, **View A** and **View B** switch the 3D preview while both columns stay visible. A known subtotal excludes missing dry weights. Closing comparison leaves the editor and saved rigs unchanged.
 
 **Copy current link** captures the current setup without saving it first. If clipboard access fails, select the link in the dialog and copy it manually. Anyone with the link can read the configuration. A local preview URL only works on the machine running that preview. Use the deployed site for links to other people.

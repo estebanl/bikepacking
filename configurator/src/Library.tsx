@@ -2,13 +2,19 @@ import {useRef,useState} from 'react'
 import {Bookmark,Copy,Trash2,X} from 'lucide-react'
 import {serialize,deserialize,link,type Rig} from './rigFile'
 import {Comparison} from './Comparison'
+import {readShopping,type Shopping} from './shopping'
 
 const prefix='bikepacking:blur:rig:'
+function snapshot(name:string){
+  const raw=localStorage.getItem(prefix+name)??''
+  const data=JSON.parse(raw)
+  return {rig:deserialize(typeof data?.rig==='string'?data.rig:raw),shopping:readShopping(data?.shopping)}
+}
 function readSaved(name:string){
-  return deserialize(localStorage.getItem(prefix+name)??'')
+  return snapshot(name).rig
 }
 
-export function Library({rig,restore}:{rig:Rig,restore:(next:Rig)=>void}){
+export function Library({rig,shopping,restore}:{rig:Rig,shopping:Shopping,restore:(next:Rig,shopping:Shopping)=>void}){
   const dialog=useRef<HTMLDialogElement>(null)
   const [names,setNames]=useState<string[]>([])
   const [name,setName]=useState('')
@@ -30,7 +36,7 @@ export function Library({rig,restore}:{rig:Rig,restore:(next:Rig)=>void}){
         notify('That name is already in use. Choose a different name.')
         return
       }
-      localStorage.setItem(prefix+key,serialize(rig))
+      localStorage.setItem(prefix+key,JSON.stringify({rig:serialize(rig),shopping}))
       refresh()
       notify('Saved “'+key+'” in this browser.')
       setName('')
@@ -38,9 +44,9 @@ export function Library({rig,restore}:{rig:Rig,restore:(next:Rig)=>void}){
   }
   function open(saved:string,compare=false){
     try{
-      const next=readSaved(saved)
+      const {rig:next,shopping:list}=snapshot(saved)
       if(compare)setComparison({current:deserialize(serialize(rig)),saved:next,name:saved})
-      else restore(next)
+      else restore(next,list)
       dialog.current?.close()
     }catch(e){notify((compare?'Could not compare. ':'Could not restore. ')+(e instanceof Error?e.message:''))}
   }
@@ -62,7 +68,7 @@ export function Library({rig,restore}:{rig:Rig,restore:(next:Rig)=>void}){
     <dialog ref={dialog} aria-labelledby="library-title">
       <div className="row"><h2 id="library-title">Save &amp; share</h2>
         <button aria-label="Close" onClick={()=>dialog.current?.close()}><X/></button></div>
-      <p>Saved rigs stay in this browser. A link includes the current gear, payload and dropper position. Your saved name stays private.</p>
+      <p>Saved rigs stay in this browser. A link includes the current gear, payload and dropper position. Your saved name and shopping list stay private.</p>
       <form className="row" onSubmit={e=>{e.preventDefault();save()}}>
         <input autoFocus aria-label="Rig name" value={name} maxLength={60} placeholder="Rig name" onChange={e=>setName(e.target.value)}/>
         <button className="install" disabled={!key}>Save rig</button>
