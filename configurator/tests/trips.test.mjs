@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {duration,saveTrip} from '../src/trips.ts'
+import {departure} from '../src/departure.ts'
+import {duration,saveChecked,saveTrip} from '../src/trips.ts'
 
 test('duration includes both riding dates across leap days, DST and year boundaries',()=>{
   assert.equal(duration('2028-02-28','2028-03-01'),3)
@@ -31,12 +32,22 @@ test('legacy trip payload stays manual across assignment saves and malformed pla
   try{
     const [old]=loadTrips().trips
     assert.deepEqual(old.assignments,[])
+    assert.deepEqual(old.checked,[])
+    const loose=departure(old).find(g=>g.title==='Unassigned').tasks[0]
+    saveChecked(old.id,[loose.key])
+    assert.deepEqual(loadTrips().trips[0].checked,[loose.key])
+    saveTrip({...old,name:'Lake tour'},old.rig,old.shopping,old.id,old.packing,[],[loose.key])
+    assert.deepEqual(loadTrips().trips[0].checked,[loose.key])
     assert.equal(old.rig.payload.Half,125)
     const assignments=[{item:'food',bag:'Half',quantity:2}]
-    saveTrip(old,old.rig,old.shopping,old.id,old.packing,assignments)
+    saveTrip(old,old.rig,old.shopping,old.id,old.packing,assignments,[loose.key])
     storage[key+'-bad']=JSON.stringify({...legacy,assignments:[...assignments,...assignments]})
     const {trips:[saved],unreadable}=loadTrips()
     assert.equal(unreadable,1)
+    assert.deepEqual(saved.checked,[])
+    storage.setItem=()=>{throw Error()}
+    assert.throws(()=>saveChecked(old.id,[loose.key]),/Checklist not saved/)
+    assert.deepEqual(loadTrips().trips[0].checked,[])
     assert.equal(saved.rig.payload.Half,125)
     assert.equal(packedLoad(saved.rig,saved.packing,saved.assignments).result.cargo,285)
   }finally{
