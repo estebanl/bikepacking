@@ -20,3 +20,5 @@ for(const bike of process.argv.length>2?process.argv.slice(2):Object.keys(bikes)
     execFileSync('gltfpack',['-i','work/'+id+'.glb','-o',out+'/'+name+'.glb','-cc','-kn','-km','-v'],{stdio:'inherit'})
   }
 }
+
+await import('./clearance.mjs')

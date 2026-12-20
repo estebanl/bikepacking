@@ -1,3 +1,5 @@
+import measurements from './clearance.json' with {type:'json'}
+import {obstacles} from './clearance.js'
 import divideFit from './divide.json' with {type:'json'}
 import bikes from './bikes.json' with {type:'json'}
 import centers from './centers.json' with {type:'json'}
@@ -91,10 +93,20 @@ export const fit:Record<Model,Fit>={
   'solo-l': {contacts:solo_l_contacts, overlap:solo_l_overlap, centers:solo_l_centers},
   'solo-xl': {contacts:solo_xl_contacts, overlap:solo_xl_overlap, centers:solo_xl_centers}
 }
+type Obstacle=keyof typeof obstacles
+export const parts=Object.keys(obstacles) as Obstacle[]
+type Gaps=Partial<Record<Obstacle,number|string>>
+const checks:Partial<Record<Model,{hoodWidth?:number}&Partial<Record<Item,Gaps>>>>=measurements
+export function clearance(model:Model,id?:Item){
+  const report=checks[model]
+  return {hoodWidth:report?.hoodWidth,gaps:id?report?.[id]:undefined}
+}
 export function unavailableReason(model:Model,id:Item){
   if(fit[model].contacts[id])return
-  if(id==='Roll')return 'The 448 mm roll is wider than the space between the hoods.'
-  if(id==='Pack9')return 'The 400 mm roll needs 410 mm between hoods with our 5 mm allowance per side.'
+  const {hoodWidth}=clearance(model)
+  if(!hoodWidth)return 'No 3D model for this bike size.'
+  if(id==='Roll')return 'The 448 mm roll is wider than the '+hoodWidth+' mm between the hoods.'
+  if(id==='Pack9')return 'The 400 mm roll needs 410 mm between hoods with our 5 mm allowance per side. This model has '+hoodWidth+' mm.'
   return 'No 3D model for this bike size.'
 }
 export function dimensions(model:Model){
@@ -132,7 +144,8 @@ export function estimate(load:Loadout,fitted:Rear|null,drop:number,payload:Paylo
   for(const id of installed){
     const part=assemblies[id]
     const hits:string[]=id==='Divide'?[...rack.contacts,...(clash?['Saddle']:[])]:id==='Rear'?(clash?['Saddle']:[]):report.contacts[id]!
-    for(const hit of hits){
+    const gaps=id===load.Handlebar?clearance(model,id).gaps:undefined
+    for(const hit of new Set([...hits,...parts.filter(p=>gaps?.[p]==='interference')])){
       const other=items.find(i=>i===hit)
       if(other&&!installed.includes(other)) continue
       affected.add(id)

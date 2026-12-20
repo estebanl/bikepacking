@@ -1,0 +1,168 @@
+{
+  "blur-s": {
+    "Roll": {
+      "Levers": 66,
+      "Grips": 101,
+      "Brake hose": "interference",
+      "Bars": 27,
+      "Front tire": 150
+    },
+    "Pack9": {
+      "Levers": 63,
+      "Grips": 103,
+      "Brake hose": "interference",
+      "Bars": 22,
+      "Front tire": 142
+    },
+    "PackQR": {
+      "Levers": 103,
+      "Grips": 143,
+      "Brake hose": "interference",
+      "Bars": 13,
+      "Front tire": 76
+    }
+  },
+  "blur-m": {
+    "Roll": {
+      "Levers": 66,
+      "Grips": 101,
+      "Brake hose": "interference",
+      "Bars": 27,
+      "Front tire": 150
+    },
+    "Pack9": {
+      "Levers": 63,
+      "Grips": 103,
+      "Brake hose": "interference",
+      "Bars": 22,
+      "Front tire": 142
+    },
+    "PackQR": {
+      "Levers": 103,
+      "Grips": 143,
+      "Brake hose": "interference",
+      "Bars": 13,
+      "Front tire": 76
+    }
+  },
+  "blur-l": {
+    "Roll": {
+      "Levers": 66,
+      "Grips": 101,
+      "Brake hose": "interference",
+      "Bars": 27,
+      "Front tire": 160
+    },
+    "Pack9": {
+      "Levers": 63,
+      "Grips": 103,
+      "Brake hose": "interference",
+      "Bars": 21,
+      "Front tire": 151
+    },
+    "PackQR": {
+      "Levers": 103,
+      "Grips": 143,
+      "Brake hose": "interference",
+      "Bars": 13,
+      "Front tire": 86
+    }
+  },
+  "blur-xl": {
+    "Roll": {
+      "Levers": 66,
+      "Grips": 101,
+      "Brake hose": "interference",
+      "Bars": 27,
+      "Front tire": 175
+    },
+    "Pack9": {
+      "Levers": 63,
+      "Grips": 103,
+      "Brake hose": "interference",
+      "Bars": 21,
+      "Front tire": 166
+    },
+    "PackQR": {
+      "Levers": 103,
+      "Grips": 143,
+      "Brake hose": "interference",
+      "Bars": 13,
+      "Front tire": 100
+    }
+  },
+  "stigmata-m": {
+    "hoodWidth": 386,
+    "PackQR": {
+      "Hoods": 41,
+      "Levers": 53,
+      "Brake hose": 42,
+      "Bars": 14,
+      "Front tire": 43
+    }
+  },
+  "solo-xs": {
+    "hoodWidth": 382,
+    "PackQR": {
+      "Hoods": 39,
+      "Levers": 52,
+      "Brake hose": 41,
+      "Bars": 14,
+      "Front tire": 4
+    }
+  },
+  "solo-s": {
+    "hoodWidth": 402,
+    "PackQR": {
+      "Hoods": 48,
+      "Levers": 61,
+      "Brake hose": 45,
+      "Bars": 14,
+      "Front tire": 37
+    }
+  },
+  "solo-m": {
+    "hoodWidth": 402,
+    "PackQR": {
+      "Hoods": 48,
+      "Levers": 61,
+      "Brake hose": 45,
+      "Bars": 14,
+      "Front tire": 59
+    }
+  },
+  "solo-l": {
+    "hoodWidth": 422,
+    "Pack9": {
+      "Hoods": 16,
+      "Levers": 23,
+      "Brake hose": 16,
+      "Bars": 18,
+      "Front tire": 150
+    },
+    "PackQR": {
+      "Hoods": 58,
+      "Levers": 71,
+      "Brake hose": 49,
+      "Bars": 14,
+      "Front tire": 96
+    }
+  },
+  "solo-xl": {
+    "hoodWidth": 422,
+    "Pack9": {
+      "Hoods": 16,
+      "Levers": 23,
+      "Brake hose": 16,
+      "Bars": 18,
+      "Front tire": 176
+    },
+    "PackQR": {
+      "Hoods": 58,
+      "Levers": 71,
+      "Brake hose": 49,
+      "Bars": 14,
+      "Front tire": 122
+    }
+  }
+}

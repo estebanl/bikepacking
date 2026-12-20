@@ -157,3 +157,8 @@ dialog .copy{border:1px solid var(--line);width:100%}
 .gearRequest select,.gearRequest textarea{width:100%;font:inherit;font-size:16px;color:inherit;background:white;border:1px solid #ccc;border-radius:9px;padding:10px}
 .gearRequest small,.gearRequest [aria-invalid=true]{border-color:var(--red);color:var(--red)}
 .gearRequest small{display:block;margin-top:4px}
+.clearance{margin-top:16px}
+.clearance button,.clearance>div{display:flex;align-items:center;width:100%;padding:0 10px;min-height:40px;font-size:13px}
+.clearance>div{color:var(--muted);padding-left:36px}
+.clearance span{margin-left:auto;font-variant-numeric:tabular-nums}
+.clearance p{margin-top:8px}
