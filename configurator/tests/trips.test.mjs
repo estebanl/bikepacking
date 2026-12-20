@@ -16,3 +16,31 @@ test('invalid dates and blank names fail before storage',()=>{
   assert.throws(()=>save({start:'2027-02-29'}),/both trip dates/)
   assert.throws(()=>save({name:'  '}),/trip name/)
 })
+
+test('legacy trip payload stays manual across assignment saves and malformed plans are isolated',async()=>{
+  const {loadTrips}=await import('../src/trips.ts')
+  const {packedLoad}=await import('../src/assignments.ts')
+  const {serialize}=await import('../src/rigFile.ts')
+  const key='bikepacking:trip:old'
+  const rig={load:{Frame:'Half'},fitted:null,drop:0,payload:{Half:125}}
+  const legacy={v:1,name:'Lake',start:'2028-05-01',end:'2028-05-02',terrain:'',conditions:'',
+    rig:serialize(rig),packing:[{id:'food',name:'Oats',category:'Food',quantity:2,grams:80}]}
+  const storage={[key]:JSON.stringify(legacy),getItem(k){return this[k]},setItem(k,v){this[k]=v}}
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:storage})
+  try{
+    const [old]=loadTrips().trips
+    assert.deepEqual(old.assignments,[])
+    assert.equal(old.rig.payload.Half,125)
+    const assignments=[{item:'food',bag:'Half',quantity:2}]
+    saveTrip(old,old.rig,old.shopping,old.id,old.packing,assignments)
+    storage[key+'-bad']=JSON.stringify({...legacy,assignments:[...assignments,...assignments]})
+    const {trips:[saved],unreadable}=loadTrips()
+    assert.equal(unreadable,1)
+    assert.equal(saved.rig.payload.Half,125)
+    assert.equal(packedLoad(saved.rig,saved.packing,saved.assignments).result.cargo,285)
+  }finally{
+    if(original)Object.defineProperty(globalThis,'localStorage',original)
+    else delete globalThis.localStorage
+  }
+})

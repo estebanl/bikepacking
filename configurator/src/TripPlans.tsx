@@ -1,3 +1,5 @@
+import {bagIds,packedLoad,type Assignment} from './assignments'
+import type {Payload} from './catalog'
 import {Inventory,Packing,Summary} from './Packing'
 import {useRef,useState} from 'react'
 import {CalendarDays,X} from 'lucide-react'
@@ -6,8 +8,8 @@ import type {Rig} from './rigFile'
 import type {Shopping} from './shopping'
 import {duration,loadTrips,saveTrip,type Details,type Trip} from './trips'
 
-type Props={rig:Rig,shopping:Shopping,restore:(rig:Rig,shopping:Shopping)=>void}
-type Draft={fields:Details,packing:Trip['packing'],source?:Trip,duplicate:boolean}
+type Props={rig:Rig,shopping:Shopping,restore:(rig:Rig,shopping:Shopping,assigned:Payload)=>void}
+type Draft={rig:Rig,assignments:Assignment[],fields:Details,packing:Trip['packing'],source?:Trip,duplicate:boolean}
 function bike({model='blur-m'}:Rig){return bikeInfo(model).name+' · '+bikes[model].size}
 function lengthLabel(days:number){return days+' day'+(days===1?'':'s')}
 
@@ -28,11 +30,25 @@ export function TripPlans({rig,shopping,restore}:Props){
     setError('')
     const fields=source?{...source,name:source.name+(duplicate?' (copy)':'')}:
       {name:'',start:'',end:'',terrain:'',conditions:''}
-    setDraft({fields,source,duplicate,packing:source?.packing??[]})
+    setDraft({fields,source,duplicate,rig:source?.rig??rig,assignments:source?.assignments??[],packing:source?.packing??[]})
   }
   const fields=draft?.fields
   const days=fields?duration(fields.start,fields.end):NaN
   const snapshot=replace?undefined:draft?.source
+  const target=draft?.rig??rig
+  const assignments=draft?.assignments??[]
+  function switchRig(current:boolean){
+    if(!draft?.source)return
+    const next=current?rig:draft.source.rig
+    const bags=bagIds(next)
+    const kept=assignments.filter(a=>bags.includes(a.bag))
+    try{
+      packedLoad(next,draft.packing,kept)
+      setDraft({...draft,rig:next,assignments:kept})
+      setReplace(current)
+      setError('')
+    }catch(e){setError((e as Error).message)}
+  }
   function input(label:string,key:keyof Details,type='text',placeholder?:string){
     if(!draft)return null
     return <label>{label}<input type={type} placeholder={placeholder} required={key==='name'||type==='date'}
@@ -49,7 +65,7 @@ export function TripPlans({rig,shopping,restore}:Props){
       {draft&&fields?<form onSubmit={e=>{
         e.preventDefault()
         try{
-          saveTrip(fields,snapshot?.rig??rig,snapshot?.shopping??shopping,draft.duplicate?undefined:draft.source?.id,draft.packing)
+          saveTrip(fields,target,snapshot?.shopping??shopping,draft.duplicate?undefined:draft.source?.id,draft.packing,assignments)
           list()
         }catch(e){setError((e as Error).message)}
       }}>
@@ -59,9 +75,15 @@ export function TripPlans({rig,shopping,restore}:Props){
         {input('Terrain','terrain','text','Gravel, singletrack…')}
         {input('Expected conditions','conditions','text','Cool nights, afternoon rain…')}
         <p>{snapshot?'Saved':'Current'} rig and shopping list<br/>{bike(snapshot?.rig??rig)}</p>
-        {draft.source&&<label className="replace"><input type="checkbox" checked={replace} onChange={e=>setReplace(e.target.checked)}/>
+        {draft.source&&<label className="replace"><input type="checkbox" checked={replace} onChange={e=>switchRig(e.target.checked)}/>
           Use current rig and shopping list instead</label>}
-        <Packing items={draft.packing} change={packing=>setDraft({...draft,packing})}/>
+        <Packing rig={target} items={draft.packing} assignments={assignments}
+          update={(packing,next,payload=target.payload)=>{
+            const updated={...target,payload}
+            packedLoad(updated,packing,next)
+            setDraft({...draft,rig:updated,packing,assignments:next})
+            setError('')
+          }}/>
         {error&&<p role="alert">{error}</p>}
         <div className="row"><button type="button" onClick={list}>Cancel</button><button className="install">Save trip</button></div>
       </form>:<>
@@ -78,7 +100,11 @@ export function TripPlans({rig,shopping,restore}:Props){
             {!!trip.packing.length&&<Summary items={trip.packing}/>}
             {(trip.terrain||trip.conditions)&&<p>{[trip.terrain,trip.conditions].filter(Boolean).join(' · ')}</p>}
             <div className="row">
-              <button aria-label={'Open '+trip.name} onClick={()=>{restore(trip.rig,trip.shopping);dialog.current?.close()}}>Open</button>
+              <button aria-label={'Open '+trip.name} onClick={()=>{
+                const {loaded,assigned}=packedLoad(trip.rig,trip.packing,trip.assignments)
+                restore(loaded,trip.shopping,assigned)
+                dialog.current?.close()
+              }}>Open</button>
               <button aria-label={'Edit '+trip.name} onClick={()=>edit(trip)}>Edit</button>
               <button aria-label={'Duplicate '+trip.name} onClick={()=>edit(trip,true)}>Duplicate</button>
             </div>

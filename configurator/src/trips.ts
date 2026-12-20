@@ -1,9 +1,10 @@
+import {packedLoad,type Assignment} from './assignments.ts'
 import {readItems,type Item} from './inventory.ts'
 import {deserialize,serialize,type Rig} from './rigFile.ts'
 import {readShopping,type Shopping} from './shopping.ts'
 
 export type Details={name:string,start:string,end:string,terrain:string,conditions:string}
-export type Trip=Details & {id:string,days:number,rig:Rig,shopping:Shopping,packing:Item[]}
+export type Trip=Details & {id:string,days:number,rig:Rig,shopping:Shopping,packing:Item[],assignments:Assignment[]}
 const prefix='bikepacking:trip:'
 
 // Use calendar days, including both riding dates, independent of daylight saving.
@@ -25,8 +26,9 @@ function details({name,start,end,terrain,conditions}:Details){
   return {name:name.trim(),start,end,days,terrain,conditions}
 }
 
-export function saveTrip(fields:Details,rig:Rig,shopping:Shopping,id:string=crypto.randomUUID(),packing:Item[]=[]){
-  const data={v:1,...details(fields),rig:serialize(rig),shopping,packing:readItems(packing)}
+export function saveTrip(fields:Details,rig:Rig,shopping:Shopping,id:string=crypto.randomUUID(),packing:Item[]=[],assignments:Assignment[]=[]){
+  const data={v:1,...details(fields),rig:serialize(rig),shopping,packing:readItems(packing),assignments}
+  packedLoad(rig,data.packing,assignments)
   try{localStorage.setItem(prefix+id,JSON.stringify(data))}
   catch{throw Error('Trip not saved. Check browser storage permissions and available space, then try again.')}
 }
@@ -42,8 +44,10 @@ export function loadTrips(){
       try{
         const data=JSON.parse(raw)
         if(data.v!==1)throw Error()
-        trips.push({id:key.slice(prefix.length),...details(data),rig:deserialize(data.rig),shopping:readShopping(data.shopping),
-          packing:readItems(data.packing===undefined?[]:data.packing)})
+        const trip={id:key.slice(prefix.length),...details(data),rig:deserialize(data.rig),shopping:readShopping(data.shopping),
+          packing:readItems(data.packing===undefined?[]:data.packing),assignments:data.assignments===undefined?[]:data.assignments}
+        packedLoad(trip.rig,trip.packing,trip.assignments)
+        trips.push(trip)
       }catch{unreadable++}
     }
   }catch{throw Error('Cannot access trip plans. Allow browser storage and reopen Trip plans.')}

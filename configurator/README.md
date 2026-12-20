@@ -200,6 +200,10 @@ Open **Trip plans** above **Shopping list** and select **New trip**. Enter a nam
 
 In **Trip plans**, open **Packing inventory** to add reusable items. Enter a name, category, positive whole quantity and weight per item in whole grams. Optional packed volume is in litres per item, to the nearest 0.001 L. Totals count every unit. If any volume is missing, the total volume is unknown.
 
-When creating or editing a trip, choose **Add from inventory**, select items and choose **Copy to trip**. Edit quantities or remove copies before saving the trip. Inventory edits save separately and never change existing trip copies. Packing lists stay in this browser and do not affect the 3D rig or its load estimates.
+When creating or editing a trip, choose **Add from inventory**, select items and choose **Copy to trip**. Edit quantities or remove copies before saving the trip. Inventory edits save separately and never change existing trip copies. Enter a quantity for each installed bag. Reduce one allocation before moving units to another bag. Only assigned units contribute to bike weight and axle loads. Known volumes count toward nominal bag capacity even when other volumes are missing.
 
-After building, run `npm run review -- -g "trip plans|trip storage|packing inventory"` to check desktop, mobile and storage failure handling.
+Existing payload counts as additional manual contents with unknown volume. If it already includes an item you plan to assign, reduce the manual grams in the trip editor first. Open a saved trip to load the combined weights. Shared links and standalone saved rigs carry combined grams only.
+
+To change bags, open the trip, change the rig, then edit the trip and select **Use current rig and shopping list instead**. Items from removed bags return to **Unassigned**. Save to update the trip snapshot.
+
+After building, run `npm run review -- -g "trip plans|trip storage|packing inventory|bag assignments"` to check desktop, mobile and storage failure handling.
