@@ -220,3 +220,7 @@ dialog .copy{border:1px solid var(--line);width:100%}
 .trips .replace{display:flex;justify-content:start}
 .trips .replace input{width:20px;height:20px;flex:none}
 .trips [role=alert]{color:var(--red)}
+.trips .copy{margin-top:12px}
+.trips .row .replace{margin:0 auto 0 0}
+.trips .row{flex-wrap:wrap}
+.trips button:disabled{cursor:default;opacity:.55}
