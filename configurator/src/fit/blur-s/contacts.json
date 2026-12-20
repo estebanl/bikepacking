@@ -3,6 +3,10 @@
     "Shock",
     "Frame"
   ],
+  "Compact": [
+    "Shock",
+    "Frame"
+  ],
   "Zip08": [],
   "Zip11": [],
   "Roll": [
@@ -16,6 +20,19 @@
   ],
   "Bottle": [
     "Latch",
-    "Half"
+    "Half",
+    "Compact"
+  ],
+  "Short": [
+    "Latch"
+  ],
+  "Raised": [
+    "Shock",
+    "Latch",
+    "Half",
+    "Compact"
+  ],
+  "ShortRaised": [
+    "Latch"
   ]
 }

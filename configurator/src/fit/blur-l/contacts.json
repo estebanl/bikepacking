@@ -3,6 +3,10 @@
     "Shock",
     "Frame"
   ],
+  "Compact": [
+    "Shock",
+    "Frame"
+  ],
   "Zip08": [],
   "Zip11": [],
   "Roll": [
@@ -15,6 +19,19 @@
     "Brake hose"
   ],
   "Bottle": [
+    "Latch",
+    "Compact"
+  ],
+  "Short": [
+    "Latch"
+  ],
+  "Raised": [
+    "Shock",
+    "Latch",
+    "Half",
+    "Compact"
+  ],
+  "ShortRaised": [
     "Latch"
   ]
 }

@@ -17,15 +17,16 @@ test('share fragments preserve configuration, exclude private names and strip pr
   assert.deepEqual(readURL(base),{load:{},payload:{},fitted:'Rear',drop:0,bottleGrams:undefined})
 })
 
-test('all 144 Blur mount combinations restore with identical weights and warnings',()=>{
+test('all 540 Blur mount combinations restore with identical weights and warnings',()=>{
   const metrics=r=>estimate(r.load,r.fitted,r.drop,r.payload,r.bottleGrams)
   for(const fitted of [null,'Rear','Divide'])for(const top of [undefined,'Zip08','Zip11'])
-  for(const bar of [undefined,'Roll','Pack9','PackQR'])for(let mask=0;mask<4;mask++){
+  for(const bar of [undefined,'Roll','Pack9','PackQR'])for(const frame of [undefined,'Half','Compact'])
+  for(const bottle of [undefined,'Bottle','Short','Raised','ShortRaised']){
     const load={}
     if(top)load['Top tube']=top
-    if(mask&1)load.Frame='Half'
+    if(frame)load.Frame=frame
     if(bar)load.Handlebar=bar
-    if(mask&2)load['Down tube']='Bottle'
+    if(bottle)load['Down tube']=bottle
     const rig={fitted,load,drop:150,payload:Object.fromEntries(Object.values(load).map(id=>[id,50]))}
     assert.deepEqual(metrics(readURL(new URL(link(rig,base)))),metrics(rig))
   }
