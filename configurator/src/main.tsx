@@ -5,6 +5,7 @@ import {create} from 'zustand'
 import {Mountain, Rotate3d, Plus, Minus, RotateCcw, Check, ArrowUpRight, ChevronDown, Info, Focus, X, Bike, LoaderCircle} from 'lucide-react'
 import {studio,views,type Options,type Studio,type View} from './studio'
 import {rearBags,clearance, parts, unavailableReason, bikeInfo, isGravel, pack, divide, type Assembly, type Rear, mounts, catalog, items, estimate, assemblies, bikes, models, type Model} from './catalog'
+import {CompatibilityReport} from './CompatibilityReport'
 import {HardwareDetails} from './HardwareDetails'
 import {GearCatalog} from './GearCatalog'
 import {Library} from './Library'
@@ -191,6 +192,7 @@ function App(){
           {result.water>0&&<p>{result.usableWater*1000} of {result.water*1000} ml usable water · Removal clearance untested</p>}
           {partial&&<p className="hit">Bottle and cage dry mass missing. Totals and axle estimates are partial.</p>}
         </section>
+        <CompatibilityReport result={result} model={model} view={view} ready={ready} select={select}/>
         <section className="mounts">
           <GearCatalog rig={settings} ready={ready} toggle={id=>{
             toggleGear(id)

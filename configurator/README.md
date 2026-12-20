@@ -12,6 +12,12 @@ The first release pairs the 2027 Santa Cruz Blur XX AXS Race FA RSV in size M wi
 
 Maintainers can follow the [3D model release runbook](MODEL_RELEASE.md) and copy the [product task template](MODEL_TASK.md) to turn private requests into catalog entries.
 
+## Compatibility report
+
+Open **Compatibility report** below the weight estimate to review installed gear by mount. Select **Inspect** to frame a mount in 3D or select a handlebar measurement to highlight the part. A collision between two items appears at both mounts and counts once in the summary. Missing measurements are unknown. Even when the model shows no overlap at rest, check fit and clearance in motion on your bike.
+
+After building, run `npm run review -- -g "compatibility report"` for desktop and emulated mobile coverage.
+
 ## Handlebar clearance
 
 Choose **Handlebar**, install a pack and select a measurement to highlight that part in orange. On drop bars, **Between hoods** shows the available width before installation. This width check uses the packed envelope and can block a variant before a 3D assembly exists. An installed pack’s **Hoods** row measures the closest surface gap instead.
