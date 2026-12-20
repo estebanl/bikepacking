@@ -4,10 +4,10 @@ import {createRoot} from 'react-dom/client'
 import {create} from 'zustand'
 import {Mountain, Rotate3d, Plus, Minus, RotateCcw, Check, ArrowUpRight, ChevronDown, Info, Focus, X, Bike, LoaderCircle} from 'lucide-react'
 import {studio,views,type Options,type Studio,type View} from './studio'
-import {clearance, parts, unavailableReason, bikeInfo, isGravel, pack, divide, type Assembly, type Rear, mounts, catalog, items, estimate, assemblies, bikes, models, type Model, type Mount} from './catalog'
+import {rearBags,clearance, parts, unavailableReason, bikeInfo, isGravel, pack, divide, type Assembly, type Rear, mounts, catalog, items, estimate, assemblies, bikes, models, type Model} from './catalog'
 import {GearCatalog} from './GearCatalog'
 import {Library} from './Library'
-import {changeBike,readURL,link,type Rig} from './rigFile'
+import {toggleItem,changeBike,readURL,link,type Rig} from './rigFile'
 import './style.css'
 
 function fromLocation(){
@@ -63,9 +63,10 @@ function App(){
   const gravel=isGravel(model)
   const info=bikeInfo(model)
   useEffect(()=>{document.title=info.name+' · Rig Studio'},[info.name])
-  const [mount,setMount]=useState<Mount|null>(null)
+  const [mount,setMount]=useState<typeof mounts[number]|null>(null)
   const result=estimate(load,fitted,drop,payload,bottleGrams,model)
   const {warnings,clash,affected,installed,missing,total,front}=result
+  const tireClash=result.tireClash
   const partial=missing.length>0
   const split=front/total*100
   const count=Object.keys(load).length
@@ -76,27 +77,9 @@ function App(){
   const [state,change]=useState<'loading'|'ready'|'error'>('loading')
   const [details,setDetails]=useState<Rear|null>(null)
   function toggleGear(id:Assembly){
-    const contents={...payload}
-    if(id==='Rear'||id==='Divide'){
-      if(fitted)delete contents[fitted]
-      useRig.setState({fitted:fitted===id?null:id,payload:contents})
-      return
-    }
-    const slot=catalog[id].mount
-    const next={...load}
-    const previous=load[slot]
-    const reposition=slot==='Down tube'&&previous&&previous!==id&&catalog[previous].litres===catalog[id].litres
-    if(previous)delete contents[previous]
-    if(previous===id)delete next[slot]
-    else {
-      next[slot]=id
-      if(reposition){
-        if(payload[previous])contents[id]=payload[previous]
-      }else if(slot==='Down tube')contents[id]=catalog[id].litres*1000
-    }
-    useRig.setState({load:next,payload:contents,
-      ...(slot==='Down tube'&&!reposition?{bottleGrams:undefined}:{}),
-      ...(slot==='Handlebar'?{view:slot,spin:false}:{})})
+    const changes=toggleItem(settings,id)
+    const bar=id!=='Rear'&&id!=='Divide'&&catalog[id].mount==='Handlebar'
+    useRig.setState({...changes,...(bar?{view:'Handlebar',spin:false}:{})})
   }
   useEffect(()=>{
     try {
@@ -194,6 +177,7 @@ function App(){
                 useRig.setState({payload:next})
               })} g
             </label>)}
+            {fitted==='Divide'&&<p>Only enter loose cargo on the rack. Enter each bag’s contents separately.</p>}
             {load['Down tube']&&<p>New bottles start full at 1 g per ml. Edit payload for your actual fill.</p>}
             {load['Down tube']&&<label>Bottle + cage dry mass {gramsInput('Bottle + cage dry mass in grams',bottleGrams,g=>useRig.setState({bottleGrams:g}))} g</label>}
             <h3>Clearance</h3>
@@ -208,9 +192,9 @@ function App(){
         <section className="mounts">
           <GearCatalog rig={settings} ready={ready} toggle={id=>{
             toggleGear(id)
-            const slot=id==='Rear'||id==='Divide'?null:catalog[id].mount
+            const slot=id==='Rear'||id==='Divide'?null:mounts.find(m=>m===catalog[id].mount)??null
             setMount(slot)
-            select(slot??'Drive side')
+            select(slot??(id==='PanLeft'?'Left side':'Drive side'))
           }}/>
           <h2>Attachment points</h2>
           <div className="detailViews">{mounts.map(m=>
@@ -274,7 +258,7 @@ function App(){
                   </div>
                 </div>
                 <button className="install" disabled={!ready} onClick={()=>toggleGear(id)}>
-                  {active?<Minus/>:<Plus/>}{active?'Remove':fitted?'Swap to':'Install'} {label}
+                  {active?<Minus/>:<Plus/>}{active?'Remove':fitted||load.Saddle?'Swap to':'Install'} {label}
                 </button>
               </div>
               <button className="details" aria-expanded={expanded} onClick={()=>setDetails(expanded?null:id)}>
@@ -287,6 +271,17 @@ function App(){
                 <ul>{pack.hardware.map(h=><li key={h}><Check/>{h}</li>)}</ul><a href={pack.url} target="_blank" rel="noreferrer">Tailfin specifications <ArrowUpRight/></a></>}</div>}
             </div>
           })}
+          {rearBags.map(id=>{
+            const item=catalog[id]
+            const active=load[item.mount]===id
+            if(id!=='SeatBag'&&fitted!=='Divide')return null
+            const action=active?'Remove':id==='SeatBag'&&fitted?'Swap to':'Install'
+            return <div key={id} className="choice">
+              <div><h3>{item.name}</h3><p>{item.size} · {item.grams} g estimated</p></div>
+              <button disabled={!ready} aria-label={action+' '+item.name} onClick={()=>toggleGear(id)}>{action}</button>
+            </div>
+          })}
+          <p>{fitted==='Divide'?'Removing or swapping the rack removes its bags and contents.':'Install Divide to add a rack-top bag or panniers.'}</p>
         </section>
         <section className="inspect">
           <h2>Inspect fit</h2>
@@ -294,7 +289,10 @@ function App(){
           {gravel?<p>Fixed seatpost</p>:<><label htmlFor="drop">Dropper travel <output>{drop} mm</output></label>
           <input id="drop" type="range" min="0" max="150" step="5" disabled={!ready} value={drop} onChange={e=>useRig.setState({drop:+e.target.value})}/>
           <div className="scale"><span>Extended</span><span>Lowered</span></div></>}
-          <div className={'note'+(clash?' warning':'')} role="status"><Info/><div><strong>{clash?'Saddle overlaps pack':'Fit unverified'}</strong><p>{clash?'The modeled saddle intersects this load. Raise the post or remove the bag. ':''}Confirm axle thread, post clearance and full suspension travel before riding. The rear wheel is shown at rest.</p></div></div>
+          <div className={'note'+(clash||tireClash?' warning':'')} role="status"><Info/><div>
+            <strong>{tireClash?'Saddle bag overlaps the rear tire':clash?'Saddle overlaps pack':'Fit unverified'}</strong>
+            <p>{clash||tireClash?'Raise the post or remove the bag. ':''}Dynamic clearance unverified. Check axle fit, heel clearance and suspension travel. The rear wheel is shown at rest.</p>
+          </div></div>
         </section>
       </aside>
     </main>

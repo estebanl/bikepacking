@@ -44,11 +44,18 @@ export const pack = {
 }
 
 export const mounts = ['Top tube','Frame','Handlebar','Down tube'] as const
-export type Mount = typeof mounts[number]
+export const rackBags=['RackTop','PanLeft','PanRight'] as const
+export const rearBags=['SeatBag',...rackBags] as const
+type RearBag=typeof rearBags[number]
+export type Mount = typeof mounts[number]|'Saddle'|'Rack top'|'Left rail'|'Right rail'
 export type Item = keyof typeof contacts
 export type Loadout = Partial<Record<Mount, Item>>
 
 export const catalog:Record<Item,{mount:Mount,name:string,size:string,grams:number|null,litres:number,x:number}> = {
+  SeatBag:{mount:'Saddle',name:'Saddle bag',size:'6 L',grams:350,litres:6,x:-368},
+  RackTop:{mount:'Rack top',name:'Rack-top bag',size:'7 L',grams:420,litres:7,x:-469},
+  PanLeft:{mount:'Left rail',name:'Left pannier',size:'9 L',grams:510,litres:9,x:-483},
+  PanRight:{mount:'Right rail',name:'Right pannier',size:'9 L',grams:510,litres:9,x:-483},
   Zip08:{mount:'Top tube',name:'Tailfin Top Tube Bag · Zip',size:'0.8 L',grams:150,litres:0.8,x:259},
   Zip11:{mount:'Top tube',name:'Tailfin Top Tube Bag · Zip',size:'1.1 L',grams:166,litres:1.1,x:248},
   Half:{mount:'Frame',name:'Tailfin Half Frame Bag',size:'2.3 L',grams:248,litres:2.3,x:144},
@@ -65,6 +72,8 @@ export const items = Object.keys(catalog) as Item[]
 
 export type Rear = 'Rear'|'Divide'
 export type Assembly = Item|Rear
+export const isRearBag=(id:Assembly):id is RearBag=>rearBags.some(bag=>bag===id)
+export const requiresDivide=(id:Assembly)=>rackBags.some(bag=>bag===id)
 export const divide = {
   name:'Old Man Mountain Divide', grams:960, litres:0,
   url:'https://oldmanmountain.com/products/divide'
@@ -129,6 +138,7 @@ export function estimate(load:Loadout,fitted:Rear|null,drop:number,payload:Paylo
   const installed:Assembly[]=[]
   for(const [slot,id] of Object.entries(load)){
     if(!items.includes(id)||catalog[id].mount!==slot||!report.contacts[id]) throw Error('Invalid mount')
+    if((requiresDivide(id)&&fitted!=='Divide')||(id==='SeatBag'&&fitted))throw Error('Incompatible rear luggage')
     installed.push(id)
   }
   if(fitted) installed.push(fitted)
@@ -138,8 +148,10 @@ export function estimate(load:Loadout,fitted:Rear|null,drop:number,payload:Paylo
   }
   if(bottleGrams!==undefined && (!Number.isSafeInteger(bottleGrams)||bottleGrams<=0||bottleGrams>99999))
     throw Error('Invalid bottle mass')
-  const rack: {x:number,contacts:string[],overlap:number[]}=divideFit[model]
-  const clash=!!fitted&&(fitted==='Divide'?rack:report).overlap.includes(drop)
+  const rack: {x:number,contacts:string[],overlap:number[],bags:Record<RearBag,number[]>}=divideFit[model]
+  const rackClash=!!fitted&&(fitted==='Divide'?rack:report).overlap.includes(drop)
+  const tireClash=!!load.Saddle&&rack.bags.SeatBag.includes(drop)
+  let clash=rackClash
   const warnings:string[]=[]
   const affected=new Set<Assembly>()
   const missing:Assembly[]=[]
@@ -147,7 +159,13 @@ export function estimate(load:Loadout,fitted:Rear|null,drop:number,payload:Paylo
   let front=baseGrams*frontFraction
   for(const id of installed){
     const part=assemblies[id]
-    const hits:string[]=id==='Divide'?[...rack.contacts,...(clash?['Saddle']:[])]:id==='Rear'?(clash?['Saddle']:[]):report.contacts[id]!
+    const hits:string[]=id==='Divide'?[...rack.contacts]:id==='Rear'?[]:[...report.contacts[id]!]
+    if((id==='Divide'||id==='Rear')&&rackClash)hits.push('Saddle')
+    if(id==='SeatBag'&&tireClash)hits.push('Rear tire')
+    if(isRearBag(id)&&id!=='SeatBag'&&rack.bags[id].includes(drop)){
+      hits.push('Saddle')
+      clash=true
+    }
     const gaps=id===load.Handlebar?clearance(model,id).gaps:undefined
     for(const hit of new Set([...hits,...parts.filter(p=>gaps?.[p]==='interference')])){
       const other=items.find(i=>i===hit)
@@ -163,7 +181,9 @@ export function estimate(load:Loadout,fitted:Rear|null,drop:number,payload:Paylo
     cargo+=contents
     if(id===load['Down tube']) water=part.litres
     else capacity+=part.litres
-    const x=id==='Divide'?rack.x:assemblies[id].x+report.centers[id]!-centers[id]
+    let x=id==='Divide'?rack.x:assemblies[id].x+report.centers[id]!-centers[id]
+    // Blur travel follows SEAT_TUBE_ACTUAL in build_blur.py. Fixed posts have zero drop.
+    if(id==='SeatBag')x+=drop*Math.cos(70.5*Math.PI/180)
     front+=((dry??0)+contents)*(x-geometry.rearX)/geometry.wheelbase
   }
   for(const id of installed){
@@ -172,5 +192,5 @@ export function estimate(load:Loadout,fitted:Rear|null,drop:number,payload:Paylo
     else usable+=assemblies[id].litres
   }
   const total=baseGrams+gear+cargo
-  return {installed,gear,cargo,total,front,rear:total-front,capacity,usable,water,usableWater,missing,affected,warnings,clash}
+  return {installed,gear,cargo,total,front,rear:total-front,capacity,usable,water,usableWater,missing,affected,warnings,clash,tireClash}
 }

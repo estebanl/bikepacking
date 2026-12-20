@@ -221,6 +221,45 @@ for key,(ml,offset) in bottles.items():
 
     bottle_centers[key]=bottom+rail*(115*scale)
 
+# Generic soft luggage. Positive Blender Y is rider left (negative glTF Z).
+sx,sz=SADDLE_K
+dx,dz=divide_deck
+rear_centers={'SeatBag':Vector((sx-195,0,sz-83)), 'RackTop':Vector((dx,0,dz+90))}
+begin('SeatBag')
+detail('Tapered shell',p_tube([(sx-x,0,sz+h,a,b) for x,h,a,b in
+    [(20,-55,28,30),(75,-83,67,53),(180,-93,85,71),(305,-66,84,79),(365,-43,32,72)]],exp=3),fabric)
+detail('Seat roll',tube([(sx-362,y,sz-38) for y in (-79,79)],12,15),binding)
+for sign in (-1,1):
+    detail('Rail loop',tube([(sx-x,sign*y,sz+h) for x,y,h in
+        [(105,50,-65),(62,27,22),(47,22,7),(57,46,-84)]],3,8),webbing)
+    detail('Side cinch',tube([(sx-x,sign*y,sz+h) for x,y,h in
+        [(52,40,-62),(176,72,-90),(300,80,-65),(364,72,-40)]],2,9),webbing)
+    detail('Seat buckle',block((sx-255,sign*80,sz-76),26,8,22),amber)
+
+begin('RackTop')
+detail('Deck bag',p_tube([(dx,0,dz+h,a,b) for h,a,b in
+    [(2,118,64),(18,139,79),(126,150,85),(161,139,64),(178,131,12)]],ref=(0,1,0),exp=4),fabric)
+detail('Deck roll',tube([(dx-142,0,dz+178),(dx+142,0,dz+178)],12,14),binding)
+for sign in (-1,1):
+    detail('Deck strap',tube([(dx+sign*84,y,dz+h) for y,h in
+        [(-46,-8),(-80,23),(-84,124),(0,190),(84,124),(80,23),(46,-8)]],2,9,ref=(1,0,0)),webbing)
+    detail('Deck buckle',block((dx+sign*84,-86,dz+89),23,9,29),amber)
+
+for key,sign in [('PanLeft',1),('PanRight',-1)]:
+    begin(key)
+    cx,cy=dx-14,sign*179
+    rear_centers[key]=Vector((cx,cy,dz-165))
+    detail('Pannier body',p_tube([(cx,cy,dz+h,a,b) for h,a,b in
+        [(-325,89,53),(-300,104,65),(-114,130,70),(-51,126,68),(-18,112,15)]],exp=3.6),fabric)
+    detail('Pannier roll',tube([(cx-124,cy,dz-18),(cx+124,cy,dz-18)],12,14),binding)
+    for offset in (-65,65):
+        detail('Rail hook',tube([(cx+offset,sign*y,dz+h) for y,h in
+            [(66,-63),(70,-45),(84,-46),(115,-86)]],4,10,ref=(1,0,0)),alloy)
+        detail('Compression strap',tube([(cx+offset,sign*y,dz+h) for y,h in
+            [(179,-12),(241,-48),(249,-120),(240,-280),(210,-319)]],2,8,ref=(1,0,0)),webbing)
+        detail('Latch buckle',block((cx+offset,sign*250,dz-103),23,10,30),amber)
+    detail('Reflector',block((cx,sign*248,dz-201),77,4,12),silver)
+
 bpy.context.view_layer.update()
 targets = {'Shock':list(C_SUS.objects), 'Fork':list(C_FORK.objects),
            'Brake hose':[o for o in scene.objects if o.name.startswith('Brake hose')],
@@ -230,10 +269,17 @@ if not solo:
     targets['Latch']=[bpy.data.objects['Glovebox Latch']]
 checks = {key:[tree(o) for o in objs if o.type=='MESH'] for key,objs in targets.items()}
 contacts = {}
+rear_hits = {}
 for key,obj in items.items():
     meshes = {child.name:tree(child) for child in obj.children if child.type=='MESH'}
     contacts[key]=[]
+    if key in rear_centers:
+        # The seat bag moves with the saddle. Move the tire oppositely for the same relative test.
+        rear_hits[key]=(travel_hits(meshes,['Rear '+tire_label],1) if key=='SeatBag'
+                        else travel_hits(meshes,saddle_parts))
     for name,other in checks.items():
+        if name=='SeatBag' or (key=='SeatBag' and name=='Rear tire'):
+            continue
         if key in ('Pack9','PackQR') and name in ('Roll','Pack9'):
             continue
         if (key in bottles and name in bottles) or (key=='Compact' and name=='Half'):
@@ -256,7 +302,7 @@ export('gear',list(gear.objects))
 centers = {'Rear': round(nose-215),'Roll': round(BAR_C[0]+123),
            'Compact': round(top(100,0,-80).x),'Half':round(top(62,0,-82).x),
            'Zip08':round(top(zip_end-112,0,53).x),'Zip11':round(top(zip_end-124.5,0,55).x)}
-centers.update({key:round(point.x) for key,point in bottle_centers.items()})
+centers.update({key:round(point.x) for key,point in {**bottle_centers,**rear_centers}.items()})
 if gravel:
     del centers['Roll']
 if 'Pack9' in items:
@@ -268,13 +314,13 @@ if model=='blur-m':
     scene.render.image_settings.file_format='WEBP'
     previews={'Pack9':Vector((BAR_C[0]+115,0,BAR_C[1]-35)),
               'PackQR':Vector((BAR_C[0]+132,0,BAR_C[1]-35)),
-              'Compact':top(100,0,-80),**bottle_centers}
+              'Compact':top(100,0,-80),**bottle_centers,**rear_centers}
     for key,point in previews.items():
         for obj in scene.objects:
             if obj.type=='MESH':
                 obj.hide_render=obj.parent!=items[key]
         target=(point+Vector((0,0,BB_HEIGHT)))*S
-        cam_side.data.ortho_scale=.49 if key.startswith("Pack") else .31
+        cam_side.data.ortho_scale=.49 if key.startswith("Pack") or key in rear_centers else .31
         cam_side.location=target+Vector((1.5,-.9,.55) if key.startswith("Pack") else (.4,-1.6,.25))
         aim(cam_side,target)
         scene.render.filepath=str(ROOT.parent/'public'/(key+'.webp'))

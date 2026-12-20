@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {serialize,deserialize,link,readURL} from '../src/rigFile.ts'
+import {serialize,deserialize,link,readURL,toggleItem,changeBike} from '../src/rigFile.ts'
 import {estimate} from '../src/catalog.ts'
 
 const base=new URL('https://estebanl.github.io/bikepacking/configurator/?pack&view=Rear')
@@ -57,4 +57,49 @@ test('Divide payload and rear identifier survive shared links',()=>{
   assert.deepEqual(readURL(new URL(link(rig,base))),rig)
   assert.throws(()=>deserialize(serialize({...full,fitted:'Divide'})))
   assert.equal(readURL(new URL('?divide',base)).fitted,'Divide')
+})
+
+test('Divide bags restore side-specific contents and leave with the rack',()=>{
+  const legacy=readURL(new URL('?divide',base))
+  assert.deepEqual(legacy.load,{})
+  const rig={...legacy,load:{'Rack top':'RackTop','Left rail':'PanLeft','Right rail':'PanRight',Frame:'Compact'},
+    payload:{Divide:80,RackTop:250,PanLeft:500,PanRight:320,Compact:100}}
+  assert.deepEqual(readURL(new URL(link(rig,base))),rig)
+  const r=estimate(rig.load,rig.fitted,0,rig.payload)
+  assert.equal(r.gear,960+420+510*2+140)
+  assert.equal(r.cargo,1250)
+  assert.equal(r.capacity,26)
+  assert.equal(r.usable,25)
+  const one=toggleItem(rig,'PanLeft')
+  assert.deepEqual(one.payload,{Divide:80,RackTop:250,PanRight:320,Compact:100})
+  assert.equal(one.load['Right rail'],'PanRight')
+  for(const id of ['Rear','Divide','SeatBag']){
+    const next=toggleItem(rig,id)
+    assert.deepEqual(next.payload,{Compact:100})
+    assert.deepEqual(next.load,id==='SeatBag'?{Frame:'Compact',Saddle:id}:{Frame:'Compact'})
+    assert.equal(next.fitted,id==='Rear'?'Rear':null)
+  }
+  for(const fitted of [null,'Rear'])assert.throws(()=>deserialize(serialize({...rig,fitted})))
+  for(const load of [{'Left rail':'PanRight'},{Saddle:'SeatBag'}])
+    assert.throws(()=>deserialize(serialize({...legacy,load})))
+})
+
+test('seat bag follows sampled tire overlap and resets travel on fixed posts',()=>{
+  const rig={load:{Saddle:'SeatBag'},payload:{SeatBag:600},drop:150,fitted:null}
+  for(const [model,threshold] of [['blur-s',90],['blur-m',90],['blur-l',125],['blur-xl',Infinity]]){
+    let previous=0
+    for(let drop=0;drop<=150;drop+=5){
+      const r=estimate(rig.load,null,drop,rig.payload,undefined,model)
+      assert.equal(r.usable,drop>=threshold?0:6)
+      assert.equal(r.warnings.includes('Saddle bag × Rear tire'),drop>=threshold)
+      assert.equal(r.gear+r.cargo,950)
+      assert.ok(r.front>previous)
+      previous=r.front
+    }
+  }
+  const fixed={...rig,...changeBike(rig,'solo-xs')}
+  assert.equal(fixed.drop,0)
+  assert.deepEqual(deserialize(serialize(fixed)).payload,rig.payload)
+  assert.throws(()=>deserialize(serialize({...fixed,drop:5})))
+  assert.deepEqual(toggleItem(rig,'Divide').payload,{})
 })

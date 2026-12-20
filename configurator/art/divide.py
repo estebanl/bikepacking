@@ -5,8 +5,7 @@ black = material('Satin powder coat', (.024,.027,.029), metallic=.38, roughness=
 def piece(name, mesh, mat=black):
     return add(name,mesh,mat,rack)
 
-z = rz + WHEEL_R + 35
-x = rx - 36
+x,z = divide_deck
 piece('Divide axle',p_ydisc(RAX,-124,108,6),M_STEEL)
 # A flat deck with symmetric lash slots and tubular perimeter.
 piece('Deck',block((x,0,z),266,56,3))
@@ -55,9 +54,8 @@ for obj in scene.objects:
             print('Divide contact',obj.name,hits)
             contacts.append(obj.name)
 assert 'Rear '+tire_label not in contacts
-travel=[mm for mm in range(0,1 if gravel else 151,5) if any(
-    collisions(name,meshes,Vector(v3(ST_UP))*(-mm*S)) for name in ['Saddle','Saddle Rails','Saddle Clamp'])]
-(WORK/'divide.json').write_text(json.dumps(dict(x=round(x),contacts=contacts,overlap=travel)))
+travel=travel_hits(meshes,saddle_parts)
+(WORK/'divide.json').write_text(json.dumps(dict(x=round(x),contacts=contacts,overlap=travel,bags=rear_hits)))
 export('divide',list(rack.objects))
 if model=='blur-m':
     for obj in scene.objects:

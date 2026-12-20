@@ -190,11 +190,12 @@ for name in ['Rear '+tire_label,'Derailleur','Cage washers','Cage sockets','Seat
 assert not collisions('Rear '+tire_label,shapes)
 assert not collisions('Front '+tire_label,shapes)
 assert not any(name.startswith('Dropout') for name in collisions('Derailleur',shapes))
-overlap = []
-for mm in range(0,1 if gravel else 151,5):
-    shift = Vector(v3(ST_UP))*(-mm*S)
-    if any(collisions(name,shapes,shift) for name in ['Saddle','Saddle Rails','Saddle Clamp']):
-        overlap.append(mm)
+def travel_hits(meshes,targets,direction=-1):
+    return [mm for mm in range(0,1 if gravel else 151,5) if any(
+        collisions(name,meshes,Vector(v3(ST_UP))*(direction*mm*S)) for name in targets)]
+
+saddle_parts=['Saddle','Saddle Rails','Saddle Clamp']
+overlap=travel_hits(shapes,saddle_parts)
 print('Saddle contact at',overlap)
 (reports/'overlap.json').write_text(json.dumps(overlap)+'\n')
 
@@ -214,6 +215,7 @@ if model=='blur-m':
     scene.render.filepath=str(ROOT.parent/'public'/'pack.png')
     bpy.ops.render.render(write_still=True)
 
-runpy.run_path(str(ROOT / 'gear.py'), init_globals=globals())
+divide_deck=(rx-36,rz+WHEEL_R+35)
+rear_hits=runpy.run_path(str(ROOT / 'gear.py'), init_globals=globals())['rear_hits']
 
 runpy.run_path(str(ROOT / 'divide.py'), init_globals=globals())
