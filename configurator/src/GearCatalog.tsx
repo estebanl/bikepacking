@@ -5,13 +5,16 @@ import {GearRequest} from './GearRequest'
 import type {Rig} from './rigFile'
 
 const zip={category:'Bags',variant:'Strap mount',url:'https://www.tailfin.cc/ca/product/top-tube-cockpit/top-tube-bag/'}
+const bottle={category:'Hydration',variant:'Generic · Standard cage position',url:null}
+const raised={...bottle,variant:'Generic · Raised cage position'}
 const details={
   Zip08:zip, Zip11:zip,
   Half:{category:'Bags',variant:'With straps',url:'https://www.tailfin.cc/ca/product/frame-bags/half-frame-bag/'},
   Roll:{category:'Bags',variant:'Small · 448 mm',url:'https://www.tailfin.cc/ca/product/bar-systems/bar-cage/'},
   Pack9:{category:'Bags',variant:'Straps and spacers · 400 mm',url:'https://downloads.ortlieb.com/datasheet/en/handlebar_pack.pdf'},
   PackQR:{category:'Bags',variant:'Bar-Lock · 320 mm',url:'https://downloads.ortlieb.com/datasheet/en/handlebar_pack_qr.pdf'},
-  Bottle:{category:'Hydration',variant:'Generic model',url:null},
+  Compact:{category:'Bags',variant:'Generic · Estimated dry mass',url:null},
+  Bottle:bottle, Short:bottle, Raised:raised, ShortRaised:raised,
   Rear:{category:'Bags',variant:pack.currentName+' · '+pack.variant,url:pack.url},
   Divide:{category:'Racks',variant:'Axle Fit Kit · Bags sold separately',url:divide.url}
 }
@@ -31,7 +34,7 @@ export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:bo
     const {category,variant}=details[id]
     const {name,litres}=assemblies[id]
     const mount=id==='Rear'||id==='Divide'?'Rear':catalog[id].mount
-    const terms=[name,variant,volume(litres),id==='Bottle'?catalog.Bottle.size:''].join(' ').toLowerCase()
+    const terms=[name,variant,volume(litres),id==='Rear'||id==='Divide'?'':catalog[id].size].join(' ').toLowerCase()
     return filters.search.toLowerCase().trim().split(/\s+/).every(word=>terms.includes(word))
       && (!filters.category||category===filters.category)
       && (!filters.mount||mount===filters.mount)

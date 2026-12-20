@@ -50,6 +50,13 @@ for(const model of models)test(model+' exported chassis, mounting points, travel
     near(node(pack,'Socket'+key).getWorldPosition(new Vector3()).distanceTo(rig.mount(key))*1000,0)
   }
   assert.deepEqual(gear.children.map(o=>o.name).sort(),Object.keys(fit[model].contacts).sort())
+  const valve=id=>center(node(gear,id).children.find(c=>c.name.startsWith('Valve')))
+  for(const [standard,raised] of [['Bottle','Raised'],['Short','ShortRaised']]){
+    const shift=valve(raised).sub(valve(standard))
+    near(shift.length()*1000,35)
+    near(shift.x*1000,fit[model].centers[raised]-fit[model].centers[standard],1)
+  }
+  near(valve('Bottle').distanceTo(valve('Short'))*1000,58.3,.5)
   const roll=gear.getObjectByName('Roll')
   const barRig={model,load:{Handlebar:'Roll'},payload:{Roll:250},drop:0,fitted:null}
   if(gravel){
@@ -155,4 +162,28 @@ test('hood obstruction, packing allowance and narrower roll surface gaps are dis
   assert.equal(clearance('solo-l','PackQR').gaps.Hoods,58)
   assert.equal(clearance('blur-m','PackQR').gaps.Grips,143)
   assert.equal(clearance('missing','PackQR').gaps,undefined)
+})
+
+test('frame bag and bottle checks follow size, cage position and installed gear',()=>{
+  const setup=(model,Frame,bottle,ml)=>estimate({Frame,'Down tube':bottle},null,0,{[bottle]:ml},120,model)
+  const small=setup('blur-s','Half','Bottle',750)
+  assert.ok(small.warnings.includes('Bottle + cage × Tailfin Half Frame Bag'))
+  assert.deepEqual([small.capacity,small.usable,small.water,small.usableWater],[2.3,0,.75,0])
+  const short=setup('blur-s','Half','Short',500)
+  assert.deepEqual(short.warnings.filter(w=>w.startsWith('Bottle')),['Bottle + cage × Latch'])
+  assert.equal(small.total-short.total,250)
+  const standard=setup('blur-m','Half','Bottle',750)
+  const raised=setup('blur-m','Half','Raised',750)
+  assert.deepEqual(standard.warnings.filter(w=>w.startsWith('Bottle')),['Bottle + cage × Latch'])
+  assert.ok(raised.warnings.includes('Bottle + cage × Shock'))
+  assert.ok(raised.warnings.includes('Bottle + cage × Tailfin Half Frame Bag'))
+  assert.equal(raised.total,standard.total)
+  assert.ok(raised.front>standard.front)
+  const xs=setup('solo-xs','Half','ShortRaised',500)
+  assert.deepEqual(xs.warnings,['Half Frame Bag × Frame'])
+  assert.deepEqual([xs.usable,xs.usableWater],[0,.5])
+  const compact=setup('solo-xs','Compact','ShortRaised',500)
+  assert.deepEqual(compact.warnings,[])
+  assert.deepEqual([compact.capacity,compact.usable,compact.water,compact.usableWater],[1,1,.5,.5])
+  assert.equal(compact.total,bikes['solo-xs'].grams+140+120+500)
 })

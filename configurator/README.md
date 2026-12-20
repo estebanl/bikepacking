@@ -2,7 +2,7 @@
 
 [Open the configurator](https://estebanl.github.io/bikepacking/configurator/) · [See the fitted AeroPack](https://estebanl.github.io/bikepacking/configurator/?pack&view=Drive%20side) · [Epic #15](https://github.com/estebanl/bikepacking/issues/15)
 
-Choose **Browse gear** above Attachment points to search the nine modeled variants. Filters combine and stay active when you switch bikes. Capacity includes pockets and water. Choose **No storage** for the bare rack. The generic bottle has no manufacturer listing or known dry weight. The thumbnail renders use the Blur M models.
+Choose **Browse gear** above Attachment points to search the 13 modeled variants. Filters combine and stay active when you switch bikes. The capacity filter matches bag volume including pockets or bottle volume. Choose **No storage** for the bare rack. The generic bottle has no manufacturer listing or known dry weight. The thumbnail renders use the Blur M models.
 
 A missing model prevents installation on the selected bike. A modeled overlap still allows preview and excludes the affected volume from the usable estimate. Neither status establishes physical fit. Run `npm run review -- -g "searchable gear"` after building to check both screen sizes.
 
@@ -91,6 +91,16 @@ The selection follows [catalog research #5](https://github.com/estebanl/bikepack
 
 The half bag crosses the shock and frame. The bar carrier intersects a brake hose. The proposed upper cage boss intersects the Glovebox latch. Moving the bottle up 36 mm in an earlier trial brought the cap into the shock. No fork or front tire intersection was found at rest. Mesh surface tests can miss fully enclosed parts and do not simulate steering, suspension travel, cable movement, bottle removal or fabric deformation. The model cannot confirm physical fit.
 
+## Frame bags and hydration
+
+[Desktop preview](review/desktop-hydration.jpg) · [Mobile preview](review/mobile-hydration.jpg)
+
+Under **Frame**, compare the 2.3 L half bag with a generic 1 L bag modeled at 225 × 56 × 79 mm. Its capacity and 140 g dry mass are estimates. Under **Down tube**, choose a 500 ml (170 mm) or 750 ml (230 mm) bottle. The raised cage shifts the bottle and cradle 35 mm along the down tube while keeping the same mounting holes. Dimensions and mounting positions are illustrative.
+
+On Blur S, the standard 750 ml bottle intersects the half bag. Switching to 500 ml clears that contact, but the cage still touches the latch and the bag meets the shock and frame. On Solo XS, the half bag touches the frame while the compact bag clears it and both bottle sizes. Bottle removal is untested even when the installed model shows no overlap.
+
+Installing a bottle or changing capacity starts with a full bottle at 1 g per ml and clears any previous dry mass. Moving the same size between cage positions keeps both entries. Saved rigs and the legacy `?gear` preview retain their original payloads. Run `npm run review -- -g "frame bags and hydration"` after building to verify both layouts.
+
 ## Phase 4 load estimates
 
 Expand the total under the bike name. Enter contents in whole grams per assembly. Removing or replacing an assembly clears its contents. The generic bottle and cage have no published dry mass. Enter a measured value to include them. Until then, the known subtotal and both axle estimates omit their dry mass and still count their contents.
@@ -108,13 +118,15 @@ The [Santa Cruz specification](https://www.santacruzbicycles.com/en-ca/collectio
 | Bar Cage and small bag | 499 | 615 |
 | ORTLIEB 9 L with straps and spacers | 375 | 607 |
 | ORTLIEB QR 11 L with Bar-Lock | 530 | 624 |
-| Bottle and cage | User measurement | 136 |
+| Compact frame bag | 140 estimated | 189 |
+| 750 ml bottle and cage, standard / raised | User measurement | 136 / 153 |
+| 500 ml bottle and cage, standard / raised | User measurement | 122 / 138 |
 
 The size M axle coordinates use the 435 mm rear center, 38.5 mm bottom bracket drop and 1178 mm wheelbase. The bare bike is assumed to carry 45% of its mass at the front on level ground. Each installed mass, including contents, contributes its mass multiplied by horizontal distance from the rear axle divided by wheelbase to the front load. Rear load is the difference from the total. Calculations use unrounded moments. Displayed loads sum to the nearest gram. No rider, braking, suspension motion or changes in bike center of mass from lowering the seat are included.
 
-The usable estimate counts nominal litres including water and pockets only for items without detected intersections. All installed mass still contributes to both loads. Both tire meshes are checked at rest. The saddle sweep samples 0–150 mm every 5 mm. Unknown clearances, weight ratings, steering, bottle removal and packing shape require independent verification.
+Usable storage includes pockets. Usable water capacity is reported separately in ml. Both estimates exclude assemblies with detected intersections. All installed mass still contributes to both loads. Both tire meshes are checked at rest. The saddle sweep samples 0–150 mm every 5 mm. Unknown clearances, weight ratings, steering, bottle removal and packing shape require independent verification.
 
-The screenshots use 120 g for the bottle and cage, 750 g of water and 2000 g in the rear pack as test inputs. The 16.336 kg total splits into 10.071 kg rear and 6.265 kg front. Of 32.85 L nominal, 21.8 L remain after excluding the three assemblies with detected interference.
+The screenshots use 120 g for the bottle and cage, 750 g of water and 2000 g in the rear pack as test inputs. The 16.336 kg total splits into 10.071 kg rear and 6.265 kg front. Of 32.1 L nominal storage, 21.8 L remain after excluding the two bags with detected interference. The latch conflict excludes all 750 ml of water capacity.
 
 ## Phase 5 saved rigs and links
 

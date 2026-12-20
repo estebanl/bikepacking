@@ -85,10 +85,18 @@ function App(){
     const slot=catalog[id].mount
     const next={...load}
     const previous=load[slot]
+    const reposition=slot==='Down tube'&&previous&&previous!==id&&catalog[previous].litres===catalog[id].litres
     if(previous)delete contents[previous]
     if(previous===id)delete next[slot]
-    else next[slot]=id
-    useRig.setState({load:next,payload:contents,...(slot==='Handlebar'?{view:slot,spin:false}:{})})
+    else {
+      next[slot]=id
+      if(reposition){
+        if(payload[previous])contents[id]=payload[previous]
+      }else if(slot==='Down tube')contents[id]=catalog[id].litres*1000
+    }
+    useRig.setState({load:next,payload:contents,
+      ...(slot==='Down tube'&&!reposition?{bottleGrams:undefined}:{}),
+      ...(slot==='Handlebar'?{view:slot,spin:false}:{})})
   }
   useEffect(()=>{
     try {
@@ -161,7 +169,7 @@ function App(){
           <details>
             <summary>
               <span>{partial?'Known subtotal':'Estimated total'} <b>{kg(total)}</b></span>
-              <span>{+result.usable.toFixed(2)} L usable est. <ChevronDown/></span>
+              <span>{+result.usable.toFixed(2)} L usable storage <ChevronDown/></span>
             </summary>
             <div className="balance">
               <div><span>Rear {kg(total-Math.round(front))}</span><span>Front {kg(front)}</span></div>
@@ -172,7 +180,8 @@ function App(){
               <dt>Base bike</dt><dd>{kg(bike.grams)}</dd>
               <dt>Installed gear{partial?' (known)':''}</dt><dd>{kg(result.gear)}</dd>
               <dt>Payload</dt><dd>{kg(result.cargo)}</dd>
-              <dt>Nominal capacity</dt><dd>{+result.capacity.toFixed(2)} L</dd>
+              <dt>Nominal storage</dt><dd>{+result.capacity.toFixed(2)} L</dd>
+              {result.water>0&&<><dt>Water capacity</dt><dd>{result.water*1000} ml</dd></>}
             </dl>
             <h3>Payload by item</h3>
             {!installed.length&&<p>Install gear to add contents.</p>}
@@ -185,13 +194,15 @@ function App(){
                 useRig.setState({payload:next})
               })} g
             </label>)}
+            {load['Down tube']&&<p>New bottles start full at 1 g per ml. Edit payload for your actual fill.</p>}
             {load['Down tube']&&<label>Bottle + cage dry mass {gramsInput('Bottle + cage dry mass in grams',bottleGrams,g=>useRig.setState({bottleGrams:g}))} g</label>}
             <h3>Clearance</h3>
             {warnings.map(w=><p className="hit" key={w}>{w}</p>)}
             <p>{installed.length&&(!load.Handlebar||typeof gaps?.['Front tire']==='number')&&!warnings.some(w=>w.includes('tire'))?'No tire overlap detected at rest. ':''}Suspension travel and bottle removal clearance unknown. Usable volume excludes items with detected overlap. Fit remains unverified.</p>
             <h3>Assumptions</h3>
-            <p>Level ground, 45% of the bare bike mass on the front wheel. Contents sit at each assembly’s estimated center. Hardware is counted once per assembly. {fitted?'Replacement axle and adapter mass differences are unknown and omitted. ':''}Volume includes pockets and water. No load limits are inferred.</p>
+            <p>Level ground, 45% of the bare bike mass on the front wheel. Contents sit at each assembly’s estimated center. Hardware is counted once per assembly. {fitted?'Replacement axle and adapter mass differences are unknown and omitted. ':''}Storage includes pockets. Water is counted separately. No load limits are inferred.</p>
           </details>
+          {result.water>0&&<p>{result.usableWater*1000} of {result.water*1000} ml usable water · Removal clearance untested</p>}
           {partial&&<p className="hit">Bottle and cage dry mass missing. Totals and axle estimates are partial.</p>}
         </section>
         <section className="mounts">
@@ -215,7 +226,7 @@ function App(){
               return <div className="choice" key={i}>
                 <div>
                   <h3>{item.name}</h3>
-                  <p>{item.size}{reason&&' · Unavailable'}</p>
+                  <p>{item.size}{i==='Compact'&&' · '+item.grams+' g estimated'}{reason&&' · Unavailable'}</p>
                   {reason&&<p>{reason}</p>}
                 </div>
                 {!reason&&
@@ -223,6 +234,7 @@ function App(){
               </div>
             })}
           </div>}
+          {mount==='Down tube'&&<p>Installing a bottle adds its full water weight. Check cage mounts and removal clearance on your bike.</p>}
           {((mount==='Handlebar'&&hoodWidth)||load.Handlebar)&&<section className="clearance" aria-label="Handlebar clearance">
             <h3>Handlebar clearance{load.Handlebar&&' · '+catalog[load.Handlebar].size}</h3>
             {hoodWidth&&!load.Handlebar&&<button disabled={!ready} aria-pressed={view==='Hoods'} onClick={()=>select('Hoods')}>

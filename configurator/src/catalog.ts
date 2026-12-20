@@ -52,10 +52,14 @@ export const catalog:Record<Item,{mount:Mount,name:string,size:string,grams:numb
   Zip08:{mount:'Top tube',name:'Tailfin Top Tube Bag · Zip',size:'0.8 L',grams:150,litres:0.8,x:259},
   Zip11:{mount:'Top tube',name:'Tailfin Top Tube Bag · Zip',size:'1.1 L',grams:166,litres:1.1,x:248},
   Half:{mount:'Frame',name:'Tailfin Half Frame Bag',size:'2.3 L',grams:248,litres:2.3,x:144},
+  Compact:{mount:'Frame',name:'Compact Frame Bag',size:'1 L',grams:140,litres:1,x:189},
   Roll:{mount:'Handlebar',name:'Tailfin Bar Cage + Dry Bag',size:'8 L',grams:499,litres:8,x:615},
   Pack9:{mount:'Handlebar',name:'ORTLIEB Handlebar-Pack',size:'9 L',grams:375,litres:9,x:607},
   PackQR:{mount:'Handlebar',name:'ORTLIEB Handlebar-Pack QR',size:'11 L',grams:530,litres:11,x:624},
-  Bottle:{mount:'Down tube',name:'Bottle + cage',size:'750 ml',grams:null,litres:0.75,x:136}
+  Bottle:{mount:'Down tube',name:'Bottle + cage',size:'750 ml',grams:null,litres:0.75,x:136},
+  Short:{mount:'Down tube',name:'Bottle + cage',size:'500 ml',grams:null,litres:0.5,x:122},
+  Raised:{mount:'Down tube',name:'Bottle + cage',size:'750 ml · raised 35 mm',grams:null,litres:0.75,x:153},
+  ShortRaised:{mount:'Down tube',name:'Bottle + cage',size:'500 ml · raised 35 mm',grams:null,litres:0.5,x:138}
 }
 export const items = Object.keys(catalog) as Item[]
 
@@ -139,7 +143,7 @@ export function estimate(load:Loadout,fitted:Rear|null,drop:number,payload:Paylo
   const warnings:string[]=[]
   const affected=new Set<Assembly>()
   const missing:Assembly[]=[]
-  let gear=0,cargo=0,capacity=0,usable=0
+  let gear=0,cargo=0,capacity=0,usable=0,water=0,usableWater=0
   let front=baseGrams*frontFraction
   for(const id of installed){
     const part=assemblies[id]
@@ -157,11 +161,16 @@ export function estimate(load:Loadout,fitted:Rear|null,drop:number,payload:Paylo
     const contents=payload[id]??0
     gear+=dry??0
     cargo+=contents
-    capacity+=part.litres
+    if(id===load['Down tube']) water=part.litres
+    else capacity+=part.litres
     const x=id==='Divide'?rack.x:assemblies[id].x+report.centers[id]!-centers[id]
     front+=((dry??0)+contents)*(x-geometry.rearX)/geometry.wheelbase
   }
-  for(const id of installed) if(!affected.has(id)) usable+=assemblies[id].litres
+  for(const id of installed){
+    if(affected.has(id))continue
+    if(id===load['Down tube']) usableWater=water
+    else usable+=assemblies[id].litres
+  }
   const total=baseGrams+gear+cargo
-  return {installed,gear,cargo,total,front,rear:total-front,capacity,usable,missing,affected,warnings,clash}
+  return {installed,gear,cargo,total,front,rear:total-front,capacity,usable,water,usableWater,missing,affected,warnings,clash}
 }

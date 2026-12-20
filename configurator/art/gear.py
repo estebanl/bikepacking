@@ -52,7 +52,7 @@ def strap(s, sign):
     detail('Keeper',p_box(points[24]-side*3.5,axis*11,side*3,up*5),binding)
 
 
-def bag(rows, sign):
+def bag(rows, sign, branded=True):
     # Sweep rounded sections in planes normal to the straight upper edge.
     verts, faces = [], []
     for i,(s,w,h,base) in enumerate(catmull(rows,5)):
@@ -70,6 +70,8 @@ def bag(rows, sign):
     for face in (-1,1):
         seam=[top(s,face*w*.92,base+sign*h*.84) for s,w,h,base in rows]
         detail('Edge binding',tube(seam,1.2,1.4),binding)
+        if not branded:
+            continue
         s,w,h,base=rows[-4]
         def project(u,v,d):
             start=top(s-face*u,face*60,base+sign*h*.58+v)
@@ -91,6 +93,19 @@ for f in (-1,1):
     detail('Zip tape',tube(track,5,1.3),pocket)
     detail('Coil',tube(track,.8,1.6),alloy)
     detail('Pull cord',tube([track[-2],track[-2]+side*f*4-up*9,track[-2]-axis*10-up*24+side*f*5],1.8,2),M_BLACK)
+
+begin('Compact')
+for s in (21,165):
+    strap(s,-1)
+    pad=surface(top(s,0,-15),-up)-up*4
+    detail('Mount tab',tube([pad,top(s,0,-55)],10,12,ref=axis),webbing)
+bag([(-12,19,28,-42),(0,26,57,-42),(36,28,77,-43),(135,28,79,-46),
+     (178,27,71,-48),(209,25,42,-49),(213,19,24,-49)],-1,branded=False)
+for f in (-1,1):
+    track=[top(s,f*w,h) for s,w,h in [(6,27,-63),(44,29,-65),(136,29,-68),(184,27,-70)]]
+    detail('Zip tape',tube(track,5,1.3),pocket)
+    detail('Coil',tube(track,.8,1.6),alloy)
+    detail('Pull cord',tube([track[-1],track[-1]+side*f*5-up*17],2,2),M_BLACK)
 
 # Leave room for the headset on the shorter Solo top tubes.
 zip_end = (REACH-65)/axis.x-55 if solo else 330
@@ -176,27 +191,35 @@ for f in (-1,1):
     detail('QR buckle',block((cx+82,f*92,cz+35),12,23,24),M_BLACK)
 print_mark('QR print','ORTLIEB',85,14,lambda u,v,d:(cx+91+d,u,cz+4+v),silver)
 
-begin('Bottle')
 rail = Vector(v3(bike['_gd']))
 normal = Vector(v3(bike['_gn']))
 datum = rail*165 if gravel else Vector((205,0,160))-rail*36
 feet = [surface(datum+rail*s,normal) for s in (0,64)]
-bottom = feet[0]-rail*54+normal*49
-for foot in feet:
-    detail('Cage boss',p_cyl(foot,foot+normal*11,6),alloy)
-    detail('Socket cap',p_cyl(foot+normal*10,foot+normal*12,4,seg=6),M_STEEL)
-detail('Spine',tube([bottom-normal*40+rail*s for s in (0,155)],3,11),M_BLACK)
-detail('Heel',tube([bottom-normal*40,bottom-rail*4-normal*31,bottom-rail*4+normal*18],3,10),M_BLACK)
-for f in (-1,1):
-    detail('Retention arm',tube([bottom+rail*h+normal*d+side*y*f for h,d,y in
-          [(22,-40,6),(35,-29,28),(60,-4,40),(79,26,30),(95,39,10),(115,32,23),
-           (132,5,40),(142,-26,31),(148,-39,5)]],3,4,ref=rail),alloy)
 white=material('Frosted polymer',(.63,.67,.62),roughness=.42)
-detail('750 ml',p_rev(bottom,rail,[(0,32),(2,36),(6,37),(137,37),(143,36),(149,31),
-       (155,30),(161,32),(168,37),(184,37),(193,32),(199,29)]),white)
-detail('Twist cap',p_rev(bottom,rail,[(196,31),(197,34),(211,34),(215,29),(218,12)]),M_BLACK)
-detail('Safety ring',p_rev(bottom,rail,[(196,33),(199,35)]),amber)
-detail('Valve',p_rev(bottom,rail,[(217,9),(226,9),(227,12),(230,11)]),M_RUBBER)
+bottles={'Bottle':(750,0),'Short':(500,0),'Raised':(750,35),'ShortRaised':(500,35)}
+bottle_centers={}
+for key,(ml,offset) in bottles.items():
+    begin(key)
+    scale=1 if ml==750 else 170/230
+    def profile(rows):
+        return p_rev(bottom,rail,[(h*scale,r) for h,r in rows])
+    bottom = feet[0]-rail*(54-offset)+normal*49
+    for foot in feet:
+        detail('Cage boss',p_cyl(foot,foot+normal*11,6),alloy)
+        detail('Socket cap',p_cyl(foot+normal*10,foot+normal*12,4,seg=6),M_STEEL)
+    detail('Spine',tube([bottom-normal*40+rail*s for s in (0,max(125,155*scale))],3,11),M_BLACK)
+    detail('Heel',tube([bottom-normal*40,bottom-rail*4-normal*31,bottom-rail*4+normal*18],3,10),M_BLACK)
+    for f in (-1,1):
+        detail('Retention arm',tube([bottom+rail*(h*scale)+normal*d+side*y*f for h,d,y in
+              [(22,-40,6),(35,-29,28),(60,-4,40),(79,26,30),(95,39,10),(115,32,23),
+               (132,5,40),(142,-26,31),(148,-39,5)]],3,4,ref=rail),alloy)
+    detail(str(ml)+' ml',profile([(0,32),(2,36),(6,37),(137,37),(143,36),(149,31),
+           (155,30),(161,32),(168,37),(184,37),(193,32),(199,29)]),white)
+    detail('Twist cap',profile([(196,31),(197,34),(211,34),(215,29),(218,12)]),M_BLACK)
+    detail('Safety ring',profile([(196,33),(199,35)]),amber)
+    detail('Valve',profile([(217,9),(226,9),(227,12),(230,11)]),M_RUBBER)
+
+    bottle_centers[key]=bottom+rail*(115*scale)
 
 bpy.context.view_layer.update()
 targets = {'Shock':list(C_SUS.objects), 'Fork':list(C_FORK.objects),
@@ -212,6 +235,8 @@ for key,obj in items.items():
     contacts[key]=[]
     for name,other in checks.items():
         if key in ('Pack9','PackQR') and name in ('Roll','Pack9'):
+            continue
+        if (key in bottles and name in bottles) or (key=='Compact' and name=='Half'):
             continue
         if key=='Zip11' and name=='Zip08':
             continue
@@ -229,8 +254,9 @@ export('gear',list(gear.objects))
 
 # Record estimated horizontal load centers in the same datum as the frame.
 centers = {'Rear': round(nose-215),'Roll': round(BAR_C[0]+123),
-           'Bottle': round((bottom+rail*115).x),'Half':round(top(62,0,-82).x),
+           'Compact': round(top(100,0,-80).x),'Half':round(top(62,0,-82).x),
            'Zip08':round(top(zip_end-112,0,53).x),'Zip11':round(top(zip_end-124.5,0,55).x)}
+centers.update({key:round(point.x) for key,point in bottle_centers.items()})
 if gravel:
     del centers['Roll']
 if 'Pack9' in items:
@@ -240,13 +266,16 @@ centers['PackQR']=round(BAR_C[0]+132)
 
 if model=='blur-m':
     scene.render.image_settings.file_format='WEBP'
-    for key,offset in [('Pack9',115),('PackQR',132)]:
+    previews={'Pack9':Vector((BAR_C[0]+115,0,BAR_C[1]-35)),
+              'PackQR':Vector((BAR_C[0]+132,0,BAR_C[1]-35)),
+              'Compact':top(100,0,-80),**bottle_centers}
+    for key,point in previews.items():
         for obj in scene.objects:
             if obj.type=='MESH':
                 obj.hide_render=obj.parent!=items[key]
-        target=Vector(((BAR_C[0]+offset)*S,0,(BAR_C[1]+BB_HEIGHT-35)*S))
-        cam_side.data.ortho_scale=.49
-        cam_side.location=target+Vector((1.5,-.9,.55))
+        target=(point+Vector((0,0,BB_HEIGHT)))*S
+        cam_side.data.ortho_scale=.49 if key.startswith("Pack") else .31
+        cam_side.location=target+Vector((1.5,-.9,.55) if key.startswith("Pack") else (.4,-1.6,.25))
         aim(cam_side,target)
         scene.render.filepath=str(ROOT.parent/'public'/(key+'.webp'))
         bpy.ops.render.render(write_still=True)

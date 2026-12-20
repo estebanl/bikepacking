@@ -2,8 +2,12 @@
   "Half": [
     "Frame"
   ],
+  "Compact": [],
   "Zip08": [],
   "Zip11": [],
   "PackQR": [],
-  "Bottle": []
+  "Bottle": [],
+  "Short": [],
+  "Raised": [],
+  "ShortRaised": []
 }
