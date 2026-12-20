@@ -1,3 +1,4 @@
+import {Inventory,Packing,Summary} from './Packing'
 import {useRef,useState} from 'react'
 import {CalendarDays,X} from 'lucide-react'
 import {bikeInfo,bikes} from './catalog'
@@ -6,7 +7,7 @@ import type {Shopping} from './shopping'
 import {duration,loadTrips,saveTrip,type Details,type Trip} from './trips'
 
 type Props={rig:Rig,shopping:Shopping,restore:(rig:Rig,shopping:Shopping)=>void}
-type Draft={fields:Details,source?:Trip,duplicate:boolean}
+type Draft={fields:Details,packing:Trip['packing'],source?:Trip,duplicate:boolean}
 function bike({model='blur-m'}:Rig){return bikeInfo(model).name+' · '+bikes[model].size}
 function lengthLabel(days:number){return days+' day'+(days===1?'':'s')}
 
@@ -27,7 +28,7 @@ export function TripPlans({rig,shopping,restore}:Props){
     setError('')
     const fields=source?{...source,name:source.name+(duplicate?' (copy)':'')}:
       {name:'',start:'',end:'',terrain:'',conditions:''}
-    setDraft({fields,source,duplicate})
+    setDraft({fields,source,duplicate,packing:source?.packing??[]})
   }
   const fields=draft?.fields
   const days=fields?duration(fields.start,fields.end):NaN
@@ -48,7 +49,7 @@ export function TripPlans({rig,shopping,restore}:Props){
       {draft&&fields?<form onSubmit={e=>{
         e.preventDefault()
         try{
-          saveTrip(fields,snapshot?.rig??rig,snapshot?.shopping??shopping,draft.duplicate?undefined:draft.source?.id)
+          saveTrip(fields,snapshot?.rig??rig,snapshot?.shopping??shopping,draft.duplicate?undefined:draft.source?.id,draft.packing)
           list()
         }catch(e){setError((e as Error).message)}
       }}>
@@ -60,6 +61,7 @@ export function TripPlans({rig,shopping,restore}:Props){
         <p>{snapshot?'Saved':'Current'} rig and shopping list<br/>{bike(snapshot?.rig??rig)}</p>
         {draft.source&&<label className="replace"><input type="checkbox" checked={replace} onChange={e=>setReplace(e.target.checked)}/>
           Use current rig and shopping list instead</label>}
+        <Packing items={draft.packing} change={packing=>setDraft({...draft,packing})}/>
         {error&&<p role="alert">{error}</p>}
         <div className="row"><button type="button" onClick={list}>Cancel</button><button className="install">Save trip</button></div>
       </form>:<>
@@ -67,11 +69,13 @@ export function TripPlans({rig,shopping,restore}:Props){
         {error&&<p role="alert">{error}</p>}
         {plans&&<>
           <button className="install" onClick={()=>edit()}>New trip</button>
+          <Inventory/>
           {!!plans.unreadable&&<p role="alert">Some plans are damaged or use an unsupported version. They were left untouched.</p>}
           {plans.trips.map(trip=><article key={trip.id}>
             <h3>{trip.name}</h3>
             <p>{trip.start} – {trip.end} · {lengthLabel(trip.days)}</p>
             <p>{bike(trip.rig)}</p>
+            {!!trip.packing.length&&<Summary items={trip.packing}/>}
             {(trip.terrain||trip.conditions)&&<p>{[trip.terrain,trip.conditions].filter(Boolean).join(' · ')}</p>}
             <div className="row">
               <button aria-label={'Open '+trip.name} onClick={()=>{restore(trip.rig,trip.shopping);dialog.current?.close()}}>Open</button>
