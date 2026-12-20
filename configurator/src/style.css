@@ -175,3 +175,27 @@ dialog .copy{border:1px solid var(--line);width:100%}
 .report article button:first-child{border:1px solid var(--line);margin-bottom:12px}
 .report h4{font-size:13px;margin:12px 0 3px}
 .report p{margin-top:3px}
+
+.comparison{width:min(1100px,96vw);overscroll-behavior:contain}
+.comparison .row button{padding:0 8px}
+.sources,.previews,.switch,.metric{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+.sources{position:sticky;top:-22px;background:white;padding:12px 0;z-index:1}
+.sources label{font-weight:650}
+.sources select{min-width:0;width:100%;font:inherit;font-weight:400;color:inherit;background:white;border:1px solid #ccc;border-radius:8px;padding:9px 4px}
+.preview{position:relative;isolation:isolate;background:var(--paper);border-radius:12px;overflow:hidden;height:clamp(220px,29vw,340px);display:grid;place-items:center}
+.metric{border-bottom:1px solid var(--line);padding:12px 0;line-height:1.45;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.metric h4{grid-column:1/-1;color:var(--muted);font-size:12px;margin:0 0 4px}
+.different h4,.comparison .conflict,.comparison [role=alert]{color:var(--red)}
+@media(max-width:800px){
+  .previews{display:block}
+  .preview{height:clamp(200px,60vw,320px)}
+  .switch{margin-bottom:10px;background:var(--paper);border-radius:9px}
+  .metric{font-size:13px}
+  .sources select{font-size:16px}
+}
+@media(max-width:600px){
+  .sources{top:-16px}
+  .comparison h2{font-size:17px}
+  .saved{flex-wrap:wrap}
+  .saved span{width:100%}
+}

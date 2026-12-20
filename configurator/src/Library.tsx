@@ -1,8 +1,13 @@
 import {useRef,useState} from 'react'
 import {Bookmark,Copy,Trash2,X} from 'lucide-react'
 import {serialize,deserialize,link,type Rig} from './rigFile'
+import {Comparison} from './Comparison'
 
 const prefix='bikepacking:blur:rig:'
+function readSaved(name:string){
+  return deserialize(localStorage.getItem(prefix+name)??'')
+}
+
 export function Library({rig,restore}:{rig:Rig,restore:(next:Rig)=>void}){
   const dialog=useRef<HTMLDialogElement>(null)
   const [names,setNames]=useState<string[]>([])
@@ -10,6 +15,7 @@ export function Library({rig,restore}:{rig:Rig,restore:(next:Rig)=>void}){
   const [message,notify]=useState('')
   const [manual,setManual]=useState('')
   const [pending,confirm]=useState<string|null>(null)
+  const [comparison,setComparison]=useState<{current:Rig,saved:Rig,name:string}|null>(null)
   const key=name.trim()
   function refresh(){
     try{
@@ -30,12 +36,13 @@ export function Library({rig,restore}:{rig:Rig,restore:(next:Rig)=>void}){
       setName('')
     }catch{notify('Unable to save. Check available browser storage.')}
   }
-  function open(saved:string){
+  function open(saved:string,compare=false){
     try{
-      const next=deserialize(localStorage.getItem(prefix+saved)??'')
-      restore(next)
+      const next=readSaved(saved)
+      if(compare)setComparison({current:deserialize(serialize(rig)),saved:next,name:saved})
+      else restore(next)
       dialog.current?.close()
-    }catch(e){notify('Could not restore. '+(e instanceof Error?e.message:''))}
+    }catch(e){notify((compare?'Could not compare. ':'Could not restore. ')+(e instanceof Error?e.message:''))}
   }
   async function copy(){
     const url=link(rig,new URL(location.href))
@@ -74,10 +81,12 @@ export function Library({rig,restore}:{rig:Rig,restore:(next:Rig)=>void}){
             catch{notify('Unable to delete this rig.')}
           }}>Delete</button>
         </>:<>
+          <button aria-label={'Compare '+n} onClick={()=>open(n,true)}>Compare</button>
           <button aria-label={'Restore '+n} onClick={()=>open(n)}>Restore</button>
           <button aria-label={'Delete '+n} onClick={()=>confirm(n)}><Trash2/></button>
         </>}
       </div>)}
     </dialog>
+    {comparison&&<Comparison {...comparison} names={names} readSaved={readSaved} close={()=>setComparison(null)}/>}
   </>
 }
