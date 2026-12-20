@@ -17,7 +17,7 @@ for(const model of models)test(model+' exported chassis, mounting points, travel
   const b=bikes[model], gravel=isGravel(model), solo=model.startsWith('solo-')
   const path=model==='blur-m'?'':model+'/'
   const [bike,pack,gear,divide]=await Promise.all([path?'bike':'blur','pack','gear','divide'].map(id=>asset(path+id)))
-  const rig=assemble(bike,pack,b.wheelbase,gravel,divide)
+  const rig=assemble(bike,pack,b.wheelbase,gravel,divide,gear)
   const bb=rig.mount('BB'),head=rig.mount('Head')
   near(bb.y*1000,b.height)
   near((head.x-bb.x)*1000,b.reach)
@@ -41,6 +41,21 @@ for(const model of models)test(model+' exported chassis, mounting points, travel
   assert.ok(divide.visible&&!pack.visible&&!node(bike,'Rear_Axle').visible)
   near(node(divide,'DivideSocket').getWorldPosition(new Vector3()).distanceTo(rig.rear)*1000,0)
   const deck=center(node(divide,'Deck'))
+  for(const [id,side] of [['PanLeft',-1],['PanRight',1]]){
+    const bag=center(node(gear,id))
+    assert.ok(bag.z*side>.14)
+    near(bag.x,deck.x-.014,.002)
+  }
+  near(center(node(gear,'RackTop')).x,deck.x,.001)
+  const seatBag=node(gear,'SeatBag')
+  const offset=center(seatBag).sub(rig.mount('Seat'))
+  const start=center(seatBag)
+  rig.drop(gravel?0:150)
+  const seatLoad=drop=>estimate({Saddle:'SeatBag'},null,drop,{SeatBag:600},undefined,model)
+  const shift=(center(seatBag).x-start.x)*1000
+  near(seatLoad(gravel?0:150).front-seatLoad(0).front,950*shift/b.wheelbase,.01)
+  near(center(seatBag).sub(rig.mount('Seat')).distanceTo(offset),0,.0001)
+  rig.drop(0)
   const rack=estimate({},'Divide',gravel?0:150,{Divide:1700},undefined,model)
   assert.deepEqual([rack.gear,rack.total,rack.capacity,rack.warnings],[960,b.grams+2660,0,[]])
   near(rack.front,b.grams*.45+2660*(deck.x-rig.rear.x)*1000/b.wheelbase,2)

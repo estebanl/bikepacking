@@ -2,7 +2,7 @@
 
 [Open the configurator](https://estebanl.github.io/bikepacking/configurator/) · [See the fitted AeroPack](https://estebanl.github.io/bikepacking/configurator/?pack&view=Drive%20side) · [Epic #15](https://github.com/estebanl/bikepacking/issues/15)
 
-Choose **Browse gear** above Attachment points to search the 13 modeled variants. Filters combine and stay active when you switch bikes. The capacity filter matches bag volume including pockets or bottle volume. Choose **No storage** for the bare rack. The generic bottle has no manufacturer listing or known dry weight. The thumbnail renders use the Blur M models.
+Choose **Browse gear** above Attachment points to search the 17 modeled variants. Filters combine and stay active when you switch bikes. The capacity filter matches bag volume including pockets or bottle volume. Choose **No storage** for the bare rack. The generic bottle has no manufacturer listing or known dry weight. The thumbnail renders use the Blur M models.
 
 A missing model prevents installation on the selected bike. A modeled overlap still allows preview and excludes the affected volume from the usable estimate. Neither status establishes physical fit. Run `npm run review -- -g "searchable gear"` after building to check both screen sizes.
 
@@ -19,6 +19,12 @@ Choose **Handlebar**, install a pack and select a measurement to highlight that 
 Run `npm run clearance` to rebuild [the report](src/clearance.json) from the compressed bike and gear meshes. The asset export also runs this step. The generator measures minimum triangle distances in world space, rounds positive gaps to the nearest millimetre and reports intersecting surfaces as interference. Only the bar check omits clamp hardware, mounting arms, straps at the bar and foam spacers. Missing geometry gives an unknown result. The checks can miss complete enclosure and cannot predict steering, hose movement, suspension compression or changes in packing.
 
 After building, run `npm run review -- -g "handlebar clearance"` for desktop and emulated mobile checks. The Blur roll intersects a hose. On the Solo XS the 448 mm roll exceeds the 382 mm hood opening, and the narrower QR model leaves only 4 mm above the stationary tire.
+
+## Rear luggage
+
+The standalone saddle bag (6 L, 350 g) replaces either rear system. With Divide installed, add a rack-top bag (7 L, 420 g) and either or both panniers (9 L, 510 g each). These are generic models with estimated capacities and dry weights including straps or hooks. Each has its own contents field. Use the Divide field only for additional loose cargo. Swapping or removing the rack clears its accessories and their contents.
+
+The [gear generator](art/gear.py) tests the moving saddle bag against the stationary rear tire and the fixed rack bags against the moving saddle, clamp and rails. It samples every 5 mm on Blur and only the extended position on fixed posts. Tire overlap starts at 90 mm on Blur S/M and 125 mm on L. XL has no detected overlap through 150 mm. The model excludes affected bags from usable storage but retains their weight. Dynamic clearance, heel strike and loaded bag deformation remain unverified.
 
 ## Old Man Mountain Divide
 

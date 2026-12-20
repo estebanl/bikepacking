@@ -200,7 +200,7 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
   canvas.dataset.model=model
   Promise.all([model==='blur-m'?'blur':'bike','pack','gear','divide'].map(id=>gltf.loadAsync(prefix+id+'.glb'))).then(([bike,pack,accessories,divide])=>{
     if(disposed) return
-    rig=assemble(bike.scene,pack.scene,bikes[model].wheelbase,gravel,divide.scene)
+    rig=assemble(bike.scene,pack.scene,bikes[model].wheelbase,gravel,divide.scene,accessories.scene)
     if(!gravel){
       bike.scene.traverse(obj=>{
         if(!(obj instanceof T.Mesh))return

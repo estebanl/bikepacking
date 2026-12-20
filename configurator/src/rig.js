@@ -13,8 +13,8 @@ export function node(root, name) {
   return obj
 }
 
-/** @param {import('three').Group} bike @param {import('three').Group} pack @param {import('three').Group} [divide] */
-export function assemble(bike, pack, wheelbase=1178, rigid=false, divide) {
+/** @param {import('three').Group} bike @param {import('three').Group} pack @param {import('three').Group} [divide] @param {import('three').Group} [gear] */
+export function assemble(bike, pack, wheelbase=1178, rigid=false, divide, gear) {
   const point = (root, name) => node(root, name).getWorldPosition(new Vector3())
   const mount = key => point(bike, 'Mount' + key)
   const socket = key => point(pack, 'Socket' + key)
@@ -35,10 +35,14 @@ export function assemble(bike, pack, wheelbase=1178, rigid=false, divide) {
   for (const id of ['Saddle','Saddle_Rails','Saddle_Clamp','Dropper_Stanchion','MountSeat'])
     if(!rigid) carriage.attach(node(bike,id))
   const axis = mount('Collar').sub(mount('Seat')).normalize()
+  const seatBag = gear && node(gear,'SeatBag')
   const axle = node(bike,'Rear_Axle')
   return {
     front, rear, mount, bounds,
-    drop(mm) { carriage.position.copy(axis).multiplyScalar(mm/1000) },
+    drop(mm) {
+      carriage.position.copy(axis).multiplyScalar(mm/1000)
+      seatBag?.position.copy(carriage.position)
+    },
     install(progress, selection='Rear') {
       axle.visible = progress < 1
       pack.visible = progress > 0 && selection==='Rear'

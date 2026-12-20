@@ -1,5 +1,5 @@
 import {finishes,type Paint} from './paint.ts'
-import {unavailableReason,catalog,items,bikeInfo,isGravel,estimate,bikes,models,type Model,type Loadout,type Rear,type Payload} from './catalog.ts'
+import {rearBags,requiresDivide,type Assembly,unavailableReason,catalog,items,bikeInfo,isGravel,estimate,bikes,models,type Model,type Loadout,type Rear,type Payload} from './catalog.ts'
 
 export type Rig = {
   model?:Model
@@ -86,4 +86,31 @@ export function changeBike(rig:Rig,model:Model){
   }
   estimate(load,rig.fitted,drop,payload,rig.bottleGrams,model)
   return {model,paint:isGravel(model)?undefined:rig.paint,load,payload,drop,notice:removed.join(' ')}
+}
+
+export function toggleItem({load,fitted,payload,bottleGrams}:Rig,id:Assembly){
+  const contents={...payload}
+  const next={...load}
+  if(requiresDivide(id)&&fitted!=='Divide')throw Error('Install Divide first')
+  if(id==='Rear'||id==='Divide'||id==='SeatBag'){
+    for(const bag of rearBags){
+      delete next[catalog[bag].mount]
+      delete contents[bag]
+    }
+    if(fitted)delete contents[fitted]
+    if(id==='SeatBag'&&!load.Saddle)next.Saddle=id
+    return {load:next,fitted:id==='SeatBag'||fitted===id?null:id,payload:contents}
+  }
+  const slot=catalog[id].mount
+  const previous=load[slot]
+  const reposition=slot==='Down tube'&&previous&&previous!==id&&catalog[previous].litres===catalog[id].litres
+  if(previous)delete contents[previous]
+  if(previous===id)delete next[slot]
+  else {
+    next[slot]=id
+    if(reposition){
+      if(payload[previous])contents[id]=payload[previous]
+    }else if(slot==='Down tube')contents[id]=catalog[id].litres*1000
+  }
+  return {load:next,fitted,payload:contents,bottleGrams:slot==='Down tube'&&!reposition?undefined:bottleGrams}
 }

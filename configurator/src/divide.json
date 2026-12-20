@@ -2,51 +2,146 @@
   "blur-s": {
     "x": -467,
     "contacts": [],
-    "overlap": []
+    "overlap": [],
+    "bags": {
+      "SeatBag": [
+        90,
+        95,
+        100,
+        105,
+        110,
+        115,
+        120,
+        125,
+        130,
+        135,
+        140,
+        145,
+        150
+      ],
+      "RackTop": [],
+      "PanLeft": [],
+      "PanRight": []
+    }
   },
   "blur-m": {
     "x": -469,
     "contacts": [],
-    "overlap": []
+    "overlap": [],
+    "bags": {
+      "SeatBag": [
+        90,
+        95,
+        100,
+        105,
+        110,
+        115,
+        120,
+        125,
+        130,
+        135,
+        140,
+        145,
+        150
+      ],
+      "RackTop": [],
+      "PanLeft": [],
+      "PanRight": []
+    }
   },
   "blur-l": {
     "x": -471,
     "contacts": [],
-    "overlap": []
+    "overlap": [],
+    "bags": {
+      "SeatBag": [
+        125,
+        130,
+        135,
+        140,
+        145,
+        150
+      ],
+      "RackTop": [],
+      "PanLeft": [],
+      "PanRight": []
+    }
   },
   "blur-xl": {
     "x": -473,
     "contacts": [],
-    "overlap": []
+    "overlap": [],
+    "bags": {
+      "SeatBag": [],
+      "RackTop": [],
+      "PanLeft": [],
+      "PanRight": []
+    }
   },
   "stigmata-m": {
     "x": -459,
     "contacts": [],
-    "overlap": []
+    "overlap": [],
+    "bags": {
+      "SeatBag": [],
+      "RackTop": [],
+      "PanLeft": [],
+      "PanRight": []
+    }
   },
   "solo-xs": {
     "x": -454,
     "contacts": [],
-    "overlap": []
+    "overlap": [],
+    "bags": {
+      "SeatBag": [],
+      "RackTop": [],
+      "PanLeft": [],
+      "PanRight": []
+    }
   },
   "solo-s": {
     "x": -454,
     "contacts": [],
-    "overlap": []
+    "overlap": [],
+    "bags": {
+      "SeatBag": [],
+      "RackTop": [],
+      "PanLeft": [],
+      "PanRight": []
+    }
   },
   "solo-m": {
     "x": -454,
     "contacts": [],
-    "overlap": []
+    "overlap": [],
+    "bags": {
+      "SeatBag": [],
+      "RackTop": [],
+      "PanLeft": [],
+      "PanRight": []
+    }
   },
   "solo-l": {
     "x": -454,
     "contacts": [],
-    "overlap": []
+    "overlap": [],
+    "bags": {
+      "SeatBag": [],
+      "RackTop": [],
+      "PanLeft": [],
+      "PanRight": []
+    }
   },
   "solo-xl": {
     "x": -454,
     "contacts": [],
-    "overlap": []
+    "overlap": [],
+    "bags": {
+      "SeatBag": [],
+      "RackTop": [],
+      "PanLeft": [],
+      "PanRight": []
+    }
   }
 }

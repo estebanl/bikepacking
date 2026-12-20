@@ -1,13 +1,16 @@
 import {useRef,useState} from 'react'
 import {ArrowUpRight,Search,X} from 'lucide-react'
-import {assemblies,bikeInfo,bikes,catalog,divide,estimate,unavailableReason,items,mounts,pack,type Assembly,type Model} from './catalog'
+import {isRearBag,requiresDivide,assemblies,bikeInfo,bikes,catalog,divide,estimate,unavailableReason,items,mounts,pack,type Assembly,type Model} from './catalog'
 import {GearRequest} from './GearRequest'
-import type {Rig} from './rigFile'
+import {toggleItem,type Rig} from './rigFile'
 
 const zip={category:'Bags',variant:'Strap mount',url:'https://www.tailfin.cc/ca/product/top-tube-cockpit/top-tube-bag/'}
 const bottle={category:'Hydration',variant:'Generic · Standard cage position',url:null}
 const raised={...bottle,variant:'Generic · Raised cage position'}
+const accessory={category:'Bags',variant:'Generic · Requires Divide · Estimated dry mass',url:null}
 const details={
+  SeatBag:{category:'Bags',variant:'Generic · Saddle rails · Estimated dry mass',url:null},
+  PanLeft:accessory,PanRight:accessory,RackTop:accessory,
   Zip08:zip, Zip11:zip,
   Half:{category:'Bags',variant:'With straps',url:'https://www.tailfin.cc/ca/product/frame-bags/half-frame-bag/'},
   Roll:{category:'Bags',variant:'Small · 448 mm',url:'https://www.tailfin.cc/ca/product/bar-systems/bar-cage/'},
@@ -33,7 +36,7 @@ export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:bo
   const results=open?variants.filter(id=>{
     const {category,variant}=details[id]
     const {name,litres}=assemblies[id]
-    const mount=id==='Rear'||id==='Divide'?'Rear':catalog[id].mount
+    const mount=id==='Rear'||id==='Divide'||isRearBag(id)?'Rear':catalog[id].mount
     const terms=[name,variant,volume(litres),id==='Rear'||id==='Divide'?'':catalog[id].size].join(' ').toLowerCase()
     return filters.search.toLowerCase().trim().split(/\s+/).every(word=>terms.includes(word))
       && (!filters.category||category===filters.category)
@@ -69,12 +72,13 @@ export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:bo
           const {category,variant,url}=details[id]
           const {name,grams,litres}=assemblies[id]
           const rear=id==='Rear'||id==='Divide'
-          const mount=rear?'Rear':catalog[id].mount
-          const current=rear?fitted:load[catalog[id].mount]
+          const mount=rear||isRearBag(id)?'Rear':catalog[id].mount
+          const current=rear||id==='SeatBag'?fitted??load.Saddle:load[catalog[id].mount]
           const action=current===id?'Remove':current?'Swap to':'Install'
-          const reason=rear?undefined:unavailableReason(model,id)
+          const reason=requiresDivide(id)&&fitted!=='Divide'?'Install Divide first.':rear?undefined:unavailableReason(model,id)
           const available=!reason
-          const conflict=available&&estimate(rear?load:{...load,[mount]:id},rear?id:fitted,drop,{},undefined,model).affected.has(id)
+          const preview=available&&current!==id?toggleItem(rig,id):rig
+          const conflict=available&&estimate(preview.load,preview.fitted,drop,{},undefined,model).affected.has(id)
           const size=id==='Rear'?pack.capacity+' L + '+pack.pockets+' L pockets':rear?volume(litres):catalog[id].size
           return <article key={id}>
             <img src={id==='Rear'?'./pack.png':id==='Divide'?'./divide.png':'./'+id+'.webp'} alt=""/>
