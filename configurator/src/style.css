@@ -162,3 +162,6 @@ dialog .copy{border:1px solid var(--line);width:100%}
 .clearance>div{color:var(--muted);padding-left:36px}
 .clearance span{margin-left:auto;font-variant-numeric:tabular-nums}
 .clearance p{margin-top:8px}
+.hardware{margin:6px 0 10px}
+.hardware p{font-size:12px;line-height:1.4;margin:2px 0}
+.hardware .hit{color:var(--red);font-weight:600}
