@@ -199,3 +199,13 @@ dialog .copy{border:1px solid var(--line);width:100%}
   .saved{flex-wrap:wrap}
   .saved span{width:100%}
 }
+
+.shopping{width:min(510px,94vw);max-height:90dvh}
+.shopping .budget{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--paper);padding:14px;border-radius:12px;margin-top:14px;font-size:13px}
+.budget strong{display:block;font-size:21px;margin:4px 0;overflow-wrap:anywhere}
+.shopping article{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+.shopping article p{margin-top:4px}
+.shopping article .row{margin-top:10px}
+.shopping select{font:inherit;font-size:16px;color:inherit;border:1px solid #ccc;border-radius:9px;background:white;padding:0 8px;height:43px}
+.shopping a{color:var(--red);white-space:nowrap;font-size:13px}
+.shopping input::placeholder{color:var(--muted)}
