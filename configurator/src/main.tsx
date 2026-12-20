@@ -5,6 +5,7 @@ import {create} from 'zustand'
 import {Mountain, Rotate3d, Plus, Minus, RotateCcw, Check, ArrowUpRight, ChevronDown, Info, Focus, X, Bike, LoaderCircle} from 'lucide-react'
 import {studio,views,type Options,type Studio,type View} from './studio'
 import {rearBags,clearance, parts, unavailableReason, bikeInfo, isGravel, pack, divide, type Assembly, type Rear, mounts, catalog, items, estimate, assemblies, bikes, models, type Model} from './catalog'
+import {HardwareDetails} from './HardwareDetails'
 import {GearCatalog} from './GearCatalog'
 import {Library} from './Library'
 import {toggleItem,changeBike,readURL,link,type Rig} from './rigFile'
@@ -142,7 +143,8 @@ function App(){
               editing=false
               useRig.setState({...changeBike(settings,target),view:'Overview',spin:false})
             }}>
-              {models.map(id=><option key={id} value={id}>{bikeInfo(id).name} · Size {bikes[id].size}</option>)}
+              {models.map(id=><option key={id} value={id}>{bikeInfo(id).name} · Size {bikes[id].size}
+                {load.Handlebar&&unavailableReason(id,load.Handlebar)?' · Removes '+catalog[load.Handlebar].name+' and cargo':''}</option>)}
             </select>
             <p>{bike.wheelbase} mm wheelbase · {bike.reach} mm reach · {bike.stack} mm stack</p>
             {settings.notice&&<p role="status">{settings.notice}</p>}
@@ -211,7 +213,7 @@ function App(){
                 <div>
                   <h3>{item.name}</h3>
                   <p>{item.size}{i==='Compact'&&' · '+item.grams+' g estimated'}{reason&&' · Unavailable'}</p>
-                  {reason&&<p>{reason}</p>}
+                  {reason?<p>{reason}</p>:<HardwareDetails rig={settings} id={i}/>}
                 </div>
                 {!reason&&
                   <button disabled={!ready} aria-label={action+' '+item.size} onClick={()=>toggleGear(i)}>{action}</button>}
@@ -257,6 +259,7 @@ function App(){
                       <><p>{pack.variant}</p><p>{pack.capacity} L main bag + {pack.pockets} L pockets</p></>}
                   </div>
                 </div>
+                <HardwareDetails rig={settings} id={id}/>
                 <button className="install" disabled={!ready} onClick={()=>toggleGear(id)}>
                   {active?<Minus/>:<Plus/>}{active?'Remove':fitted||load.Saddle?'Swap to':'Install'} {label}
                 </button>
@@ -274,10 +277,10 @@ function App(){
           {rearBags.map(id=>{
             const item=catalog[id]
             const active=load[item.mount]===id
-            if(id!=='SeatBag'&&fitted!=='Divide')return null
+            if(id!=='SeatBag'&&unavailableReason(model,id,fitted))return null
             const action=active?'Remove':id==='SeatBag'&&fitted?'Swap to':'Install'
             return <div key={id} className="choice">
-              <div><h3>{item.name}</h3><p>{item.size} · {item.grams} g estimated</p></div>
+              <div><h3>{item.name}</h3><p>{item.size} · {item.grams} g estimated</p><HardwareDetails rig={settings} id={id}/></div>
               <button disabled={!ready} aria-label={action+' '+item.name} onClick={()=>toggleGear(id)}>{action}</button>
             </div>
           })}

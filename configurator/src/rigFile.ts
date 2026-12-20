@@ -1,5 +1,5 @@
 import {finishes,type Paint} from './paint.ts'
-import {rearBags,requiresDivide,type Assembly,unavailableReason,catalog,items,bikeInfo,isGravel,estimate,bikes,models,type Model,type Loadout,type Rear,type Payload} from './catalog.ts'
+import {MountError,assemblies,type Assembly,unavailableReason,catalog,bikeInfo,isGravel,estimate,bikes,models,type Model,type Loadout,type Rear,type Payload} from './catalog.ts'
 
 export type Rig = {
   model?:Model
@@ -38,14 +38,12 @@ export function deserialize(raw:string):Rig{
   const paint=finishes.find(f=>f.id===data.paint)?.id
   if(data.paint!==undefined&&(!paint||isGravel(model)))throw Error(invalid)
   const rig:Rig={...(paint?{paint}:{}),load:load as Loadout,drop,payload:payload as Payload,bottleGrams,fitted:data.rear===packId?'Rear':data.rear===divideId?'Divide':null}
-  const bar=rig.load.Handlebar
-  if(bar&&items.includes(bar)){
-    const reason=unavailableReason(model,bar)
-    if(reason)throw Error('Unavailable gear. '+reason)
-  }
   // Run the same catalog, mount, travel and mass checks before changing any state.
   try{estimate(rig.load,rig.fitted,drop,rig.payload,bottleGrams,model)}
-  catch{throw Error('Unavailable gear, incompatible mount, or invalid travel or payload.')}
+  catch(error){
+    if(error instanceof MountError)throw Error('Unavailable gear. '+error.message)
+    throw Error('Unavailable gear, incompatible mount, or invalid travel or payload.')
+  }
   return model==='blur-m'?rig:{...rig,model}
 }
 
@@ -73,12 +71,12 @@ export function changeBike(rig:Rig,model:Model){
   const load={...rig.load}, payload={...rig.payload}
   const removed:string[]=[]
   let drop=rig.drop
-  const bar=load.Handlebar
-  const reason=bar&&unavailableReason(model,bar)
-  if(bar&&reason){
-    delete load.Handlebar
-    delete payload[bar]
-    removed.push((bar==='Roll'?'Bar Cage':catalog[bar].name)+' and contents removed. '+reason)
+  for(const id of Object.values(load)){
+    const reason=unavailableReason(model,id,rig.fitted)
+    if(!reason)continue
+    delete load[catalog[id].mount]
+    delete payload[id]
+    removed.push((id==='Roll'?'Bar Cage':catalog[id].name)+' and contents removed. '+reason)
   }
   if(isGravel(model)){
     if(drop)removed.push('Dropper reset for the fixed seatpost.')
@@ -88,19 +86,23 @@ export function changeBike(rig:Rig,model:Model){
   return {model,paint:isGravel(model)?undefined:rig.paint,load,payload,drop,notice:removed.join(' ')}
 }
 
-export function toggleItem({load,fitted,payload,bottleGrams}:Rig,id:Assembly){
+export function toggleItem({model='blur-m',load,fitted,payload,bottleGrams}:Rig,id:Assembly){
   const contents={...payload}
   const next={...load}
-  if(requiresDivide(id)&&fitted!=='Divide')throw Error('Install Divide first')
   if(id==='Rear'||id==='Divide'||id==='SeatBag'){
-    for(const bag of rearBags){
-      delete next[catalog[bag].mount]
-      delete contents[bag]
-    }
+    const host=id==='SeatBag'||fitted===id?null:id
     if(fitted)delete contents[fitted]
+    for(const bag of Object.values(load)){
+      if(unavailableReason(model,bag,host)||bag==='SeatBag'){
+        delete next[catalog[bag].mount]
+        delete contents[bag]
+      }
+    }
     if(id==='SeatBag'&&!load.Saddle)next.Saddle=id
-    return {load:next,fitted:id==='SeatBag'||fitted===id?null:id,payload:contents}
+    return {load:next,fitted:host,payload:contents}
   }
+  const reason=unavailableReason(model,id,fitted)
+  if(reason)throw new MountError(reason)
   const slot=catalog[id].mount
   const previous=load[slot]
   const reposition=slot==='Down tube'&&previous&&previous!==id&&catalog[previous].litres===catalog[id].litres
@@ -113,4 +115,14 @@ export function toggleItem({load,fitted,payload,bottleGrams}:Rig,id:Assembly){
     }else if(slot==='Down tube')contents[id]=catalog[id].litres*1000
   }
   return {load:next,fitted,payload:contents,bottleGrams:slot==='Down tube'&&!reposition?undefined:bottleGrams}
+}
+
+// Derive the preview from the same transition that commits the swap.
+export function removalPreview(rig:Rig,id:Assembly){
+  if(id!=='Rear'&&id!=='Divide'&&id!=='SeatBag'&&catalog[id].mount!=='Handlebar')return ''
+  const next=toggleItem(rig,id)
+  const removed:Assembly[]=Object.values(rig.load).filter(item=>next.load[catalog[item].mount]!==item)
+  if(rig.fitted&&next.fitted!==rig.fitted)removed.unshift(rig.fitted)
+  if(removed.length===1&&removed[0]===id&&!rig.payload[id])return ''
+  return removed.map(item=>assemblies[item].name+(rig.payload[item]?' + '+rig.payload[item]+' g cargo':'')).join(', ')
 }

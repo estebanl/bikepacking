@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {serialize,deserialize,link,readURL,toggleItem,changeBike} from '../src/rigFile.ts'
+import {serialize,deserialize,link,readURL,toggleItem,changeBike,removalPreview} from '../src/rigFile.ts'
 import {estimate} from '../src/catalog.ts'
 
 const base=new URL('https://estebanl.github.io/bikepacking/configurator/?pack&view=Rear')
@@ -102,4 +102,21 @@ test('seat bag follows sampled tire overlap and resets travel on fixed posts',()
   assert.deepEqual(deserialize(serialize(fixed)).payload,rig.payload)
   assert.throws(()=>deserialize(serialize({...fixed,drop:5})))
   assert.deepEqual(toggleItem(rig,'Divide').payload,{})
+})
+
+test('rack and bar requirements agree on install, restore and bike change',()=>{
+  const rig={load:{'Left rail':'PanLeft','Right rail':'PanRight',Handlebar:'Roll'},
+    fitted:'Divide',drop:0,payload:{PanLeft:150,PanRight:400,Roll:200}}
+  assert.equal(estimate(rig.load,rig.fitted,0,rig.payload).gear,960+510*2+499)
+  assert.equal(removalPreview(rig,'Rear'),
+    'Old Man Mountain Divide, Left pannier + 150 g cargo, Right pannier + 400 g cargo')
+  assert.equal(removalPreview(rig,'PackQR'),'Tailfin Bar Cage + Dry Bag + 200 g cargo')
+  assert.deepEqual(toggleItem(rig,'Rear').payload,{Roll:200})
+  const gravel={...rig,...changeBike(rig,'solo-xs')}
+  assert.deepEqual(gravel.payload,{PanLeft:150,PanRight:400})
+  assert.deepEqual(deserialize(serialize(gravel)).load,gravel.load)
+  assert.throws(()=>toggleItem(gravel,'Roll'),/448 mm.*382 mm/)
+  assert.throws(()=>deserialize(serialize({...rig,model:'solo-xs'})),/448 mm.*382 mm/)
+  assert.throws(()=>toggleItem(full,'PanLeft'),/Install Divide first.*no rack deck/)
+  assert.throws(()=>deserialize(serialize({...rig,fitted:'Rear'})),/Install Divide first.*no rack deck/)
 })

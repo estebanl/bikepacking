@@ -26,6 +26,12 @@ The standalone saddle bag (6 L, 350 g) replaces either rear system. With Divide 
 
 The [gear generator](art/gear.py) tests the moving saddle bag against the stationary rear tire and the fixed rack bags against the moving saddle, clamp and rails. It samples every 5 mm on Blur and only the extended position on fixed posts. Tire overlap starts at 90 mm on Blur S/M and 125 mm on L. XL has no detected overlap through 150 mm. The model excludes affected bags from usable storage but retains their weight. Dynamic clearance, heel strike and loaded bag deformation remain unverified.
 
+## Mounting hardware
+
+Search **Browse gear** for a mount or component such as “clamps” or “Fit Kit”. Each available assembly lists the interface it needs, hardware assumed to come with the modeled kit, purchases to check separately and unverified fit details. Confirm actual kit contents and dimensions before ordering. Stock hardware counts once in the assembly weight. The Divide axle kit and net replacement axle mass are excluded.
+
+Before swapping a rack or bar pack, review the removal list next to the action. It includes each affected bag and its cargo. Bike options flag unsupported bar packs before selection. Saved setups with incompatible gear are rejected with a reason.
+
 ## Old Man Mountain Divide
 
 [Desktop preview](review/desktop-divide.jpg) · [Mobile preview](review/mobile-divide.jpg)

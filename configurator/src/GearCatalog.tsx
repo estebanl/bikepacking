@@ -1,7 +1,8 @@
 import {useRef,useState} from 'react'
 import {ArrowUpRight,Search,X} from 'lucide-react'
-import {isRearBag,requiresDivide,assemblies,bikeInfo,bikes,catalog,divide,estimate,unavailableReason,items,mounts,pack,type Assembly,type Model} from './catalog'
+import {hardware,isRearBag,assemblies,bikeInfo,bikes,catalog,divide,estimate,unavailableReason,items,mounts,pack,type Assembly,type Model} from './catalog'
 import {GearRequest} from './GearRequest'
+import {HardwareDetails} from './HardwareDetails'
 import {toggleItem,type Rig} from './rigFile'
 
 const zip={category:'Bags',variant:'Strap mount',url:'https://www.tailfin.cc/ca/product/top-tube-cockpit/top-tube-bag/'}
@@ -37,7 +38,8 @@ export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:bo
     const {category,variant}=details[id]
     const {name,litres}=assemblies[id]
     const mount=id==='Rear'||id==='Divide'||isRearBag(id)?'Rear':catalog[id].mount
-    const terms=[name,variant,volume(litres),id==='Rear'||id==='Divide'?'':catalog[id].size].join(' ').toLowerCase()
+    const {requires,supplied,separate}=hardware[id]
+    const terms=[name,variant,requires,supplied,separate,volume(litres),id==='Rear'||id==='Divide'?'':catalog[id].size].join(' ').toLowerCase()
     return filters.search.toLowerCase().trim().split(/\s+/).every(word=>terms.includes(word))
       && (!filters.category||category===filters.category)
       && (!filters.mount||mount===filters.mount)
@@ -75,7 +77,7 @@ export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:bo
           const mount=rear||isRearBag(id)?'Rear':catalog[id].mount
           const current=rear||id==='SeatBag'?fitted??load.Saddle:load[catalog[id].mount]
           const action=current===id?'Remove':current?'Swap to':'Install'
-          const reason=requiresDivide(id)&&fitted!=='Divide'?'Install Divide first.':rear?undefined:unavailableReason(model,id)
+          const reason=rear?undefined:unavailableReason(model,id,id==='SeatBag'?null:fitted)
           const available=!reason
           const preview=available&&current!==id?toggleItem(rig,id):rig
           const conflict=available&&estimate(preview.load,preview.fitted,drop,{},undefined,model).affected.has(id)
@@ -87,6 +89,7 @@ export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:bo
               <h3>{name}</h3>
               <p>{variant}</p>
               <p>{size} · {grams===null?'Dry weight unknown':grams+' g'}</p>
+              {available&&<HardwareDetails rig={rig} id={id}/>}
               {url&&<a href={url} target="_blank" rel="noreferrer">Manufacturer specs <ArrowUpRight/></a>}
               <p className={conflict?'hit':''}>{!available?'Unavailable · '+reason:
                 conflict?'3D preview · Modeled overlap':'3D preview available'}</p>

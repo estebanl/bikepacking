@@ -73,7 +73,6 @@ export const items = Object.keys(catalog) as Item[]
 export type Rear = 'Rear'|'Divide'
 export type Assembly = Item|Rear
 export const isRearBag=(id:Assembly):id is RearBag=>rearBags.some(bag=>bag===id)
-export const requiresDivide=(id:Assembly)=>rackBags.some(bag=>bag===id)
 export const divide = {
   name:'Old Man Mountain Divide', grams:960, litres:0,
   url:'https://oldmanmountain.com/products/divide'
@@ -82,6 +81,35 @@ export type Payload = Partial<Record<Assembly,number>>
 export const assemblies = {...catalog,Divide:divide,Rear:{
   name:pack.name,grams:1129,litres:pack.capacity+pack.pockets,x:-417
 }}
+
+// Hardware belongs to its assembly. Separate purchases have no measured
+// incremental weight and never create another payload or mass entry.
+type Hardware = {
+  requires:string
+  supplied:string
+  separate?:string
+  check:string
+  host?:Rear
+}
+const pannier:Hardware={host:'Divide',requires:'Divide · 10 mm rail',supplied:'Pannier hooks',check:'Hook fit and heel clearance'}
+const cage={requires:'64 mm down-tube bosses',supplied:'Bottle cage',check:'Boss location and bolt clearance'}
+const raised={...cage,supplied:'Cage with 35 mm offset'}
+const zip={requires:'Top tube',supplied:'Bag straps',check:'Strap clearance'}
+const frame={requires:'Frame triangle',supplied:'Bag straps',check:'Strap routing'}
+export const hardware:Record<Assembly,Hardware>={
+  Zip08:zip, Zip11:zip, Half:frame, Compact:frame,
+  Bottle:cage, Short:cage, Raised:raised, ShortRaised:raised,
+  Roll:{requires:'31.8 mm bar',supplied:'Bar Cage and clamps',check:'Clamp space and cable routing'},
+  Pack9:{requires:'Handlebar',supplied:'Straps and foam spacers',check:'Strap space and cable routing'},
+  PackQR:{requires:'Handlebar',supplied:'Bar-Lock mount',check:'Cord routing and bar shape'},
+  Rear:{requires:'Rear thru-axle and seatpost',supplied:'Fast Release arch, Fit Link and strap',
+    separate:'Matching replacement axle if absent from kit',check:'Axle thread, derailleur adapter and post clearance'},
+  Divide:{requires:'Rear axle and seatstays',supplied:'Rack hardware and extenders',
+    separate:'Axle Fit Kit with seatstay pucks (mass excluded)',check:'Axle thread and puck placement'},
+  SeatBag:{requires:'Saddle rails and post',supplied:'Bag straps',check:'Rail and post clearance'},
+  RackTop:{host:'Divide',requires:'Divide deck',supplied:'Deck straps',check:'Strap reach'},
+  PanLeft:pannier, PanRight:pannier
+}
 
 // Horizontal millimetres from the bottom bracket, matching build_blur.py.
 export {bikes}
@@ -114,7 +142,12 @@ export function clearance(model:Model,id?:Item){
   const report=checks[model]
   return {hoodWidth:report?.hoodWidth,gaps:id?report?.[id]:undefined}
 }
-export function unavailableReason(model:Model,id:Item){
+export class MountError extends Error {}
+export function unavailableReason(model:Model,id:Item,fitted:Rear|null=null){
+  const {host,requires}=hardware[id]
+  if(host&&host!==fitted)return 'Install '+host+' first. Requires '+requires+'.'+
+    (fitted==='Rear'?' This AeroPack has no rack deck or pannier rails.':'')
+  if(id==='SeatBag'&&fitted)return 'Remove '+assemblies[fitted].name+' before fitting the saddle bag.'
   if(fit[model].contacts[id])return
   const {hoodWidth}=clearance(model)
   if(!hoodWidth)return 'No 3D model for this bike size.'
@@ -137,8 +170,9 @@ export function estimate(load:Loadout,fitted:Rear|null,drop:number,payload:Paylo
   if(!Number.isInteger(drop)||drop<0||drop>150||drop%5!==0) throw Error('Invalid travel')
   const installed:Assembly[]=[]
   for(const [slot,id] of Object.entries(load)){
-    if(!items.includes(id)||catalog[id].mount!==slot||!report.contacts[id]) throw Error('Invalid mount')
-    if((requiresDivide(id)&&fitted!=='Divide')||(id==='SeatBag'&&fitted))throw Error('Incompatible rear luggage')
+    if(!items.includes(id)||catalog[id].mount!==slot) throw Error('Invalid mount')
+    const reason=unavailableReason(model,id,fitted)
+    if(reason)throw new MountError(reason)
     installed.push(id)
   }
   if(fitted) installed.push(fitted)
