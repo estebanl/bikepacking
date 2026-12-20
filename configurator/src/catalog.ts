@@ -187,7 +187,12 @@ export function estimate(load:Loadout,fitted:Rear|null,drop:number,payload:Paylo
   const tireClash=!!load.Saddle&&rack.bags.SeatBag.includes(drop)
   let clash=rackClash
   const warnings:string[]=[]
-  const affected=new Set<Assembly>()
+  const conflicts=new Map<Assembly,string[]>()
+  function recordConflict(id:Assembly,warning:string){
+    const list=conflicts.get(id)??[]
+    list.push(warning)
+    conflicts.set(id,list)
+  }
   const missing:Assembly[]=[]
   let gear=0,cargo=0,capacity=0,usable=0,water=0,usableWater=0
   let front=baseGrams*frontFraction
@@ -204,9 +209,10 @@ export function estimate(load:Loadout,fitted:Rear|null,drop:number,payload:Paylo
     for(const hit of new Set([...hits,...parts.filter(p=>gaps?.[p]==='interference')])){
       const other=items.find(i=>i===hit)
       if(other&&!installed.includes(other)) continue
-      affected.add(id)
-      if(other) affected.add(other)
-      warnings.push(part.name.replace('Tailfin ','')+' × '+(other?catalog[other].name:hit))
+      const warning=part.name.replace('Tailfin ','')+' × '+(other?catalog[other].name:hit)
+      warnings.push(warning)
+      recordConflict(id,warning)
+      if(other)recordConflict(other,warning)
     }
     const dry=part.grams??bottleGrams
     if(dry===undefined) missing.push(id)
@@ -220,11 +226,12 @@ export function estimate(load:Loadout,fitted:Rear|null,drop:number,payload:Paylo
     if(id==='SeatBag')x+=drop*Math.cos(70.5*Math.PI/180)
     front+=((dry??0)+contents)*(x-geometry.rearX)/geometry.wheelbase
   }
+  const affected=new Set(conflicts.keys())
   for(const id of installed){
     if(affected.has(id))continue
     if(id===load['Down tube']) usableWater=water
     else usable+=assemblies[id].litres
   }
   const total=baseGrams+gear+cargo
-  return {installed,gear,cargo,total,front,rear:total-front,capacity,usable,water,usableWater,missing,affected,warnings,clash,tireClash}
+  return {installed,gear,cargo,total,front,rear:total-front,capacity,usable,water,usableWater,missing,affected,conflicts,warnings,clash,tireClash}
 }

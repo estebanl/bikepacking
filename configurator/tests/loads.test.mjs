@@ -57,3 +57,13 @@ test('reject invalid mounts, detached payload, negative and nonfinite inputs',()
     assert.throws(()=>estimate({Frame:'Half'},null,0,p))
   assert.throws(()=>estimate({'Down tube':'Bottle'},null,0,{},NaN))
 })
+
+test('a shared conflict is counted once and reported on both mounts',()=>{
+  const rig=estimate({Frame:'Compact','Down tube':'Bottle'},null,0)
+  const shared='Bottle + cage × Compact Frame Bag'
+  assert.equal(rig.warnings.filter(w=>w===shared).length,1)
+  for(const id of ['Compact','Bottle'])assert.ok(rig.conflicts.get(id).includes(shared))
+  const single=estimate({Frame:'Compact'},null,0)
+  assert.ok(!single.conflicts.get('Compact').includes(shared))
+  assert.ok(!single.conflicts.has('Bottle'))
+})
