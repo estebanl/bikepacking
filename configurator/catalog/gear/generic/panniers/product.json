@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "productId": "generic-panniers",
+  "category": "Bags",
+  "source": null,
+  "variants": [
+    {
+      "id": "PanLeft",
+      "order": 2,
+      "name": "Left pannier",
+      "size": "9 L",
+      "variant": "Generic · Requires Divide · Estimated dry mass",
+      "grams": 510,
+      "litres": 9,
+      "massSource": "estimate",
+      "dimensionsMm": {},
+      "attachment": {
+        "mount": "Left rail",
+        "node": "PanLeft"
+      },
+      "hardware": {
+        "host": "Divide",
+        "requires": "Divide · 10 mm rail",
+        "supplied": "Pannier hooks",
+        "check": "Hook fit and heel clearance"
+      },
+      "loadCenterMm": {
+        "x": -483,
+        "referenceX": -483
+      },
+      "model": "gear.glb",
+      "preview": "PanLeft.webp"
+    },
+    {
+      "id": "PanRight",
+      "order": 3,
+      "name": "Right pannier",
+      "size": "9 L",
+      "variant": "Generic · Requires Divide · Estimated dry mass",
+      "grams": 510,
+      "litres": 9,
+      "massSource": "estimate",
+      "dimensionsMm": {},
+      "attachment": {
+        "mount": "Right rail",
+        "node": "PanRight"
+      },
+      "hardware": {
+        "host": "Divide",
+        "requires": "Divide · 10 mm rail",
+        "supplied": "Pannier hooks",
+        "check": "Hook fit and heel clearance"
+      },
+      "loadCenterMm": {
+        "x": -483,
+        "referenceX": -483
+      },
+      "model": "gear.glb",
+      "preview": "PanRight.webp"
+    }
+  ]
+}

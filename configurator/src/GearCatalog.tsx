@@ -1,12 +1,11 @@
 import {useRef,useState} from 'react'
 import {ArrowUpRight,Search,X} from 'lucide-react'
-import {hardware,isRearBag,assemblies,bikeInfo,bikes,catalog,estimate,unavailableReason,items,mounts,pack,type Assembly,type Model} from './catalog'
+import {hardware,isRearBag,assemblies,bikeInfo,bikes,catalog,estimate,unavailableReason,registry,selectable as variants,mounts,pack,type Assembly,type Model} from './catalog'
 import {GearRequest} from './GearRequest'
 import {HardwareDetails} from './HardwareDetails'
 import {toggleItem,type Rig} from './rigFile'
 import {details} from './productDetails'
 
-const variants=[...items,'Rear','Divide'] as const
 const categories=[...new Set(variants.map(id=>details[id].category))]
 const capacities=[...new Set(variants.map(id=>assemblies[id].litres))].sort((a,b)=>a-b)
 const volume=(litres:number)=>litres?litres+' L':'No storage'
@@ -67,7 +66,7 @@ export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:bo
           const conflict=available&&estimate(preview.load,preview.fitted,drop,{},undefined,model).affected.has(id)
           const size=id==='Rear'?pack.capacity+' L + '+pack.pockets+' L pockets':rear?volume(litres):catalog[id].size
           return <article key={id}>
-            <img src={id==='Rear'?'./pack.png':id==='Divide'?'./divide.png':'./'+id+'.webp'} alt=""/>
+            <img src={'./'+registry[id].preview} alt=""/>
             <div>
               <small>{category} · {mount}</small>
               <h3>{name}</h3>

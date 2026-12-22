@@ -2,3 +2,4 @@ node_modules/
 dist/
 art/work/
 test-results/
+src/registry.generated.json

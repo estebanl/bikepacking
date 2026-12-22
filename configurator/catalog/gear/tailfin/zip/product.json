@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "productId": "tailfin-zip",
+  "category": "Bags",
+  "source": "https://www.tailfin.cc/ca/product/top-tube-cockpit/top-tube-bag/",
+  "variants": [
+    {
+      "id": "Zip08",
+      "order": 4,
+      "name": "Tailfin Top Tube Bag · Zip",
+      "size": "0.8 L",
+      "variant": "Strap mount",
+      "grams": 150,
+      "litres": 0.8,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "length": 224,
+        "width": 65,
+        "height": 100,
+        "strapSpacing": 134
+      },
+      "attachment": {
+        "mount": "Top tube",
+        "node": "Zip08"
+      },
+      "hardware": {
+        "requires": "Top tube",
+        "supplied": "Bag straps",
+        "check": "Strap clearance"
+      },
+      "loadCenterMm": {
+        "x": 259,
+        "referenceX": 242
+      },
+      "model": "gear.glb",
+      "preview": "Zip08.webp"
+    },
+    {
+      "id": "Zip11",
+      "order": 5,
+      "name": "Tailfin Top Tube Bag · Zip",
+      "size": "1.1 L",
+      "variant": "Strap mount",
+      "grams": 166,
+      "litres": 1.1,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "length": 249,
+        "width": 75,
+        "height": 104,
+        "strapSpacing": 134
+      },
+      "attachment": {
+        "mount": "Top tube",
+        "node": "Zip11"
+      },
+      "hardware": {
+        "requires": "Top tube",
+        "supplied": "Bag straps",
+        "check": "Strap clearance"
+      },
+      "loadCenterMm": {
+        "x": 248,
+        "referenceX": 230
+      },
+      "model": "gear.glb",
+      "preview": "Zip11.webp"
+    }
+  ]
+}

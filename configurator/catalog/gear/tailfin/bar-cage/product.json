@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "productId": "tailfin-bar-cage",
+  "category": "Bags",
+  "source": "https://www.tailfin.cc/ca/product/bar-systems/bar-cage/",
+  "variants": [
+    {
+      "id": "Roll",
+      "order": 11,
+      "name": "Tailfin Bar Cage + Dry Bag",
+      "size": "8 L",
+      "variant": "Small · 448 mm",
+      "grams": 499,
+      "litres": 8,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "width": 448,
+        "diameter": 135
+      },
+      "attachment": {
+        "mount": "Handlebar",
+        "node": "Roll"
+      },
+      "hardware": {
+        "requires": "31.8 mm bar",
+        "supplied": "Bar Cage and clamps",
+        "check": "Clamp space and cable routing"
+      },
+      "loadCenterMm": {
+        "x": 615,
+        "referenceX": 615
+      },
+      "model": "gear.glb",
+      "preview": "Roll.webp"
+    }
+  ]
+}

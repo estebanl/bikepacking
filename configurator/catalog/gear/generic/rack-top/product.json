@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "productId": "generic-rack-top",
+  "category": "Bags",
+  "source": null,
+  "variants": [
+    {
+      "id": "RackTop",
+      "order": 1,
+      "name": "Rack-top bag",
+      "size": "7 L",
+      "variant": "Generic · Requires Divide · Estimated dry mass",
+      "grams": 420,
+      "litres": 7,
+      "massSource": "estimate",
+      "dimensionsMm": {},
+      "attachment": {
+        "mount": "Rack top",
+        "node": "RackTop"
+      },
+      "hardware": {
+        "host": "Divide",
+        "requires": "Divide deck",
+        "supplied": "Deck straps",
+        "check": "Strap reach"
+      },
+      "loadCenterMm": {
+        "x": -469,
+        "referenceX": -469
+      },
+      "model": "gear.glb",
+      "preview": "RackTop.webp"
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 [Open the configurator](https://estebanl.github.io/bikepacking/configurator/) · [See the fitted AeroPack](https://estebanl.github.io/bikepacking/configurator/?pack&view=Drive%20side) · [Epic #15](https://github.com/estebanl/bikepacking/issues/15)
 
-Choose **Browse gear** above Attachment points to search the 17 modeled variants. Filters combine and stay active when you switch bikes. The capacity filter matches bag volume including pockets or bottle volume. Choose **No storage** for the bare rack. The generic bottle has no manufacturer listing or known dry weight. The thumbnail renders use the Blur M models.
+Choose **Browse gear** above Attachment points to search the modeled variants. Filters combine and stay active when you switch bikes. The capacity filter matches bag volume including pockets or bottle volume. Choose **No storage** for the bare rack. The generic bottle has no manufacturer listing or known dry weight. The thumbnail renders use the Blur M models. See the [catalog guide](catalog/README.md) for product manifests, validation and baseline measurements.
 
 A missing model prevents installation on the selected bike. A modeled overlap still allows preview and excludes the affected volume from the usable estimate. Neither status establishes physical fit. Run `npm run review -- -g "searchable gear"` after building to check both screen sizes.
 

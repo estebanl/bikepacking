@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "productId": "tailfin-aeropack",
+  "category": "Bags",
+  "source": "https://www.tailfin.cc/us/product/racks-rear-systems/rear-systems/cargopack-system/",
+  "variants": [
+    {
+      "id": "Rear",
+      "order": 19,
+      "name": "Tailfin AeroPack",
+      "variant": "CargoPack · Fixed alloy · Fast Release",
+      "grams": 1129,
+      "litres": 21,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "length": 430,
+        "frontWidth": 128,
+        "rearWidth": 165,
+        "arch": 447
+      },
+      "attachment": {
+        "mount": "Rear",
+        "node": "SocketRear"
+      },
+      "hardware": {
+        "requires": "Rear thru-axle and seatpost",
+        "supplied": "Fast Release arch, Fit Link and strap",
+        "separate": "Matching replacement axle if absent from kit",
+        "check": "Axle thread, derailleur adapter and post clearance"
+      },
+      "loadCenterMm": {
+        "x": -417,
+        "referenceX": -417
+      },
+      "model": "pack.glb",
+      "preview": "pack.png",
+      "pack": {
+        "currentName": "CargoPack",
+        "variant": "Fixed alloy · Fast Release",
+        "capacity": 18,
+        "pockets": 3,
+        "hardware": [
+          "Replacement thru-axle",
+          "Fast Release dropouts",
+          "Alloy arch without pannier mounts",
+          "50 mm Fit Link and seatpost strap"
+        ]
+      }
+    }
+  ]
+}

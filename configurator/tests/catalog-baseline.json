@@ -1,0 +1,529 @@
+{
+  "blur-s": {
+    "handlebar": [
+      null,
+      null,
+      null
+    ],
+    "frames": {
+      "Arkel25": {
+        "total": 12450,
+        "front": 5649.962,
+        "affected": [
+          "Arkel25",
+          "Bottle"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Shock",
+          "Arkel Water Resistant Frame Bag × Frame",
+          "Arkel Water Resistant Frame Bag × Latch",
+          "Bottle + cage × Latch",
+          "Bottle + cage × Arkel Water Resistant Frame Bag"
+        ]
+      },
+      "Arkel4": {
+        "total": 12470,
+        "front": 5661.278,
+        "affected": [
+          "Arkel4",
+          "Bottle"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Shock",
+          "Arkel Water Resistant Frame Bag × Frame",
+          "Arkel Water Resistant Frame Bag × Latch",
+          "Bottle + cage × Latch",
+          "Bottle + cage × Arkel Water Resistant Frame Bag"
+        ]
+      },
+      "Arkel5": {
+        "total": 12510,
+        "front": 5683.582,
+        "affected": [
+          "Arkel5",
+          "Bottle"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Shock",
+          "Arkel Water Resistant Frame Bag × Frame",
+          "Arkel Water Resistant Frame Bag × Latch",
+          "Bottle + cage × Latch",
+          "Bottle + cage × Arkel Water Resistant Frame Bag"
+        ]
+      }
+    },
+    "rail": [
+      "Install Divide first. Requires Divide · 10 mm rail.",
+      null
+    ],
+    "firstHitMm": {
+      "saddleBag": 90,
+      "pack": 40,
+      "rack": null
+    }
+  },
+  "blur-m": {
+    "handlebar": [
+      null,
+      null,
+      null
+    ],
+    "frames": {
+      "Arkel25": {
+        "total": 12450,
+        "front": 5639.771,
+        "affected": [
+          "Arkel25",
+          "Bottle"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Shock",
+          "Arkel Water Resistant Frame Bag × Frame",
+          "Arkel Water Resistant Frame Bag × Latch",
+          "Bottle + cage × Latch",
+          "Bottle + cage × Arkel Water Resistant Frame Bag"
+        ]
+      },
+      "Arkel4": {
+        "total": 12470,
+        "front": 5650.811,
+        "affected": [
+          "Arkel4",
+          "Bottle"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Shock",
+          "Arkel Water Resistant Frame Bag × Frame",
+          "Arkel Water Resistant Frame Bag × Latch",
+          "Bottle + cage × Latch",
+          "Bottle + cage × Arkel Water Resistant Frame Bag"
+        ]
+      },
+      "Arkel5": {
+        "total": 12510,
+        "front": 5672.383,
+        "affected": [
+          "Arkel5",
+          "Bottle"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Shock",
+          "Arkel Water Resistant Frame Bag × Frame",
+          "Arkel Water Resistant Frame Bag × Latch",
+          "Bottle + cage × Latch",
+          "Bottle + cage × Arkel Water Resistant Frame Bag"
+        ]
+      }
+    },
+    "rail": [
+      "Install Divide first. Requires Divide · 10 mm rail.",
+      null
+    ],
+    "firstHitMm": {
+      "saddleBag": 90,
+      "pack": 45,
+      "rack": null
+    }
+  },
+  "blur-l": {
+    "handlebar": [
+      null,
+      null,
+      null
+    ],
+    "frames": {
+      "Arkel25": {
+        "total": 12450,
+        "front": 5628.839,
+        "affected": [
+          "Arkel25",
+          "Bottle"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Shock",
+          "Arkel Water Resistant Frame Bag × Frame",
+          "Arkel Water Resistant Frame Bag × Latch",
+          "Bottle + cage × Latch",
+          "Bottle + cage × Arkel Water Resistant Frame Bag"
+        ]
+      },
+      "Arkel4": {
+        "total": 12470,
+        "front": 5639.48,
+        "affected": [
+          "Arkel4",
+          "Bottle"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Shock",
+          "Arkel Water Resistant Frame Bag × Frame",
+          "Arkel Water Resistant Frame Bag × Latch",
+          "Bottle + cage × Latch",
+          "Bottle + cage × Arkel Water Resistant Frame Bag"
+        ]
+      },
+      "Arkel5": {
+        "total": 12510,
+        "front": 5660.533,
+        "affected": [
+          "Arkel5",
+          "Bottle"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Shock",
+          "Arkel Water Resistant Frame Bag × Frame",
+          "Arkel Water Resistant Frame Bag × Latch",
+          "Bottle + cage × Latch",
+          "Bottle + cage × Arkel Water Resistant Frame Bag"
+        ]
+      }
+    },
+    "rail": [
+      "Install Divide first. Requires Divide · 10 mm rail.",
+      null
+    ],
+    "firstHitMm": {
+      "saddleBag": 125,
+      "pack": 80,
+      "rack": null
+    }
+  },
+  "blur-xl": {
+    "handlebar": [
+      null,
+      null,
+      null
+    ],
+    "frames": {
+      "Arkel25": {
+        "total": 12450,
+        "front": 5617.695,
+        "affected": [
+          "Arkel25",
+          "Bottle"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Shock",
+          "Arkel Water Resistant Frame Bag × Frame",
+          "Arkel Water Resistant Frame Bag × Latch",
+          "Bottle + cage × Latch",
+          "Bottle + cage × Arkel Water Resistant Frame Bag"
+        ]
+      },
+      "Arkel4": {
+        "total": 12470,
+        "front": 5628.232,
+        "affected": [
+          "Arkel4",
+          "Bottle"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Shock",
+          "Arkel Water Resistant Frame Bag × Frame",
+          "Arkel Water Resistant Frame Bag × Latch",
+          "Bottle + cage × Latch",
+          "Bottle + cage × Arkel Water Resistant Frame Bag"
+        ]
+      },
+      "Arkel5": {
+        "total": 12510,
+        "front": 5648.821,
+        "affected": [
+          "Arkel5",
+          "Bottle"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Shock",
+          "Arkel Water Resistant Frame Bag × Frame",
+          "Arkel Water Resistant Frame Bag × Latch",
+          "Bottle + cage × Latch",
+          "Bottle + cage × Arkel Water Resistant Frame Bag"
+        ]
+      }
+    },
+    "rail": [
+      "Install Divide first. Requires Divide · 10 mm rail.",
+      null
+    ],
+    "firstHitMm": {
+      "saddleBag": null,
+      "pack": 135,
+      "rack": null
+    }
+  },
+  "stigmata-m": {
+    "handlebar": [
+      "The 448 mm roll is wider than the 386 mm between the hoods.",
+      "The 400 mm roll needs 410 mm between hoods with our 5 mm allowance per side. This model has 386 mm.",
+      null
+    ],
+    "frames": {
+      "Arkel25": {
+        "total": 10470,
+        "front": 4748.527,
+        "affected": [
+          "Arkel25",
+          "Bottle"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Frame",
+          "Bottle + cage × Latch"
+        ]
+      },
+      "Arkel4": {
+        "total": 10490,
+        "front": 4760.045,
+        "affected": [
+          "Arkel4",
+          "Bottle"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Frame",
+          "Bottle + cage × Latch"
+        ]
+      },
+      "Arkel5": {
+        "total": 10530,
+        "front": 4782.707,
+        "affected": [
+          "Arkel5",
+          "Bottle"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Frame",
+          "Bottle + cage × Latch",
+          "Bottle + cage × Arkel Water Resistant Frame Bag"
+        ]
+      }
+    },
+    "rail": [
+      "Install Divide first. Requires Divide · 10 mm rail.",
+      null
+    ],
+    "firstHitMm": {
+      "saddleBag": null,
+      "pack": null,
+      "rack": null
+    }
+  },
+  "solo-xs": {
+    "handlebar": [
+      "The 448 mm roll is wider than the 382 mm between the hoods.",
+      "The 400 mm roll needs 410 mm between hoods with our 5 mm allowance per side. This model has 382 mm.",
+      null
+    ],
+    "frames": {
+      "Arkel25": {
+        "total": 10810,
+        "front": 4917.864,
+        "affected": [
+          "Arkel25"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Frame"
+        ]
+      },
+      "Arkel4": {
+        "total": 10830,
+        "front": 4929.73,
+        "affected": [
+          "Arkel4",
+          "Bottle"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Frame",
+          "Bottle + cage × Arkel Water Resistant Frame Bag"
+        ]
+      },
+      "Arkel5": {
+        "total": 10870,
+        "front": 4953.071,
+        "affected": [
+          "Arkel5",
+          "Bottle"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Fork",
+          "Arkel Water Resistant Frame Bag × Front tire",
+          "Arkel Water Resistant Frame Bag × Frame",
+          "Bottle + cage × Arkel Water Resistant Frame Bag"
+        ]
+      }
+    },
+    "rail": [
+      "Install Divide first. Requires Divide · 10 mm rail.",
+      null
+    ],
+    "firstHitMm": {
+      "saddleBag": null,
+      "pack": null,
+      "rack": null
+    }
+  },
+  "solo-s": {
+    "handlebar": [
+      "The 448 mm roll is wider than the 402 mm between the hoods.",
+      "The 400 mm roll needs 410 mm between hoods with our 5 mm allowance per side. This model has 402 mm.",
+      null
+    ],
+    "frames": {
+      "Arkel25": {
+        "total": 10810,
+        "front": 4914.638,
+        "affected": [],
+        "warnings": []
+      },
+      "Arkel4": {
+        "total": 10830,
+        "front": 4926.147,
+        "affected": [
+          "Arkel4"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Frame"
+        ]
+      },
+      "Arkel5": {
+        "total": 10870,
+        "front": 4949.085,
+        "affected": [
+          "Arkel5",
+          "Bottle"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Frame",
+          "Bottle + cage × Arkel Water Resistant Frame Bag"
+        ]
+      }
+    },
+    "rail": [
+      "Install Divide first. Requires Divide · 10 mm rail.",
+      null
+    ],
+    "firstHitMm": {
+      "saddleBag": null,
+      "pack": null,
+      "rack": null
+    }
+  },
+  "solo-m": {
+    "handlebar": [
+      "The 448 mm roll is wider than the 402 mm between the hoods.",
+      "The 400 mm roll needs 410 mm between hoods with our 5 mm allowance per side. This model has 402 mm.",
+      null
+    ],
+    "frames": {
+      "Arkel25": {
+        "total": 10810,
+        "front": 4912.472,
+        "affected": [],
+        "warnings": []
+      },
+      "Arkel4": {
+        "total": 10830,
+        "front": 4923.636,
+        "affected": [
+          "Arkel4"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Frame"
+        ]
+      },
+      "Arkel5": {
+        "total": 10870,
+        "front": 4945.984,
+        "affected": [
+          "Arkel5"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Frame"
+        ]
+      }
+    },
+    "rail": [
+      "Install Divide first. Requires Divide · 10 mm rail.",
+      null
+    ],
+    "firstHitMm": {
+      "saddleBag": null,
+      "pack": null,
+      "rack": null
+    }
+  },
+  "solo-l": {
+    "handlebar": [
+      "The 448 mm roll is wider than the 422 mm between the hoods.",
+      null,
+      null
+    ],
+    "frames": {
+      "Arkel25": {
+        "total": 10810,
+        "front": 4909.501,
+        "affected": [],
+        "warnings": []
+      },
+      "Arkel4": {
+        "total": 10830,
+        "front": 4920.701,
+        "affected": [],
+        "warnings": []
+      },
+      "Arkel5": {
+        "total": 10870,
+        "front": 4942.607,
+        "affected": [
+          "Arkel5"
+        ],
+        "warnings": [
+          "Arkel Water Resistant Frame Bag × Frame"
+        ]
+      }
+    },
+    "rail": [
+      "Install Divide first. Requires Divide · 10 mm rail.",
+      null
+    ],
+    "firstHitMm": {
+      "saddleBag": null,
+      "pack": null,
+      "rack": null
+    }
+  },
+  "solo-xl": {
+    "handlebar": [
+      "The 448 mm roll is wider than the 422 mm between the hoods.",
+      null,
+      null
+    ],
+    "frames": {
+      "Arkel25": {
+        "total": 10810,
+        "front": 4903.869,
+        "affected": [],
+        "warnings": []
+      },
+      "Arkel4": {
+        "total": 10830,
+        "front": 4914.656,
+        "affected": [],
+        "warnings": []
+      },
+      "Arkel5": {
+        "total": 10870,
+        "front": 4936.044,
+        "affected": [],
+        "warnings": []
+      }
+    },
+    "rail": [
+      "Install Divide first. Requires Divide · 10 mm rail.",
+      null
+    ],
+    "firstHitMm": {
+      "saddleBag": null,
+      "pack": null,
+      "rack": null
+    }
+  }
+}

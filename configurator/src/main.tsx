@@ -6,7 +6,7 @@ import {createRoot} from 'react-dom/client'
 import {create} from 'zustand'
 import {Mountain, Rotate3d, Plus, Minus, RotateCcw, Check, ArrowUpRight, ChevronDown, Info, Focus, X, Bike, LoaderCircle} from 'lucide-react'
 import {studio,views,type Options,type Studio,type View} from './studio'
-import {rearBags,clearance, parts, unavailableReason, bikeInfo, isGravel, pack, divide, type Assembly, type Rear, mounts, catalog, items, estimate, assemblies, bikes, models, type Model} from './catalog'
+import {rearBags,clearance, parts, unavailableReason, bikeInfo, isGravel, pack, divide, type Assembly, type Rear, mounts, catalog, registry, items, estimate, assemblies, bikes, models, type Model} from './catalog'
 import {CompatibilityReport} from './CompatibilityReport'
 import {HardwareDetails} from './HardwareDetails'
 import {GearCatalog} from './GearCatalog'
@@ -230,14 +230,14 @@ function App(){
               select(m)
             }}>{load[m]?<Check/>:<Focus/>}{m}</button>)}</div>
           {mount && <div className="options">
-            {items.filter(i=>catalog[i].mount===mount).map(i=>{
+            {items.filter(i=>catalog[i].mount===mount&&(!registry[i].retired||selected===i)).map(i=>{
               const item=catalog[i]
               const reason=unavailableReason(model,i)
               const action=selected===i?'Remove':selected?'Swap to':'Install'
               return <div className="choice" key={i}>
                 <div>
                   <h3>{item.name}</h3>
-                  <p>{item.size}{i==='Compact'&&' · '+item.grams+' g estimated'}{reason&&' · Unavailable'}</p>
+                  <p>{item.size}{registry[i].massSource==='estimate'&&' · '+item.grams+' g estimated'}{reason&&' · Unavailable'}</p>
                   {reason?<p>{reason}</p>:<HardwareDetails rig={settings} id={i}/>}
                 </div>
                 {!reason&&
@@ -273,14 +273,15 @@ function App(){
           {(['Rear','Divide'] as const).map(id=>{
             const rack=id==='Divide'
             const active=fitted===id
+            if(registry[id].retired&&!active)return null
             const label=rack?'Divide':'AeroPack'
             const expanded=details===id
             return <div key={id}>
               <div className={'card'+(active?' active':'')+(active&&clash?' blocked':'')}>
                 <div className="product">
-                  <img src={rack?'./divide.png':'./pack.png'} alt={rack?'Black rack with low pannier rails':'Black roll-top bag and alloy arch'}/>
+                  <img src={'./'+registry[id].preview} alt={rack?'Black rack with low pannier rails':'Black roll-top bag and alloy arch'}/>
                   <div><h3>{assemblies[id].name}</h3>
-                    {rack?<><p>Rear rack · Axle Fit Kit</p><p>960 g · Bags sold separately</p></>:
+                    {rack?<><p>Rear rack · Axle Fit Kit</p><p>{divide.grams} g · Bags sold separately</p></>:
                       <><p>{pack.variant}</p><p>{pack.capacity} L main bag + {pack.pockets} L pockets</p></>}
                   </div>
                 </div>
@@ -302,6 +303,7 @@ function App(){
           {rearBags.map(id=>{
             const item=catalog[id]
             const active=load[item.mount]===id
+            if(registry[id].retired&&!active)return null
             if(id!=='SeatBag'&&unavailableReason(model,id,fitted))return null
             const action=active?'Remove':id==='SeatBag'&&fitted?'Swap to':'Install'
             return <div key={id} className="choice">

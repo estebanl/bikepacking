@@ -33,14 +33,21 @@ import solo_xl_centers from './fit/solo-xl/centers.json' with {type:'json'}
 import contacts from './contacts.json' with {type:'json'}
 import overlap from './overlap.json' with {type:'json'}
 
-export const pack = {
-  name: 'Tailfin AeroPack',
-  currentName: 'CargoPack',
-  variant: 'Fixed alloy · Fast Release',
-  capacity: 18, pockets: 3,
-  length: 430, frontWidth: 128, rearWidth: 165, arch: 447,
-  hardware: ['Replacement thru-axle', 'Fast Release dropouts', 'Alloy arch without pannier mounts', '50 mm Fit Link and seatpost strap'],
-  url: 'https://www.tailfin.cc/us/product/racks-rear-systems/rear-systems/cargopack-system/'
+import registry from './registry.generated.json' with {type:'json'}
+
+export type Assembly=keyof typeof registry
+export type Rear='Rear'|'Divide'
+export type Item=Exclude<Assembly,Rear>
+export const variants=Object.keys(registry) as Assembly[]
+export const items=variants.filter((id):id is Item=>id!=='Rear'&&id!=='Divide')
+export const selectable=([...items,'Rear','Divide'] as const).filter(id=>!registry[id].retired)
+export {registry}
+const rear=registry.Rear
+export const pack={
+  name:rear.name,...rear.pack,...rear.dimensionsMm,url:rear.source
+}
+export const divide={
+  name:registry.Divide.name,grams:registry.Divide.grams,litres:registry.Divide.litres,url:registry.Divide.source
 }
 
 export const mounts = ['Top tube','Frame','Handlebar','Down tube'] as const
@@ -48,41 +55,18 @@ export const rackBags=['RackTop','PanLeft','PanRight'] as const
 export const rearBags=['SeatBag',...rackBags] as const
 type RearBag=typeof rearBags[number]
 export type Mount = typeof mounts[number]|'Saddle'|'Rack top'|'Left rail'|'Right rail'
-export type Item = keyof typeof contacts
 export type Loadout = Partial<Record<Mount, Item>>
 
-export const catalog:Record<Item,{mount:Mount,name:string,size:string,grams:number|null,litres:number,x:number}> = {
-  SeatBag:{mount:'Saddle',name:'Saddle bag',size:'6 L',grams:350,litres:6,x:-368},
-  RackTop:{mount:'Rack top',name:'Rack-top bag',size:'7 L',grams:420,litres:7,x:-469},
-  PanLeft:{mount:'Left rail',name:'Left pannier',size:'9 L',grams:510,litres:9,x:-483},
-  PanRight:{mount:'Right rail',name:'Right pannier',size:'9 L',grams:510,litres:9,x:-483},
-  Zip08:{mount:'Top tube',name:'Tailfin Top Tube Bag · Zip',size:'0.8 L',grams:150,litres:0.8,x:259},
-  Zip11:{mount:'Top tube',name:'Tailfin Top Tube Bag · Zip',size:'1.1 L',grams:166,litres:1.1,x:248},
-  Half:{mount:'Frame',name:'Tailfin Half Frame Bag',size:'2.3 L',grams:248,litres:2.3,x:144},
-  Compact:{mount:'Frame',name:'Compact Frame Bag',size:'1 L',grams:140,litres:1,x:189},
-  Arkel25:{mount:'Frame',name:'Arkel Water Resistant Frame Bag',size:'2.5 L',grams:160,litres:2.5,x:centers.Arkel25},
-  Arkel4:{mount:'Frame',name:'Arkel Water Resistant Frame Bag',size:'4 L',grams:180,litres:4,x:centers.Arkel4},
-  Arkel5:{mount:'Frame',name:'Arkel Water Resistant Frame Bag',size:'5 L',grams:220,litres:5,x:centers.Arkel5},
-  Roll:{mount:'Handlebar',name:'Tailfin Bar Cage + Dry Bag',size:'8 L',grams:499,litres:8,x:615},
-  Pack9:{mount:'Handlebar',name:'ORTLIEB Handlebar-Pack',size:'9 L',grams:375,litres:9,x:607},
-  PackQR:{mount:'Handlebar',name:'ORTLIEB Handlebar-Pack QR',size:'11 L',grams:530,litres:11,x:624},
-  Bottle:{mount:'Down tube',name:'Bottle + cage',size:'750 ml',grams:null,litres:0.75,x:136},
-  Short:{mount:'Down tube',name:'Bottle + cage',size:'500 ml',grams:null,litres:0.5,x:122},
-  Raised:{mount:'Down tube',name:'Bottle + cage',size:'750 ml · raised 35 mm',grams:null,litres:0.75,x:153},
-  ShortRaised:{mount:'Down tube',name:'Bottle + cage',size:'500 ml · raised 35 mm',grams:null,litres:0.5,x:138}
-}
-export const items = Object.keys(catalog) as Item[]
+// Keep saved IDs (including retired gear) separate from the browse list.
+export const catalog=Object.fromEntries(items.map(id=>{
+  const {attachment,name,size,grams,litres,loadCenterMm}=registry[id]
+  return [id,{mount:attachment.mount,name,size,grams,litres,x:loadCenterMm.x}]
+})) as Record<Item,{mount:Mount,name:string,size:string,grams:number|null,litres:number,x:number}>
 
-export type Rear = 'Rear'|'Divide'
-export type Assembly = Item|Rear
 export const isRearBag=(id:Assembly):id is RearBag=>rearBags.some(bag=>bag===id)
-export const divide = {
-  name:'Old Man Mountain Divide', grams:960, litres:0,
-  url:'https://oldmanmountain.com/products/divide'
-}
 export type Payload = Partial<Record<Assembly,number>>
 export const assemblies = {...catalog,Divide:divide,Rear:{
-  name:pack.name,grams:1129,litres:pack.capacity+pack.pockets,x:-417
+  name:pack.name,grams:rear.grams,litres:rear.litres,x:rear.loadCenterMm.x
 }}
 
 // Hardware belongs to its assembly. Separate purchases have no measured
@@ -94,25 +78,7 @@ type Hardware = {
   check:string
   host?:Rear
 }
-const pannier:Hardware={host:'Divide',requires:'Divide · 10 mm rail',supplied:'Pannier hooks',check:'Hook fit and heel clearance'}
-const cage={requires:'64 mm down-tube bosses',supplied:'Bottle cage',check:'Boss location and bolt clearance'}
-const raised={...cage,supplied:'Cage with 35 mm offset'}
-const zip={requires:'Top tube',supplied:'Bag straps',check:'Strap clearance'}
-const frame={requires:'Frame triangle',supplied:'Bag straps',check:'Strap routing'}
-export const hardware:Record<Assembly,Hardware>={
-  Zip08:zip, Zip11:zip, Half:frame, Compact:frame, Arkel25:frame, Arkel4:frame, Arkel5:frame,
-  Bottle:cage, Short:cage, Raised:raised, ShortRaised:raised,
-  Roll:{requires:'31.8 mm bar',supplied:'Bar Cage and clamps',check:'Clamp space and cable routing'},
-  Pack9:{requires:'Handlebar',supplied:'Straps and foam spacers',check:'Strap space and cable routing'},
-  PackQR:{requires:'Handlebar',supplied:'Bar-Lock mount',check:'Cord routing and bar shape'},
-  Rear:{requires:'Rear thru-axle and seatpost',supplied:'Fast Release arch, Fit Link and strap',
-    separate:'Matching replacement axle if absent from kit',check:'Axle thread, derailleur adapter and post clearance'},
-  Divide:{requires:'Rear axle and seatstays',supplied:'Rack hardware and extenders',
-    separate:'Axle Fit Kit with seatstay pucks (mass excluded)',check:'Axle thread and puck placement'},
-  SeatBag:{requires:'Saddle rails and post',supplied:'Bag straps',check:'Rail and post clearance'},
-  RackTop:{host:'Divide',requires:'Divide deck',supplied:'Deck straps',check:'Strap reach'},
-  PanLeft:pannier, PanRight:pannier
-}
+export const hardware=Object.fromEntries(variants.map(id=>[id,registry[id].hardware])) as Record<Assembly,Hardware>
 
 // Horizontal millimetres from the bottom bracket, matching build_blur.py.
 export {bikes}
@@ -151,11 +117,14 @@ export function unavailableReason(model:Model,id:Item,fitted:Rear|null=null){
   if(host&&host!==fitted)return 'Install '+host+' first. Requires '+requires+'.'+
     (fitted==='Rear'?' This AeroPack has no rack deck or pannier rails.':'')
   if(id==='SeatBag'&&fitted)return 'Remove '+assemblies[fitted].name+' before fitting the saddle bag.'
-  if(fit[model].contacts[id])return
+  if(fit[model].contacts[id] && fit[model].centers[id]!==undefined)return
   const {hoodWidth}=clearance(model)
   if(!hoodWidth)return 'No 3D model for this bike size.'
-  if(id==='Roll')return 'The 448 mm roll is wider than the '+hoodWidth+' mm between the hoods.'
-  if(id==='Pack9')return 'The 400 mm roll needs 410 mm between hoods with our 5 mm allowance per side. This model has '+hoodWidth+' mm.'
+  if(id==='Roll')return 'The '+registry.Roll.dimensionsMm.width+' mm roll is wider than the '+hoodWidth+' mm between the hoods.'
+  if(id==='Pack9'){
+    const width=registry.Pack9.dimensionsMm.width
+    return 'The '+width+' mm roll needs '+(width+10)+' mm between hoods with our 5 mm allowance per side. This model has '+hoodWidth+' mm.'
+  }
   return 'No 3D model for this bike size.'
 }
 export function dimensions(model:Model){
@@ -224,7 +193,7 @@ export function estimate(load:Loadout,fitted:Rear|null,drop:number,payload:Paylo
     cargo+=contents
     if(id===load['Down tube']) water=part.litres
     else capacity+=part.litres
-    let x=id==='Divide'?rack.x:assemblies[id].x+report.centers[id]!-centers[id]
+    let x=id==='Divide'?rack.x:assemblies[id].x+report.centers[id]!-registry[id].loadCenterMm.referenceX
     // Blur travel follows SEAT_TUBE_ACTUAL in build_blur.py. Fixed posts have zero drop.
     if(id==='SeatBag')x+=drop*Math.cos(70.5*Math.PI/180)
     front+=((dry??0)+contents)*(x-geometry.rearX)/geometry.wheelbase

@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "productId": "ortlieb-handlebar-qr",
+  "category": "Bags",
+  "source": "https://downloads.ortlieb.com/datasheet/en/handlebar_pack_qr.pdf",
+  "variants": [
+    {
+      "id": "PackQR",
+      "order": 13,
+      "name": "ORTLIEB Handlebar-Pack QR",
+      "size": "11 L",
+      "variant": "Bar-Lock · 320 mm",
+      "grams": 530,
+      "litres": 11,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "width": 320,
+        "height": 220,
+        "depth": 180
+      },
+      "attachment": {
+        "mount": "Handlebar",
+        "node": "PackQR"
+      },
+      "hardware": {
+        "requires": "Handlebar",
+        "supplied": "Bar-Lock mount",
+        "check": "Cord routing and bar shape"
+      },
+      "loadCenterMm": {
+        "x": 624,
+        "referenceX": 624
+      },
+      "model": "gear.glb",
+      "preview": "PackQR.webp"
+    }
+  ]
+}
