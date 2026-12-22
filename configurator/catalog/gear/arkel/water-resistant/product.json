@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "productId": "arkel-water-resistant",
+  "category": "Bags",
+  "source": "https://arkel.ca/collections/bikepacking/products/water-resistant-frame-bag",
+  "variants": [
+    {
+      "id": "Arkel25",
+      "order": 8,
+      "name": "Arkel Water Resistant Frame Bag",
+      "size": "2.5 L",
+      "variant": "Small · 413 × 152 mm",
+      "grams": 160,
+      "litres": 2.5,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "length": 413,
+        "height": 152,
+        "width": 70
+      },
+      "attachment": {
+        "mount": "Frame",
+        "node": "Arkel25"
+      },
+      "hardware": {
+        "requires": "Frame triangle",
+        "supplied": "Bag straps",
+        "check": "Strap routing"
+      },
+      "loadCenterMm": {
+        "x": 163,
+        "referenceX": 163
+      },
+      "model": "gear.glb",
+      "preview": "Arkel25.webp"
+    },
+    {
+      "id": "Arkel4",
+      "order": 9,
+      "name": "Arkel Water Resistant Frame Bag",
+      "size": "4 L",
+      "variant": "Medium · 476 × 190 mm",
+      "grams": 180,
+      "litres": 4,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "length": 476,
+        "height": 190,
+        "width": 70
+      },
+      "attachment": {
+        "mount": "Frame",
+        "node": "Arkel4"
+      },
+      "hardware": {
+        "requires": "Frame triangle",
+        "supplied": "Bag straps",
+        "check": "Strap routing"
+      },
+      "loadCenterMm": {
+        "x": 169,
+        "referenceX": 169
+      },
+      "model": "gear.glb",
+      "preview": "Arkel4.webp"
+    },
+    {
+      "id": "Arkel5",
+      "order": 10,
+      "name": "Arkel Water Resistant Frame Bag",
+      "size": "5 L",
+      "variant": "Large · 520 × 235 mm",
+      "grams": 220,
+      "litres": 5,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "length": 520,
+        "height": 235,
+        "width": 70
+      },
+      "attachment": {
+        "mount": "Frame",
+        "node": "Arkel5"
+      },
+      "hardware": {
+        "requires": "Frame triangle",
+        "supplied": "Bag straps",
+        "check": "Strap routing"
+      },
+      "loadCenterMm": {
+        "x": 175,
+        "referenceX": 175
+      },
+      "model": "gear.glb",
+      "preview": "Arkel5.webp"
+    }
+  ]
+}

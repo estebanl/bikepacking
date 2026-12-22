@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "productId": "generic-bottle",
+  "category": "Hydration",
+  "source": null,
+  "variants": [
+    {
+      "id": "Bottle",
+      "order": 14,
+      "name": "Bottle + cage",
+      "size": "750 ml",
+      "variant": "Generic · Standard cage position",
+      "grams": null,
+      "litres": 0.75,
+      "massSource": "unknown",
+      "dimensionsMm": {},
+      "attachment": {
+        "mount": "Down tube",
+        "node": "Bottle"
+      },
+      "hardware": {
+        "requires": "64 mm down-tube bosses",
+        "supplied": "Bottle cage",
+        "check": "Boss location and bolt clearance"
+      },
+      "loadCenterMm": {
+        "x": 136,
+        "referenceX": 141
+      },
+      "model": "gear.glb",
+      "preview": "Bottle.webp"
+    },
+    {
+      "id": "Short",
+      "order": 15,
+      "name": "Bottle + cage",
+      "size": "500 ml",
+      "variant": "Generic · Standard cage position",
+      "grams": null,
+      "litres": 0.5,
+      "massSource": "unknown",
+      "dimensionsMm": {},
+      "attachment": {
+        "mount": "Down tube",
+        "node": "Short"
+      },
+      "hardware": {
+        "requires": "64 mm down-tube bosses",
+        "supplied": "Bottle cage",
+        "check": "Boss location and bolt clearance"
+      },
+      "loadCenterMm": {
+        "x": 122,
+        "referenceX": 127
+      },
+      "model": "gear.glb",
+      "preview": "Short.webp"
+    },
+    {
+      "id": "Raised",
+      "order": 16,
+      "name": "Bottle + cage",
+      "size": "750 ml · raised 35 mm",
+      "variant": "Generic · Raised cage position",
+      "grams": null,
+      "litres": 0.75,
+      "massSource": "unknown",
+      "dimensionsMm": {},
+      "attachment": {
+        "mount": "Down tube",
+        "node": "Raised"
+      },
+      "hardware": {
+        "requires": "64 mm down-tube bosses",
+        "supplied": "Cage with 35 mm offset",
+        "check": "Boss location and bolt clearance"
+      },
+      "loadCenterMm": {
+        "x": 153,
+        "referenceX": 158
+      },
+      "model": "gear.glb",
+      "preview": "Raised.webp"
+    },
+    {
+      "id": "ShortRaised",
+      "order": 17,
+      "name": "Bottle + cage",
+      "size": "500 ml · raised 35 mm",
+      "variant": "Generic · Raised cage position",
+      "grams": null,
+      "litres": 0.5,
+      "massSource": "unknown",
+      "dimensionsMm": {},
+      "attachment": {
+        "mount": "Down tube",
+        "node": "ShortRaised"
+      },
+      "hardware": {
+        "requires": "64 mm down-tube bosses",
+        "supplied": "Cage with 35 mm offset",
+        "check": "Boss location and bolt clearance"
+      },
+      "loadCenterMm": {
+        "x": 138,
+        "referenceX": 143
+      },
+      "model": "gear.glb",
+      "preview": "ShortRaised.webp"
+    }
+  ]
+}

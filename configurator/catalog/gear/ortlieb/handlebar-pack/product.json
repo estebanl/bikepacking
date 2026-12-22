@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "productId": "ortlieb-handlebar-pack",
+  "category": "Bags",
+  "source": "https://downloads.ortlieb.com/datasheet/en/handlebar_pack.pdf",
+  "variants": [
+    {
+      "id": "Pack9",
+      "order": 12,
+      "name": "ORTLIEB Handlebar-Pack",
+      "size": "9 L",
+      "variant": "Straps and spacers · 400 mm",
+      "grams": 375,
+      "litres": 9,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "width": 400,
+        "height": 160,
+        "depth": 160
+      },
+      "attachment": {
+        "mount": "Handlebar",
+        "node": "Pack9"
+      },
+      "hardware": {
+        "requires": "Handlebar",
+        "supplied": "Straps and foam spacers",
+        "check": "Strap space and cable routing"
+      },
+      "loadCenterMm": {
+        "x": 607,
+        "referenceX": 607
+      },
+      "model": "gear.glb",
+      "preview": "Pack9.webp"
+    }
+  ]
+}

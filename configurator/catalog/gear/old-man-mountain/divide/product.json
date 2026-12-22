@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "productId": "old-man-mountain-divide",
+  "category": "Racks",
+  "source": "https://oldmanmountain.com/products/divide",
+  "variants": [
+    {
+      "id": "Divide",
+      "order": 18,
+      "name": "Old Man Mountain Divide",
+      "variant": "Axle Fit Kit · Bags sold separately",
+      "grams": 960,
+      "litres": 0,
+      "massSource": "manufacturer",
+      "dimensionsMm": {},
+      "attachment": {
+        "mount": "Rear",
+        "node": "DivideSocket"
+      },
+      "hardware": {
+        "requires": "Rear axle and seatstays",
+        "supplied": "Rack hardware and extenders",
+        "separate": "Axle Fit Kit with seatstay pucks (mass excluded)",
+        "check": "Axle thread and puck placement"
+      },
+      "loadCenterMm": {
+        "x": -469,
+        "referenceX": -469
+      },
+      "model": "divide.glb",
+      "preview": "divide.png"
+    }
+  ]
+}

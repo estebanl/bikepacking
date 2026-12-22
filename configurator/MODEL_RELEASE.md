@@ -47,8 +47,8 @@ Check the shared `src/divide.json` entries for rack contacts, center and travel.
 
 ### Register the variant
 
-1. In [catalog.ts](src/catalog.ts), check each size's `fit` imports. The Blur M contact keys define `Item`. Register `Roll` under `Handlebar` with the name, size, 499 g, 8 L and reference X of 615 mm. For a variant absent on Blur M, extend the item type and reference data before registration. An empty contact list means modeled with no detected hits. A missing key disables installation.
-2. Add the Bags category, Small label and canonical URL in [GearCatalog.tsx](src/GearCatalog.tsx). Supply [Roll.webp](public/Roll.webp) separately from the GLB export. Check search, filters, thumbnail and variant counts. Update expected counts in the browser tests when adding products.
+1. Register the permanent variant ID in a [product manifest](catalog/README.md). For example, [Roll](catalog/gear/tailfin/bar-cage/product.json) uses Handlebar, 499 g, 8 L and reference X of 615 mm. Supply [Roll.webp](public/Roll.webp) separately from the GLB export. Run `npm run catalog` to validate and generate the registry.
+2. In [catalog.ts](src/catalog.ts), check each size's fit imports. Installation needs both a contact list and a center for that size. An empty list means no detected hits. A variant may be absent on Blur M. Check search, filters and thumbnails. Browser tests derive the total from the registry.
 3. Keep the node, catalog, payload and saved load ID identical. Review [rigFile.ts](src/rigFile.ts) preview defaults and bike changes. Preserve old version 1 links. Extend tests for any new mount, swap or removal rule.
 
 ## Verify before merging

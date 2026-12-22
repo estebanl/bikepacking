@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "productId": "generic-saddle",
+  "category": "Bags",
+  "source": null,
+  "variants": [
+    {
+      "id": "SeatBag",
+      "order": 0,
+      "name": "Saddle bag",
+      "size": "6 L",
+      "variant": "Generic · Saddle rails · Estimated dry mass",
+      "grams": 350,
+      "litres": 6,
+      "massSource": "estimate",
+      "dimensionsMm": {},
+      "attachment": {
+        "mount": "Saddle",
+        "node": "SeatBag"
+      },
+      "hardware": {
+        "requires": "Saddle rails and post",
+        "supplied": "Bag straps",
+        "check": "Rail and post clearance"
+      },
+      "loadCenterMm": {
+        "x": -368,
+        "referenceX": -368
+      },
+      "model": "gear.glb",
+      "preview": "SeatBag.webp"
+    }
+  ]
+}

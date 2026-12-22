@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "productId": "generic-compact",
+  "category": "Bags",
+  "source": null,
+  "variants": [
+    {
+      "id": "Compact",
+      "order": 7,
+      "name": "Compact Frame Bag",
+      "size": "1 L",
+      "variant": "Generic · Estimated dry mass",
+      "grams": 140,
+      "litres": 1,
+      "massSource": "estimate",
+      "dimensionsMm": {},
+      "attachment": {
+        "mount": "Frame",
+        "node": "Compact"
+      },
+      "hardware": {
+        "requires": "Frame triangle",
+        "supplied": "Bag straps",
+        "check": "Strap routing"
+      },
+      "loadCenterMm": {
+        "x": 189,
+        "referenceX": 189
+      },
+      "model": "gear.glb",
+      "preview": "Compact.webp"
+    }
+  ]
+}

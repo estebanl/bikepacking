@@ -3,10 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "catalog": "node catalog/generate.mjs",
+    "predev": "npm run catalog",
     "dev": "vite",
+    "prebuild": "npm run catalog",
     "build": "tsc --noEmit && vite build --base=./",
+    "pretest": "npm run catalog",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "assets": "node art/export.mjs",
+    "prereview": "npm run catalog",
     "review": "playwright test",
     "clearance": "node art/clearance.mjs"
   },

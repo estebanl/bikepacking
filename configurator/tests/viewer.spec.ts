@@ -1,4 +1,6 @@
 import {test,expect} from '@playwright/test'
+import registry from '../src/registry.generated.json' with {type:'json'}
+const available=Object.values(registry).filter(v=>!v.retired)
 
 for(const mobile of [false,true]){
   const name=mobile?'mobile':'desktop'
@@ -389,8 +391,8 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' searchable g
   await expect(browse).toBeEnabled({timeout:20000})
   if(mobile)await browse.tap()
   else await browse.click()
-  await expect(cards).toHaveCount(20)
-  await expect(dialog.getByRole('link')).toHaveCount(11)
+  await expect(cards).toHaveCount(available.length)
+  await expect(dialog.getByRole('link')).toHaveCount(available.filter(v=>v.source).length)
   await expect.poll(()=>dialog.locator('img').evaluateAll(images=>images.every(img=>(img as HTMLImageElement).naturalWidth>0))).toBe(true)
   expect(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth)).toBe(true)
   await search.fill('arkel')
@@ -417,7 +419,7 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' searchable g
   await dialog.getByLabel('Category').selectOption('Racks')
   await expect(dialog.getByText(/No gear matches/)).toBeVisible()
   await clear.click()
-  await expect(cards).toHaveCount(20)
+  await expect(cards).toHaveCount(available.length)
   await search.fill('zip')
   await dialog.getByRole('button',{name:/Install .*1.1 L/}).click()
   await expect(canvas).toHaveAttribute('data-gear','Zip11')
@@ -724,7 +726,7 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' rear luggage
   await button('Browse gear').click()
   const dialog=page.getByRole('dialog')
   await dialog.getByLabel('Mount',{exact:true}).selectOption('Rear')
-  await expect(dialog.locator('article')).toHaveCount(6)
+  await expect(dialog.locator('article')).toHaveCount(available.filter(v=>['Rear','Left rail','Right rail','Rack top','Saddle'].includes(v.attachment.mount)).length)
   await expect(dialog.getByText(/Install Divide first/)).toHaveCount(3)
   await dialog.getByRole('button',{name:/Install Saddle bag/}).click()
   await expect(canvas).toHaveAttribute('data-gear','SeatBag')

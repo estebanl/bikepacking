@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "productId": "tailfin-half",
+  "category": "Bags",
+  "source": "https://www.tailfin.cc/ca/product/frame-bags/half-frame-bag/",
+  "variants": [
+    {
+      "id": "Half",
+      "order": 6,
+      "name": "Tailfin Half Frame Bag",
+      "size": "2.3 L",
+      "variant": "With straps",
+      "grams": 248,
+      "litres": 2.3,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "length": 412,
+        "height": 119
+      },
+      "attachment": {
+        "mount": "Frame",
+        "node": "Half"
+      },
+      "hardware": {
+        "requires": "Frame triangle",
+        "supplied": "Bag straps",
+        "check": "Strap routing"
+      },
+      "loadCenterMm": {
+        "x": 144,
+        "referenceX": 155
+      },
+      "model": "gear.glb",
+      "preview": "Half.webp"
+    }
+  ]
+}
