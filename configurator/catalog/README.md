@@ -22,3 +22,15 @@ Run `npm run build && node catalog/measure.mjs` with Playwright Chromium install
 | Manifest registry | 31,070,389 | 3,713,919 | 808 | 3,238,468 | 680 |
 
 The [reference outcomes](../tests/catalog-baseline.json) were captured before migration using [these scenarios](reference.mjs). Each bike includes handlebar restrictions, all three Arkel sizes with a full bottle, rack eligibility and first interference at sampled travel positions. Null means no restriction or no hit in the sampled range. Fixed posts only sample zero. Review changes against the geometry and measurements before updating the snapshot.
+
+## Arkel on-demand pilot (#69)
+
+Open the configurator with `?arkel=1` before any `#rig=` fragment, or build with `VITE_ARKEL_PILOT=1`. The query flag applies to that page session. Saved rigs and shared links keep their original format. The default viewer still uses the bundled bags. Keep those bundles and contact reports through phase 3.
+
+Browsing uses previews only. Selecting an Arkel bag downloads one additional Meshopt shell from `./arkel-v1/<variant ID>.glb`. Set `VITE_GEAR_BASE_URL` at build time to serve the release directory under another base URL. That host must allow cross-origin reads from the viewer. Bump the release in `art/pilot.mjs` when replacing published assets.
+
+Each viewer keeps one decoded bag. A failed swap leaves the previous selection and contents in place. When restoring a rig or switching bikes, the bundled model stays visible until the independent shell is ready. **Retry model** retries the download.
+
+From `configurator/`, run `npm run pilot` with Blender installed to regenerate the three shells and `src/arkel.json` without replacing legacy reports. The profile origin is the midpoint of the attachment line in millimetres from the bottom bracket. X points forward, Y up and Z to the drive side. The slope is in radians. Each strap station stores 32 radial distances from 15 mm below the top surface, starting upward and rotating toward the non-drive side. The viewer places the shell and estimated load center using the same origin and slope.
+
+Run `npm test` to compare the decoded meshes against all ten sizes, then `npm run build` and `npm run review -- -g "Arkel pilot|searchable gear catalog"` for desktop and mobile checks. The comparison covers static modeled contacts. Flexible webbing and hardware are approximations.

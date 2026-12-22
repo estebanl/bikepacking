@@ -7,6 +7,7 @@ WORK = ROOT / 'work'
 model = os.environ.get('RIG_BIKE','blur-m')
 chart = json.loads((ROOT.parent/'src/bikes.json').read_text())[model]
 reports = ROOT.parent/'src' if model=='blur-m' else ROOT.parent/'src/fit'/model
+pilot = os.environ.get('RIG_PILOT') == '1'
 reports.mkdir(exist_ok=True,parents=True)
 bike = runpy.run_path(str(WORK / 'build_blur.py'),init_globals={
     'geometry':chart,'gravel':not model.startswith('blur-'),'solo':model.startswith('solo-')})
@@ -23,6 +24,8 @@ def marker(name, p, coll):
 
 
 def export(name, objects):
+    if pilot and name=='blur':
+        return
     bpy.ops.object.select_all(action='DESELECT')
     for obj in objects:
         obj.select_set(True)
@@ -65,6 +68,11 @@ def part(name, parts, mat):
 
 def tube(points, a, b, ref=(0,1,0), exp=3):
     return p_tube([tuple(p)+(a,b) for p in points], seg=16, sub=5, exp=exp, ref=ref)
+
+
+# The pilot exits after sampling the top tube, before legacy reports or previews.
+if pilot:
+    runpy.run_path(str(ROOT / 'gear.py'), init_globals=globals())
 
 
 def block(p, x, y, z):

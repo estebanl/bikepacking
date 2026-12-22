@@ -13,7 +13,8 @@
     "assets": "node art/export.mjs",
     "prereview": "npm run catalog",
     "review": "playwright test",
-    "clearance": "node art/clearance.mjs"
+    "clearance": "node art/clearance.mjs",
+    "pilot": "node art/pilot.mjs"
   },
   "dependencies": {
     "lucide-react": "0.542.0",

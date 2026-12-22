@@ -111,12 +111,24 @@ for f in (-1,1):
 # profile from the product photo, using the published dimensions in mm.
 arkel_sizes={'Arkel25':(413,152),'Arkel4':(476,190),'Arkel5':(520,235)}
 arkel_centers={}
+sections={}
+local_mounts={}
+
 for key,(length,height) in arkel_sizes.items():
     begin(key)
     def pos(t):
         return 65+(t-.5)*length
     for t in (.16,.51,.78):
         s=pos(t)
+        if pilot:
+            center=top(s,0,-15)
+            radii = []
+            for i in range(32):
+                angle=i*pi/16
+                hit=surface(center,up*cos(angle)+side*sin(angle))
+                radii.append(round((hit-center).length,3))
+            sections[str(round(s-65,3))]=radii
+            continue
         strap(s,-1)
         pad=surface(top(s,0,-15),-up)-up*4
         detail('Mount tab',tube([pad,top(s,0,-54)],10,12,ref=axis),webbing)
@@ -132,6 +144,24 @@ for key,(length,height) in arkel_sizes.items():
                                  track[-1]+axis*12+side*f*6-up*24],1.8,2),M_BLACK)
         print_mark('Brand','ARKEL',60,8,lambda u,v,d:top(pos(.74)-f*u,f*(36+d),-88+v),silver)
     arkel_centers[key]=top(65,0,-40-height*.36)
+
+    if pilot and model=='blur-m':
+        from mathutils import Matrix
+        anchor=top(65,0,0)+Vector((0,0,BB_HEIGHT))
+        group.matrix_world=Matrix.Rotation(bike['_al'],4,'Y') @ Matrix.Translation(-anchor*S)
+        bpy.context.view_layer.update()
+        export(key,[group,*group.children])
+        local_mounts[key]=dict(straps=[round(pos(t)-65,3) for t in (.16,.51,.78)],
+                               center=[0,round(-40-height*.36,3),0])
+
+if pilot:
+    anchor=top(65,0,0)
+    profile=dict(origin=[round(anchor.x,4),round(anchor.z,4),0],
+                 slope=round(bike['_al'],8),sections=sections)
+    (WORK/'profile.json').write_text(json.dumps(profile))
+    if local_mounts:
+        (WORK/'mounts.json').write_text(json.dumps(local_mounts))
+    raise SystemExit(0)
 
 frame_bags={'Half','Compact',*arkel_sizes}
 
