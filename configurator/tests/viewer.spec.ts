@@ -1254,3 +1254,46 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' Arkel pilot 
   expect(page.url()).toBe(saved.href)
   await page.close()
 })
+
+test('Arkel worker checks only selected neighbors and resolves provisional capacity',async({page,baseURL})=>{
+  const rig={v:1,bike:'rocky-mountain-solo-alloy-50-2024',size:'M',rear:null,
+    load:{Frame:'Arkel25','Top tube':'Zip08'},drop:0,payload:{}}
+  let release!:()=>void
+  const held=new Promise<void>(resolve=>{release=resolve})
+  await page.route('**/fitWorker-*.js',async route=>{
+    await held
+    await route.continue()
+  })
+  await page.goto(baseURL+'?arkel=1#rig='+encodeURIComponent(JSON.stringify(rig)))
+  const weights=page.locator('.weights')
+  await expect(weights).toContainText('Fit checks pending',{timeout:20000})
+  await expect(weights).toContainText('0 L usable storage')
+  release()
+  await expect(weights).not.toContainText('Provisional',{timeout:15000})
+  await page.getByRole('button',{name:/Compatibility report/}).click()
+  await expect(page.locator('.report article .hit')).toHaveCount(2)
+  await expect(weights).toContainText('0 L usable storage')
+})
+
+test('Arkel worker failure leaves the saved bottle pair unknown until checked',async({page,baseURL})=>{
+  const rig={v:1,bike:'rocky-mountain-solo-alloy-50-2024',size:'M',rear:null,
+    load:{Frame:'Arkel25','Down tube':'Bottle'},drop:0,payload:{Bottle:750},bottleGrams:100}
+  const url=baseURL+'?arkel=1#rig='+encodeURIComponent(JSON.stringify(rig))
+  let aborted=false
+  await page.route('**/fitWorker-*.js',async route=>{
+    await route.abort()
+    aborted=true
+  },{times:1})
+  await page.goto(url)
+  await expect.poll(()=>aborted,{timeout:20000}).toBe(true)
+  const weights=page.locator('.weights')
+  await expect(weights).toContainText('Fit unknown')
+  await expect(weights).toContainText('0 of 750 ml usable water')
+  await page.getByRole('button',{name:/Compatibility report/}).click()
+  await expect(page.locator('.report')).not.toContainText('No overlap detected')
+  expect(page.url()).toBe(url)
+  await page.reload()
+  await expect(weights).toContainText('750 of 750 ml usable water',{timeout:20000})
+  await expect(weights).toContainText('2.5 L usable storage')
+  await expect(weights).not.toContainText('Provisional')
+})

@@ -3,3 +3,4 @@ dist/
 art/work/
 test-results/
 src/registry.generated.json
+src/fit.generated.json

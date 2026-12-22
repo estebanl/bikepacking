@@ -1,7 +1,8 @@
+import {snapshot,subscribe} from './pairs'
 import {manualRig} from './assignments'
 import type {Payload} from './catalog'
 import {finishes,finishFor} from './paint'
-import {useEffect, useRef, useState} from 'react'
+import {useEffect, useRef, useState, useSyncExternalStore} from 'react'
 import {createRoot} from 'react-dom/client'
 import {create} from 'zustand'
 import {Mountain, Rotate3d, Plus, Minus, RotateCcw, Check, ArrowUpRight, ChevronDown, Info, Focus, X, Bike, LoaderCircle} from 'lucide-react'
@@ -68,6 +69,7 @@ function gramsInput(label:string,value:number|undefined, update:(g:number|undefi
     }}/>
 }
 function App(){
+  useSyncExternalStore(subscribe,snapshot)
   const settings=useRig()
   const {model,view,spin,fitted,drop,load,payload,bottleGrams}=settings
   const manualContents=manualRig(settings,settings.assigned)
@@ -183,11 +185,11 @@ function App(){
               <span>{partial?'Known subtotal':'Estimated total'} <b>{kg(total)}</b></span>
               <span>{+result.usable.toFixed(2)} L usable storage <ChevronDown/></span>
             </summary>
-            <div className="balance">
+            {result.balanceKnown?<div className="balance">
               <div><span>Rear {kg(total-Math.round(front))}</span><span>Front {kg(front)}</span></div>
               <div className="track"><i style={{width:split+'%'}}/></div>
               <p>{partial?'Known mass only · ':''}Static estimate · No rider</p>
-            </div>
+            </div>:<p>Axle balance unknown. Missing load center.</p>}
             <dl>
               <dt>Base bike</dt><dd>{kg(bike.grams)}</dd>
               <dt>Installed gear{partial?' (known)':''}</dt><dd>{kg(result.gear)}</dd>
@@ -213,11 +215,13 @@ function App(){
             {load['Down tube']&&<label>Bottle + cage dry mass {gramsInput('Bottle + cage dry mass in grams',bottleGrams,g=>useRig.setState({bottleGrams:g}))} g</label>}
             <h3>Clearance</h3>
             {warnings.map(w=><p className="hit" key={w}>{w}</p>)}
-            <p>{installed.length&&(!load.Handlebar||typeof gaps?.['Front tire']==='number')&&!warnings.some(w=>w.includes('tire'))?'No tire overlap detected at rest. ':''}Suspension travel and bottle removal clearance unknown. Usable volume excludes items with detected overlap. Fit remains unverified.</p>
+            <p>{!result.unresolved.size&&installed.length>0&&(!load.Handlebar||typeof gaps?.['Front tire']==='number')&&!warnings.some(w=>w.includes('tire'))?'No tire overlap detected at rest. ':''}Suspension travel and bottle removal clearance unknown. Usable volume excludes items with detected overlap or unresolved fit. Fit remains unverified.</p>
             <h3>Assumptions</h3>
             <p>Level ground, 45% of the bare bike mass on the front wheel. Contents sit at each assembly’s estimated center. Hardware is counted once per assembly. {fitted?'Replacement axle and adapter mass differences are unknown and omitted. ':''}Storage includes pockets. Water is counted separately. No load limits are inferred.</p>
           </details>
           {result.water>0&&<p>{result.usableWater*1000} of {result.water*1000} ml usable water · Removal clearance untested</p>}
+          {result.provisional&&<p role="status">Provisional totals. {result.unresolved.size>0&&
+            ([...result.unresolved.values()].includes('unknown')?'Fit unknown.':'Fit checks pending.')}</p>}
           {partial&&<p className="hit">Bottle and cage dry mass missing. Totals and axle estimates are partial.</p>}
         </section>
         <CompatibilityReport result={result} model={model} view={view} ready={ready} select={select}/>

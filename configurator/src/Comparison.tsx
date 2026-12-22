@@ -6,8 +6,7 @@ import type {Rig} from './rigFile'
 import {studio,type ShellStatus} from './studio'
 
 function snapshot(slot:number,name:string,rig:Rig){
-  const {model='blur-m',load,fitted,drop,payload,bottleGrams}=rig
-  return {slot,name,rig,model,result:estimate(load,fitted,drop,payload,bottleGrams,model)}
+  return {slot,name,rig,model:rig.model??'blur-m'}
 }
 type Snapshot=ReturnType<typeof snapshot>
 
@@ -40,13 +39,17 @@ function equipment({rig}:Snapshot,mount:Mount|'Rear'){
     (rig.payload[id]?' + '+rig.payload[id]+' g cargo':'')
 }
 
-function Details({sides}:{sides:Snapshot[]}){
+function Details({setups}:{setups:Snapshot[]}){
+  const sides=setups.map(setup=>{
+    const {load,fitted,drop,payload,bottleGrams}=setup.rig
+    return {...setup,result:estimate(load,fitted,drop,payload,bottleGrams,setup.model)}
+  })
   const mounts=new Set<Mount|'Rear'>()
   for(const {rig} of sides){
     if(rig.fitted)mounts.add('Rear')
     for(const id of Object.values(rig.load))mounts.add(catalog[id].mount)
   }
-  function row(label:string,value:(s:Snapshot)=>ReactNode,different=false){
+  function row(label:string,value:(s:typeof sides[number])=>ReactNode,different=false){
     return <div key={label} className={'metric'+(different?' different':'')}>
       <h4>{label}{different&&' · Different'}</h4>
       {sides.map((s,i)=><div key={i}>{value(s)}</div>)}
@@ -57,7 +60,7 @@ function Details({sides}:{sides:Snapshot[]}){
     {row('Bike',({model,rig})=><>{bikeInfo(model).name} · Size {bikes[model].size}
       {!isGravel(model)&&<> · {finishFor(rig.paint).name} · {rig.drop} mm drop</>}</>)}
     {row('Weight including payload',({result:r})=><><strong>{kg(r.total)}</strong>
-      {r.missing.length?' known subtotal':' estimated total'}<br/>{kg(r.cargo)} payload</>)}
+      {r.missing.length?' known subtotal':' estimated total'}{r.provisional&&' · Provisional'}<br/>{kg(r.cargo)} payload</>)}
     {sides.some(s=>s.result.missing.length>0)&&row('Missing dry weights',({result:r})=>
       r.missing.map(id=>assemblies[id].name).join(', ')||'None')}
     {row('Nominal storage',s=>+s.result.capacity.toFixed(2)+' L')}
@@ -66,7 +69,7 @@ function Details({sides}:{sides:Snapshot[]}){
       r.water*1000+' / '+r.usableWater*1000+' ml')}
     {row('Compatibility',({result:r})=>r.warnings.length
       ?r.warnings.map(w=><div className="conflict" key={w}>{w}</div>)
-      :r.installed.length?'No overlap detected at rest.':'No gear')}
+      :r.unresolved.size?'Fit unresolved.':r.installed.length?'No overlap detected at rest.':'No gear')}
     <p>Fit unverified. Usable estimates exclude gear with modeled conflicts. Check clearance and hardware on your bike.</p>
     <h3>Equipment by mount</h3>
     {!mounts.size&&<p>Both bikes are bare.</p>}
@@ -117,6 +120,6 @@ export function Comparison({current,saved,name,names,readSaved,close}:Props){
     <div className="previews">
       {sides.map((s,i)=>(!mobile||active===i)&&<Preview key={s.slot+':'+s.name} setup={s}/>)}
     </div>
-    <Details sides={sides}/>
+    <Details setups={sides}/>
   </dialog>
 }

@@ -1,3 +1,5 @@
+import {checkPair,pairKey} from './pairs'
+import {intersects} from './intersection'
 import {pilotEnabled,isShell,release,type Shell} from './arkel'
 import {frameBag} from './frameBag'
 import type {Rear} from './catalog'
@@ -239,12 +241,22 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     const id=options.load.Frame
     if(isShell(id) && id!==cached?.id)void prepare(id)
   }
+  function checkNeighbors(){
+    if(!gear||!cached||cached.id!==options.load.Frame)return
+    const {id,bag}=cached
+    if(!fit[model].pilot[id])return
+    const bundle=gear
+    for(const other of [options.load['Top tube'],options.load['Down tube']]){
+      if(other)checkPair(pairKey(model,id,other,options.drop),()=>intersects(bag,node(bundle,other)))
+    }
+  }
   function fitGear() {
+    checkNeighbors()
     if(!gear) return
     if(cached)cached.bag.visible=options.load.Frame===cached.id
     canvas.dataset.shell=cached?.bag.visible?cached.id:''
     const visible=items.filter(id=>{
-      if(!fit[model].contacts[id])return false
+      if(!fit[model].supported.includes(id))return false
       const part=node(gear!,id)
       const selected=options.load[catalog[id].mount]===id
       part.visible=selected && cached?.id!==id
@@ -311,7 +323,7 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     cancelShell,
     update(next:Options,restoring=false) {
       const changed=options.view!==next.view
-      const refit=options.load!==next.load
+      const refit=options.load!==next.load || options.drop!==next.drop
       const recolour=options.paint!==next.paint
       const changedFrame=options.load.Frame!==next.load.Frame
       options=next
