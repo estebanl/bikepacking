@@ -723,6 +723,38 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' frame bags a
   await page.close()
 })
 
+test('desktop dropper settles with sparse animation frames',async({browser,baseURL})=>{
+  const page=await browser.newPage({viewport:{width:1440,height:920},reducedMotion:'no-preference'})
+  try{
+    await page.goto(baseURL!)
+    await page.getByRole('button',{name:'Browse gear',exact:true}).click()
+    const dialog=page.getByRole('dialog')
+    await dialog.getByLabel('Mount',{exact:true}).selectOption('Rear')
+    await dialog.getByRole('button',{name:/Install Saddle bag/}).click()
+    const canvas=page.locator('canvas')
+    await expect(canvas).toHaveAttribute('data-gear','SeatBag')
+    // Emulate a slow renderer without changing the keyboard input or deadline.
+    await page.evaluate(()=>{
+      const request=window.requestAnimationFrame.bind(window)
+      window.requestAnimationFrame=callback=>request(()=>{
+        const after=performance.now()+750
+        function wait(time:number){
+          if(time>=after)callback(time)
+          else request(wait)
+        }
+        request(wait)
+      })
+    })
+    const slider=page.getByRole('slider',{name:/Dropper travel/})
+    await slider.press('End')
+    await expect(slider).toHaveValue('150')
+    await expect(canvas).toHaveAttribute('data-drop','150')
+    await expect(page.locator('.inspect')).toContainText('overlaps the rear tire')
+  }finally{
+    await page.close()
+  }
+})
+
 for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' rear luggage and rack swaps',async({browser,baseURL})=>{
   const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:920},
     isMobile:mobile,hasTouch:mobile,reducedMotion:mobile?'reduce':'no-preference'})
