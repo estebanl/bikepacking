@@ -120,7 +120,7 @@ for key,(length,height) in arkel_sizes.items():
         return 65+(t-.5)*length
     for t in (.16,.51,.78):
         s=pos(t)
-        if pilot:
+        if export_shells:
             center=top(s,0,-15)
             radii = []
             for i in range(32):
@@ -145,7 +145,7 @@ for key,(length,height) in arkel_sizes.items():
         print_mark('Brand','ARKEL',60,8,lambda u,v,d:top(pos(.74)-f*u,f*(36+d),-88+v),silver)
     arkel_centers[key]=top(65,0,-40-height*.36)
 
-    if pilot and model=='blur-m':
+    if export_shells and model=='blur-m':
         from mathutils import Matrix
         anchor=top(65,0,0)+Vector((0,0,BB_HEIGHT))
         group.matrix_world=Matrix.Rotation(bike['_al'],4,'Y') @ Matrix.Translation(-anchor*S)
@@ -154,7 +154,7 @@ for key,(length,height) in arkel_sizes.items():
         local_mounts[key]=dict(straps=[round(pos(t)-65,3) for t in (.16,.51,.78)],
                                center=[0,round(-40-height*.36,3),0])
 
-if pilot:
+if export_shells:
     anchor=top(65,0,0)
     profile=dict(origin=[round(anchor.x,4),round(anchor.z,4),0],
                  slope=round(bike['_al'],8),sections=sections)
@@ -355,7 +355,11 @@ for key,obj in items.items():
     checks[key]=list(meshes.values())
 print('Gear contact',contacts)
 (reports/'contacts.json').write_text(json.dumps(contacts,indent=2)+'\n')
-export('gear',list(gear.objects))
+exports = [key for key in items if key not in arkel_sizes]
+for key in exports:
+    obj = items[key]
+    export(key, [obj, *obj.children])
+(WORK/'assemblies.json').write_text(json.dumps(exports))
 
 # Record estimated horizontal load centers in the same datum as the frame.
 centers = {'Rear': round(nose-215),'Roll': round(BAR_C[0]+123),

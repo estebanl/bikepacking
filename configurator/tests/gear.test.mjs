@@ -1,12 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {Box3, Vector3} from 'three'
-import {loader, node} from '../src/rig.js'
+import {Box3, Group, Vector3} from 'three'
+import {asset} from '../art/surface.mjs'
+import {node} from '../src/rig.js'
 
-const data=await readFile('public/gear.glb')
-const gear=(await loader().parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'')).scene
 const contacts=JSON.parse(await readFile('src/contacts.json','utf8'))
+
+const gear=new Group()
+for(const id of Object.keys(contacts)){
+  const root=await asset((id.startsWith('Arkel')?'arkel-v1/':'')+id)
+  assert.equal(root.children.length,1)
+  gear.add(node(root,id))
+}
 
 test('each contact report entry has an independent mounted assembly',()=>{
   assert.deepEqual(gear.children.map(c=>c.name).sort(),Object.keys(contacts).sort())

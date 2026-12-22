@@ -72,7 +72,7 @@ test('a Solo-only variant loads without Blur keys and retired IDs still restore'
   const id='SoloFrame'
   const variant=sample.variants[0]
   variant.id=variant.attachment.node=id
-  variant.model='solo-m/gear.glb'
+  variant.model='solo-m/Half.glb'
   write({...sample,productId:'solo-frame',variants:[variant]})
   const records={...registry(),...registry(root)}
   records.Arkel4.retired=true

@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "fixture": "node catalog/fixture.mjs",
     "catalog": "node --experimental-strip-types catalog/generate.mjs",
     "predev": "npm run catalog",
     "dev": "vite",
@@ -14,7 +15,7 @@
     "prereview": "npm run catalog",
     "review": "playwright test",
     "clearance": "node art/clearance.mjs",
-    "pilot": "node art/pilot.mjs"
+    "arkel": "node art/arkel.mjs"
   },
   "dependencies": {
     "lucide-react": "0.542.0",

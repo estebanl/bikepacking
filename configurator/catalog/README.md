@@ -8,9 +8,23 @@ Create `gear/<brand>/<product>/product.json` here. Start with [Arkel](gear/arkel
 
 - Give the family a unique `productId`, category and HTTPS source. Use null for generic gear. Each variant has its own permanent `id`, name, size and variant label. Optional `order` preserves the legacy display order. Keep retired variants and their assets in place with `retired: true` so old saves still resolve.
 - Use numeric litres and whole grams. Set `massSource` to `manufacturer`, `estimate` or `unknown` (null grams). Record known measurements in `dimensionsMm`. Omit unknown dimensions. The Roll width describes the modeled roll including closures.
-- Specify the attachment mount and bundled node, required hardware, supplied parts, checks and any separate purchase. The deck and rails require `host: "Divide"`. Rear systems use their axle socket as the attachment node.
-- Load centers are estimates in millimetres forward of the bottom bracket. For bundled gear, the horizontal center equals `loadCenterMm.x` plus the selected bike's center minus `loadCenterMm.referenceX`. Both manifest values refer to the same reference bike. Divide uses its per-bike deck position directly.
-- Model and preview paths are relative to `public/`. The model identifies a reference bundle. The viewer still loads each bike's existing GLBs. Installation requires a mounted node on that bike. Missing fit measurements leave estimates provisional. Follow the [model release guide](../MODEL_RELEASE.md) for geometry changes. A manifest alone does not add geometry.
+- Specify the attachment mount and model node, required hardware, supplied parts, checks and any separate purchase. The deck and rails require `host: "Divide"`. Rear systems use their axle socket as the attachment node.
+- Load centers are estimates in millimetres forward of the bottom bracket. For bike-specific gear, the horizontal center equals `loadCenterMm.x` plus the selected bike's center minus `loadCenterMm.referenceX`. Both manifest values refer to the same reference bike. Divide uses its per-bike deck position directly.
+- Bike-specific models live under `public/` for Blur M and `public/<bike>/` for other sizes. Use the same filename in each supported size. These models already use the resting bike datum. Previews are relative to `public/`. The Arkel shells are shared across sizes.
+
+### Adding a product without editing bike files
+
+Put `product.json`, a self-contained GLB and a WebP or PNG preview together in one product directory. Use relative filenames in `model` and `preview`. Set `attachment.node` to the variant ID and name the GLB root accordingly. Choose an existing hard point with `attachment.anchor`.
+
+| Mount | Anchor | Origin |
+| --- | --- | --- |
+| Top tube | Head | Top of head tube |
+| Handlebar | Bar | Bar center |
+| Frame or Down tube | BB | Bottom bracket |
+
+Use metres with X forward, Y up and Z toward the drive side. Give `loadCenterMm.x` as the horizontal offset from the anchor in mm and set `referenceX` to zero. The generator stages these assets under ignored `public/products/<productId>/`. An anchor supplies placement and mass balance. Missing clearance or contact measurements keep usable volume provisional. Verify physical fit separately.
+
+Run `npm run fixture` with Chromium installed. [The example](fixture.mjs) makes a temporary product, registers an extra size using Blur L geometry, checks file hashes, builds, and verifies browsing, installation, named save, restore and direct links. It runs outside the release tree.
 
 ## Migration baseline
 
@@ -23,24 +37,16 @@ Run `npm run build && node catalog/measure.mjs` with Playwright Chromium install
 
 The [reference outcomes](../tests/catalog-baseline.json) were captured before migration using [these scenarios](reference.mjs). Each bike includes handlebar restrictions, all three Arkel sizes with a full bottle, rack eligibility and first interference at sampled travel positions. Null means no restriction or no hit in the sampled range. Fixed posts only sample zero. Review changes against the geometry and measurements before updating the snapshot.
 
-## Arkel on-demand pilot (#69)
+## On-demand models
 
-Open the configurator with `?arkel=1` before any `#rig=` fragment, or build with `VITE_ARKEL_PILOT=1`. The query flag applies to that page session. Saved rigs and shared links keep their original format. The default viewer still uses the bundled bags. Keep those bundles and contact reports through phase 3.
+Browsing uses previews. Only the bike and selected assemblies are requested. Set `VITE_GEAR_BASE_URL` to serve the gear GLBs from a CORS-enabled mirror of the public directory. The viewer caches one decoded assembly per mount. A swap commits after the new model loads. On a failed restore the saved selection stays intact and **Retry model** requests the missing model again.
 
-Browsing uses previews only. Selecting an Arkel bag downloads one additional Meshopt shell from `./arkel-v1/<variant ID>.glb`. Set `VITE_GEAR_BASE_URL` at build time to serve the release directory under another base URL. That host must allow cross-origin reads from the viewer. Bump the release in `art/pilot.mjs` when replacing published assets.
+Run `npm run arkel` with Blender to regenerate the shared shells and `src/arkel.json`. The profile origin is the midpoint of the attachment line in millimetres from the bottom bracket. The slope is in radians. Each strap station stores 32 radial distances from 15 mm below the top surface, starting upward and rotating toward the non-drive side. Shell placement and estimated load center use that origin and slope. Update the manifest paths when changing the release directory.
 
-Each viewer keeps one decoded bag. A failed swap leaves the previous selection and contents in place. When restoring a rig or switching bikes, the bundled model stays visible until the independent shell is ready. **Retry model** retries the download.
+## Fit evaluation
 
-From `configurator/`, run `npm run pilot` with Blender installed to regenerate the three shells and `src/arkel.json` without replacing legacy reports. The profile origin is the midpoint of the attachment line in millimetres from the bottom bracket. X points forward, Y up and Z to the drive side. The slope is in radians. Each strap station stores 32 radial distances from 15 mm below the top surface, starting upward and rotating toward the non-drive side. The viewer places the shell and estimated load center using the same origin and slope.
-
-Run `npm test` to compare the decoded meshes against all ten sizes, then `npm run build` and `npm run review -- -g "Arkel pilot|searchable gear catalog"` for desktop and mobile checks. The comparison covers static modeled contacts. Flexible webbing and hardware are approximations.
-
-## Fit evaluation (#70)
-
-`npm run catalog` also builds the ignored `src/fit.generated.json`. The gear bundle's mounted nodes determine size eligibility. Restoring version 1 data validates mounts, hardware, travel and payload from metadata before the viewer starts. The bundled path retains its exported contacts and centers. Both paths use the existing rear travel samples and handlebar gap measurements.
-
-For the Arkel pilot the build places each independent shell against each bicycle, excludes frame bands and V mounts only against the frame, and computes the horizontal load center. The cache key includes model bytes, profile, placement inputs and generator code. The viewer sends only selected frame bag and bottle or top tube bag surfaces to a BVH worker. Its in-memory results also depend on the neighboring bundle revision, selected node, travel and worker algorithm version. Bump `bvh-v1` in `src/pairs.ts` when changing the intersection algorithm.
+`npm run catalog` builds the ignored `src/fit.generated.json` with per-bike model paths, revisions, rack travel, handlebar clearances, contacts and centers. Version 1 links validate from metadata before the viewer starts. The build measures each Arkel shell against each bike, excluding frame bands and V mounts only against the frame. A worker checks selected neighbors against the installed shell. Its cache key covers both models, placement, travel and algorithm version. Bump `bvh-v1` in `src/pairs.ts` when changing the intersection algorithm.
 
 Pending or unknown checks make totals provisional and exclude the unresolved items from usable capacity. Both mounts show a shared overlap. Each assembly contributes mass once. A rig with no active viewer can have unknown pair results until opened. Catalog cards use static bike contacts only.
 
-The phase 1 fixtures remain unchanged. All 30 independent placements match the exported contacts and rounded centers, including the original warning order. Run `npm test` and then `npm run build && npm run review -- -g "Arkel worker|Arkel pilot|compatibility report|gear catalog"`.
+See the [release guide](../MODEL_RELEASE.md) for geometry changes and the legacy comparison.

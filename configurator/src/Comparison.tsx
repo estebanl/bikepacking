@@ -3,7 +3,7 @@ import {ArrowLeftRight,X} from 'lucide-react'
 import {assemblies,bikeInfo,bikes,catalog,estimate,isGravel,type Mount} from './catalog'
 import {finishFor} from './paint'
 import type {Rig} from './rigFile'
-import {studio,type ShellStatus} from './studio'
+import {studio,type ModelStatus} from './studio'
 
 function snapshot(slot:number,name:string,rig:Rig){
   return {slot,name,rig,model:rig.model??'blur-m'}
@@ -12,19 +12,19 @@ type Snapshot=ReturnType<typeof snapshot>
 
 function Preview({setup}:{setup:Snapshot}){
   const host=useRef<HTMLDivElement>(null)
-  const [shell,setShell]=useState<ShellStatus>(null)
+  const [modelStatus,setModelStatus]=useState<ModelStatus>(null)
   const [status,setStatus]=useState('Loading model…')
   useEffect(()=>{
     const fail=()=>setStatus('Unable to load 3D.')
     try{
-      const viewer=studio(setup.model,host.current!,()=>{},()=>setStatus(''),fail,setShell)
+      const viewer=studio(setup.model,host.current!,()=>{},()=>setStatus(''),fail,setModelStatus)
       viewer.update({...setup.rig,view:'Overview',spin:false})
       return ()=>viewer.dispose()
     }catch{fail()}
   },[setup])
   return <div className="preview">
     <div className="scene" ref={host}/>
-    {shell?.retry&&<span role="status">Showing bundled bag. <button onClick={shell.retry}>Retry model</button></span>}
+    {modelStatus?.retry&&<span role="status">Couldn’t load {assemblies[modelStatus.id].name}. <button onClick={modelStatus.retry}>Retry model</button></span>}
     {status&&<span role="status">{status}</span>}
   </div>
 }

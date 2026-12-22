@@ -1,8 +1,8 @@
 import {checkPair,pairKey} from './pairs'
 import {intersects} from './intersection'
-import {pilotEnabled,isShell,release,type Shell} from './arkel'
+import {isShell} from './arkel'
 import {frameBag} from './frameBag'
-import type {Rear} from './catalog'
+import {registry,type Assembly,type Rear} from './catalog'
 import {finishFor,type Paint} from './paint'
 import {rockies} from './rockies'
 import * as T from 'three'
@@ -18,10 +18,10 @@ export type View = typeof views[number]
 export type Options = { paint?:Paint, view:View|null, fitted:Rear|null, drop:number, spin:boolean, load:Loadout }
 export type Studio = ReturnType<typeof studio>
 
-export type ShellStatus={id:Shell,retry?:()=>void}|null
-function assetURL(id:Shell){
+export type ModelStatus={id:Assembly,installing:boolean,retry?:()=>void}|null
+function assetURL(path:string){
   const base=import.meta.env.VITE_GEAR_BASE_URL || '.'
-  return new URL(base.replace(/\/+$/,'')+'/'+release+'/'+id+'.glb',document.baseURI)
+  return new URL(base.replace(/\/+$/,'')+'/'+path,document.baseURI)
 }
 function disposeMeshes(root:T.Object3D){
   const resources=new Set<T.Material|T.BufferGeometry|T.Texture>()
@@ -36,7 +36,7 @@ function disposeMeshes(root:T.Object3D){
   resources.forEach(r=>r.dispose())
 }
 
-export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>void, fail:()=>void,status:(s:ShellStatus)=>void=()=>{}) {
+export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>void, fail:()=>void,status:(s:ModelStatus)=>void=()=>{}) {
   const gravel=isGravel(model)
   const renderer = new T.WebGLRenderer({antialias:true,alpha:true})
   renderer.setPixelRatio(Math.min(devicePixelRatio,2))
@@ -93,10 +93,10 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
   function positionRig() {
     if(!rig)return
     if(options.fitted)shown=options.fitted
-    canvas.dataset.rear=progress?shown:''
-    rig.install(progress*progress*(3-2*progress),shown)
+    canvas.dataset.rear=progress&&current(shown)?shown:''
+    rig.install(current(shown)?progress*progress*(3-2*progress):0,shown)
     rig.drop(stroke)
-    canvas.dataset.fitted=progress===1?"true":progress===0?"false":"moving"
+    canvas.dataset.fitted=progress===1&&current(shown)?"true":progress===0?"false":"moving"
     canvas.dataset.drop=String(stroke)
   }
   function tick(time:number) {
@@ -191,78 +191,95 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
   const observer=new ResizeObserver(resize)
   observer.observe(host)
   const gltf=loader()
-  let gear:T.Group|undefined
-  // Keep one decoded shell per viewer. A swap only evicts it after successful decoding.
-  let cached:{id:Shell,bag:T.Group}|undefined
-  let pending:AbortController|undefined
-  function cancelShell(){
-    pending?.abort()
-    pending=undefined
-    status(null)
+  // A decoded model stays available for reinstall until replaced on its mount.
+  const cached=new Map<string,{id:Assembly,root:T.Group}>()
+  type Job={id:Assembly,controller:AbortController,commit?:()=>void,retry?:()=>void}
+  const pending=new Map<string,Job>()
+  const slotOf=(id:Assembly)=>registry[id].attachment.mount
+  const selected=(id:Assembly)=>id==='Rear'||id==='Divide'?options.fitted===id:options.load[catalog[id].mount]===id
+  const current=(id:Assembly)=>{
+    const entry=cached.get(slotOf(id))
+    return entry?.id===id?entry.root:undefined
   }
-  async function prepare(id:Shell,commit?:()=>void){
-    cancelShell()
-    if(cached?.id===id){commit?.();return}
-    const controller=pending=new AbortController()
-    status({id})
-    let shell:T.Group|undefined
+  function report(){
+    const jobs=[...pending.values()]
+    const job=jobs.find(j=>j.retry)??jobs[0]
+    const installing=jobs.some(j=>j.commit&&!j.retry)
+    status(job?{id:job.id,retry:job.retry,installing}:null)
+  }
+  function cancel(slot:string){
+    pending.get(slot)?.controller.abort()
+    pending.delete(slot)
+  }
+  function cancelAll(){
+    for(const slot of pending.keys())cancel(slot)
+  }
+  async function prepare(id:Assembly,commit?:()=>void){
+    const slot=slotOf(id)
+    cancel(slot)
+    const controller=new AbortController()
+    const job:Job={id,controller,commit}
+    pending.set(slot,job)
+    report()
+    let root:T.Group|undefined
     try{
-      const response=await fetch(assetURL(id),{signal:controller.signal})
+      const spec=fit[model].models[id]!
+      const response=await fetch(assetURL(spec.url),{signal:controller.signal})
       if(!response.ok)throw Error(String(response.status))
       const bytes=await response.arrayBuffer()
       if(controller.signal.aborted)return
-      shell=(await gltf.parseAsync(bytes,'')).scene
-      if(controller.signal.aborted){disposeMeshes(shell);return}
-      node(shell,id)
-      const bag=frameBag(shell,model,id,rig!.mount('BB'))
-      if(cached){
-        cached.bag.removeFromParent()
-        disposeMeshes(cached.bag)
-      }
-      cached={id,bag}
-      scene.add(bag)
+      root=(await gltf.parseAsync(bytes,'')).scene
+      if(controller.signal.aborted){disposeMeshes(root);return}
+      node(root,registry[id].attachment.node)
+      if(isShell(id))root=frameBag(root,model,id,rig!.mount('BB'))
+      else if(spec.anchor)root.position.add(rig!.mount(spec.anchor))
+      rig!.attach(root,slot==='Rear'?id:slot)
     }catch{
-      if(shell)disposeMeshes(shell)
+      if(root)disposeMeshes(root)
       if(!controller.signal.aborted){
-        pending=undefined
-        status({id,retry:()=>prepare(id,commit)})
+        job.retry=()=>void prepare(id,commit)
+        report()
       }
       return
     }
-    pending=undefined
-    status(null)
+    pending.delete(slot)
+    const old=cached.get(slot)
+    if(old){
+      old.root.removeFromParent()
+      disposeMeshes(old.root)
+    }
+    cached.set(slot,{id,root})
     commit?.()
+    report()
     fitGear()
     request()
   }
-  function syncShell(){
-    if(!pilotEnabled || !gear)return
-    cancelShell()
-    const id=options.load.Frame
-    if(isShell(id) && id!==cached?.id)void prepare(id)
-  }
-  function checkNeighbors(){
-    if(!gear||!cached||cached.id!==options.load.Frame)return
-    const {id,bag}=cached
-    if(!fit[model].pilot[id])return
-    const bundle=gear
-    for(const other of [options.load['Top tube'],options.load['Down tube']]){
-      if(other)checkPair(pairKey(model,id,other,options.drop),()=>intersects(bag,node(bundle,other)))
+  function fitGear(){
+    for(const {id,root} of cached.values()){
+      // The parent handles the rear assembly's exit animation.
+      root.visible=selected(id)||(slotOf(id)==='Rear'&&!options.fitted&&shown===id)
     }
+    const frame=options.load.Frame
+    if(isShell(frame)){
+      const bag=current(frame)
+      for(const other of [options.load['Top tube'],options.load['Down tube']]){
+        const neighbor=other&&current(other)
+        if(bag&&other&&neighbor)checkPair(pairKey(model,frame,other,options.drop),()=>intersects(bag,neighbor))
+      }
+    }
+    canvas.dataset.shell=isShell(frame)&&current(frame)?frame:''
+    canvas.dataset.gear=items.filter(id=>selected(id)&&current(id)).join(',')
   }
-  function fitGear() {
-    checkNeighbors()
-    if(!gear) return
-    if(cached)cached.bag.visible=options.load.Frame===cached.id
-    canvas.dataset.shell=cached?.bag.visible?cached.id:''
-    const visible=items.filter(id=>{
-      if(!fit[model].supported.includes(id))return false
-      const part=node(gear!,id)
-      const selected=options.load[catalog[id].mount]===id
-      part.visible=selected && cached?.id!==id
-      return selected
-    })
-    canvas.dataset.gear=visible.join(',')
+  function syncGear(){
+    const ids:Assembly[]=Object.values(options.load)
+    if(options.fitted)ids.push(options.fitted)
+    for(const [slot,job] of pending){
+      if(!job.commit&&!selected(job.id))cancel(slot)
+      if(['Rack top','Left rail','Right rail'].includes(slot)&&options.fitted!=='Divide')cancel(slot)
+    }
+    fitGear()
+    report()
+    return Promise.all(ids.filter(id=>!current(id)&&!pending.has(slotOf(id))).map(id=>prepare(id)))
   }
   const materials=new Map<T.MeshPhysicalMaterial,T.MeshPhysicalMaterial>()
   function repaint(){
@@ -282,9 +299,9 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
   }
   const prefix=model==='blur-m'?'./':'./'+model+'/'
   canvas.dataset.model=model
-  Promise.all([model==='blur-m'?'blur':'bike','pack','gear','divide'].map(id=>gltf.loadAsync(prefix+id+'.glb'))).then(([bike,pack,accessories,divide])=>{
-    if(disposed){[bike,pack,accessories,divide].forEach(g=>disposeMeshes(g.scene));return}
-    rig=assemble(bike.scene,pack.scene,bikes[model].wheelbase,gravel,divide.scene,accessories.scene)
+  gltf.loadAsync(prefix+(model==='blur-m'?'blur':'bike')+'.glb').then(async bike=>{
+    if(disposed){disposeMeshes(bike.scene);return}
+    rig=assemble(bike.scene,bikes[model].wheelbase,gravel)
     if(!gravel){
       bike.scene.traverse(obj=>{
         if(!(obj instanceof T.Mesh))return
@@ -298,10 +315,9 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     bikeRoot=bike.scene
     bikeRoot.updateMatrixWorld()
     highlight(options.view)
-    gear=accessories.scene
-    syncShell()
-    fitGear()
-    scene.add(bike.scene,pack.scene,gear,divide.scene)
+    scene.add(bike.scene)
+    await syncGear()
+    if(disposed)return
     for(const axle of [rig.front,rig.rear]){
       const patch=new T.Mesh(new T.PlaneGeometry(.48,.15),shadow)
       patch.rotation.x=-Math.PI/2
@@ -316,20 +332,27 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     ready()
   }).catch(e=>{if(!disposed){console.error(e);fail()}})
   return {
-    chooseFrame(id:string,commit:()=>void){
-      if(pilotEnabled && isShell(id) && options.load.Frame!==id)void prepare(id,commit)
-      else {cancelShell();commit()}
+    choose(id:Assembly,commit:()=>void){
+      const slot=slotOf(id)
+      cancel(slot)
+      // A rack change invalidates outstanding installs on its rails and deck.
+      if(slot==='Rear'||slot==='Saddle'){
+        for(const key of ['Rear','Saddle','Rack top','Left rail','Right rail'])cancel(key)
+      }
+      if(selected(id)||current(id)){report();commit()}
+      else void prepare(id,commit)
     },
-    cancelShell,
+    cancelAll,
     update(next:Options,restoring=false) {
       const changed=options.view!==next.view
-      const refit=options.load!==next.load || options.drop!==next.drop
+      const travelChanged=options.drop!==next.drop
       const recolour=options.paint!==next.paint
-      const changedFrame=options.load.Frame!==next.load.Frame
+      const changedGear=options.load!==next.load||options.fitted!==next.fitted
       options=next
-      if(changedFrame || restoring)syncShell()
+      if(restoring)cancelAll()
+      if(rig&&(restoring||changedGear))void syncGear()
+      else if(travelChanged)fitGear()
       if(recolour)repaint()
-      if(refit) fitGear()
       orbit.autoRotate=next.spin
       if(changed)highlight(next.view)
       if(changed && next.view) show(next.view)
@@ -344,7 +367,7 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     },
     dispose(){
       disposed=true
-      pending?.abort()
+      cancelAll()
       cancelAnimationFrame(frame)
       observer.disconnect()
       orbit.dispose()

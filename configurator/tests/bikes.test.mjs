@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {Box3,Vector3} from 'three'
 import {assemble,loader,node} from '../src/rig.js'
-import {isGravel,bikes,fit,estimate,models,clearance,unavailableReason} from '../src/catalog.ts'
+import {registry,isGravel,bikes,fit,estimate,models,clearance,unavailableReason} from '../src/catalog.ts'
 import {serialize,deserialize,changeBike} from '../src/rigFile.ts'
 
 const decode=loader()
@@ -16,8 +16,17 @@ const center=object=>new Box3().setFromObject(object,true).getCenter(new Vector3
 for(const model of models)test(model+' exported chassis, mounting points, travel and rig links',async()=>{
   const b=bikes[model], gravel=isGravel(model), solo=model.startsWith('solo-')
   const path=model==='blur-m'?'':model+'/'
-  const [bike,pack,gear,divide]=await Promise.all([path?'bike':'blur','pack','gear','divide'].map(id=>asset(path+id)))
-  const rig=assemble(bike,pack,b.wheelbase,gravel,divide,gear)
+  const [bike,pack,divide]=await Promise.all([path?'bike':'blur','pack','divide'].map(id=>asset(path+id)))
+  const rig=assemble(bike,b.wheelbase,gravel)
+  rig.attach(pack,'Rear')
+  rig.attach(divide,'Divide')
+  for(const id of fit[model].supported){
+    const {url,anchor}=fit[model].models[id]
+    const part=await asset(url.slice(0,-4))
+    assert.ok(node(part,id))
+    if(!anchor&&!url.startsWith('arkel-v1/'))rig.attach(part,registry[id].attachment.mount)
+  }
+  const gear=bike
   const bb=rig.mount('BB'),head=rig.mount('Head')
   near(bb.y*1000,b.height)
   near((head.x-bb.x)*1000,b.reach)
@@ -38,7 +47,7 @@ for(const model of models)test(model+' exported chassis, mounting points, travel
     assert.equal(node(bike,'Solo_wordmark').children[0].material.name,'Highway to Hell')
   }
   rig.install(1,'Divide')
-  assert.ok(divide.visible&&!pack.visible&&!node(bike,'Rear_Axle').visible)
+  assert.ok(divide.parent.visible&&!pack.parent.visible&&!node(bike,'Rear_Axle').visible)
   near(node(divide,'DivideSocket').getWorldPosition(new Vector3()).distanceTo(rig.rear)*1000,0)
   const deck=center(node(divide,'Deck'))
   for(const [id,side] of [['PanLeft',-1],['PanRight',1]]){
@@ -51,6 +60,7 @@ for(const model of models)test(model+' exported chassis, mounting points, travel
   const offset=center(seatBag).sub(rig.mount('Seat'))
   const start=center(seatBag)
   rig.drop(gravel?0:150)
+  bike.updateMatrixWorld(true)
   const seatLoad=drop=>estimate({Saddle:'SeatBag'},null,drop,{SeatBag:600},undefined,model)
   const shift=(center(seatBag).x-start.x)*1000
   near(seatLoad(gravel?0:150).front-seatLoad(0).front,950*shift/b.wheelbase,.01)
@@ -60,11 +70,15 @@ for(const model of models)test(model+' exported chassis, mounting points, travel
   assert.deepEqual([rack.gear,rack.total,rack.capacity,rack.warnings],[960,b.grams+2660,0,[]])
   near(rack.front,b.grams*.45+2660*(deck.x-rig.rear.x)*1000/b.wheelbase,2)
   rig.install(1)
-  assert.ok(!divide.visible&&pack.visible)
+  assert.ok(!divide.parent.visible&&pack.parent.visible)
   for(const key of ['Post','Left','Right','Rear']){
     near(node(pack,'Socket'+key).getWorldPosition(new Vector3()).distanceTo(rig.mount(key))*1000,0)
   }
-  assert.deepEqual(gear.children.map(o=>o.name).sort(),Object.keys(fit[model].contacts).sort())
+  const deckBag=node(gear,'RackTop')
+  const relative=center(deckBag).sub(center(node(divide,'Deck')))
+  rig.install(.4,'Divide')
+  bike.updateMatrixWorld(true)
+  near(center(deckBag).sub(center(node(divide,'Deck'))).distanceTo(relative),0,.0001)
   const valve=id=>center(node(gear,id).children.find(c=>c.name.startsWith('Valve')))
   for(const [standard,raised] of [['Bottle','Raised'],['Short','ShortRaised']]){
     const shift=valve(raised).sub(valve(standard))

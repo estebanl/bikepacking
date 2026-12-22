@@ -268,7 +268,7 @@ for(const mobile of [false,true]){
         width:document.documentElement.scrollWidth
       }))
       console.log(name,Math.round(stats.ms))
-      expect(stats.files.map(url=>url.split("/").pop()).sort()).toEqual(["bike.glb","divide.glb","gear.glb","pack.glb"])
+      expect(stats.files.map(url=>url.split("/").pop()).sort()).toEqual(['Bottle.glb','Half.glb',...(gravel?[]:['Roll.glb']),'Zip08.glb','bike.glb','pack.glb'])
       expect(stats.files.every(url=>url.includes('/'+model+'/'))).toBeTruthy()
       expect(stats.width).toBe(page.viewportSize()!.width)
       await button('Drive side').click()
@@ -865,6 +865,7 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' shopping lis
   await page.goto(baseURL+'?divide')
   await click('Install Left pannier')
   await click('Install Right pannier')
+  await expect(page.locator('canvas')).toHaveAttribute('data-gear','PanLeft,PanRight')
   const url=page.url()
   await click('Shopping list')
   const dialog=page.getByRole('dialog',{name:'Shopping list'})
@@ -930,6 +931,7 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' private trip
   const field=(name:string)=>dialog.getByLabel(name,{exact:true})
   await page.goto(baseURL+'?divide')
   await click('Install Left pannier')
+  await expect(page.locator('canvas')).toHaveAttribute('data-gear','PanLeft')
   const url=page.url()
   await click('Shopping list')
   await field('Currency').selectOption('USD')
@@ -1093,6 +1095,7 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' bag assignme
   await page.goto(baseURL+'?divide')
   await click('Install Left pannier')
   await click('Install Right pannier')
+  await expect(page.locator('canvas')).toHaveAttribute('data-gear','PanLeft,PanRight')
   await page.evaluate(()=>localStorage.setItem('bikepacking:inventory',JSON.stringify({v:1,items:[
     {id:'a',name:'Food',category:'Meals',quantity:3,grams:200,ml:5000},
     {id:'b',name:'Tent',category:'Sleep',quantity:1,grams:1000}
@@ -1191,7 +1194,7 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' departure ch
   await page.close()
 })
 
-for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' Arkel pilot loads only selected shells',async({browser,baseURL},testInfo)=>{
+for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' Arkel loads only selected shells',async({browser,baseURL},testInfo)=>{
   const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:920},
     isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'})
   const requests:string[]=[]
@@ -1206,7 +1209,7 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' Arkel pilot 
     if(fail && file==='Arkel25.glb')return route.fulfill({status:503})
     await route.continue()
   })
-  await page.goto(baseURL+'?arkel=1')
+  await page.goto(baseURL!)
   const button=(name:string)=>page.getByRole('button',{name,exact:true})
   const canvas=page.locator('canvas')
   await expect(button('Frame')).toBeEnabled({timeout:20000})
@@ -1241,11 +1244,10 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' Arkel pilot 
   await expect(canvas).toHaveAttribute('data-shell','Arkel25',{timeout:20000})
   unblock()
   const saved=new URL(page.url())
-  saved.searchParams.set('arkel','1')
   fail=true
-  await page.goto(saved.href)
+  await page.reload()
   await expect(button('Retry model')).toBeVisible({timeout:20000})
-  await expect(canvas).toHaveAttribute('data-gear','Arkel25')
+  await expect(canvas).toHaveAttribute('data-gear','')
   await expect(canvas).toHaveAttribute('data-shell','')
   expect(page.url()).toBe(saved.href)
   fail=false
@@ -1264,7 +1266,7 @@ test('Arkel worker checks only selected neighbors and resolves provisional capac
     await held
     await route.continue()
   })
-  await page.goto(baseURL+'?arkel=1#rig='+encodeURIComponent(JSON.stringify(rig)))
+  await page.goto(baseURL+'#rig='+encodeURIComponent(JSON.stringify(rig)))
   const weights=page.locator('.weights')
   await expect(weights).toContainText('Fit checks pending',{timeout:20000})
   await expect(weights).toContainText('0 L usable storage')
@@ -1278,7 +1280,7 @@ test('Arkel worker checks only selected neighbors and resolves provisional capac
 test('Arkel worker failure leaves the saved bottle pair unknown until checked',async({page,baseURL})=>{
   const rig={v:1,bike:'rocky-mountain-solo-alloy-50-2024',size:'M',rear:null,
     load:{Frame:'Arkel25','Down tube':'Bottle'},drop:0,payload:{Bottle:750},bottleGrams:100}
-  const url=baseURL+'?arkel=1#rig='+encodeURIComponent(JSON.stringify(rig))
+  const url=baseURL+'#rig='+encodeURIComponent(JSON.stringify(rig))
   let aborted=false
   await page.route('**/fitWorker-*.js',async route=>{
     await route.abort()
@@ -1296,4 +1298,32 @@ test('Arkel worker failure leaves the saved bottle pair unknown until checked',a
   await expect(weights).toContainText('750 of 750 ml usable water',{timeout:20000})
   await expect(weights).toContainText('2.5 L usable storage')
   await expect(weights).not.toContainText('Provisional')
+})
+
+test('a failed rack swap preserves bags, payload and the saved link',async({page,baseURL})=>{
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  await page.goto(baseURL+'?divide')
+  await button('Install Left pannier').click()
+  await expect(button('Remove Left pannier')).toBeVisible()
+  await page.locator('.weights summary').click()
+  const cargo=page.getByLabel('Left pannier payload in grams')
+  await cargo.fill('360')
+  const url=page.url()
+  let release!:()=>void
+  const held=new Promise<void>(resolve=>{release=resolve})
+  await page.route('**/pack.glb',async route=>{
+    await held
+    await route.fulfill({status:503})
+  },{times:1})
+  await button('Swap to AeroPack').click()
+  await expect(button('Save & share')).toBeDisabled()
+  await expect(button('Trip plans')).toBeDisabled()
+  release()
+  await expect(button('Retry model')).toBeVisible()
+  await expect(button('Save & share')).toBeEnabled()
+  await expect(cargo).toHaveValue('360')
+  await expect(page).toHaveURL(url)
+  await button('Retry model').click()
+  await expect(page.locator('canvas')).toHaveAttribute('data-rear','Rear')
+  await expect(cargo).toHaveCount(0)
 })
