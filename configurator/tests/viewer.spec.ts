@@ -723,6 +723,58 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' frame bags a
   await page.close()
 })
 
+test('desktop dropper and rear rack settle with sparse animation frames',async({browser,baseURL})=>{
+  const page=await browser.newPage({viewport:{width:1440,height:920},reducedMotion:'no-preference'})
+  try{
+    await page.goto(baseURL!)
+    const button=(name:string)=>page.getByRole('button',{name,exact:true})
+    await button('Browse gear').click()
+    const dialog=page.getByRole('dialog')
+    await dialog.getByLabel('Mount',{exact:true}).selectOption('Rear')
+    await dialog.getByRole('button',{name:/Install Saddle bag/}).click()
+    const canvas=page.locator('canvas')
+    await expect(canvas).toHaveAttribute('data-gear','SeatBag')
+    // Emulate a slow renderer without changing the keyboard input or deadline.
+    await page.evaluate(()=>{
+      const request=window.requestAnimationFrame.bind(window)
+      const cancel=window.cancelAnimationFrame.bind(window)
+      const active=new Map<number,number>()
+      let nextId=1
+      window.requestAnimationFrame=callback=>{
+        const id=nextId++
+        const after=performance.now()+750
+        function wait(time:number){
+          if(!active.has(id))return
+          if(time>=after){
+            active.delete(id)
+            callback(time)
+          }else active.set(id,request(wait))
+        }
+        active.set(id,request(wait))
+        return id
+      }
+      window.cancelAnimationFrame=id=>{
+        const native=active.get(id)
+        if(native!==undefined){
+          active.delete(id)
+          cancel(native)
+        }else cancel(id)
+      }
+    })
+    const slider=page.getByRole('slider',{name:/Dropper travel/})
+    await slider.press('End')
+    await expect(slider).toHaveValue('150')
+    await expect(canvas).toHaveAttribute('data-drop','150')
+    await expect(page.locator('.inspect')).toContainText('overlaps the rear tire')
+    await button('Swap to Divide').click()
+    await expect(canvas).toHaveAttribute('data-fitted','true')
+    await button('Remove Divide').click()
+    await expect(canvas).toHaveAttribute('data-fitted','false')
+  }finally{
+    await page.close()
+  }
+})
+
 for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' rear luggage and rack swaps',async({browser,baseURL})=>{
   const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:920},
     isMobile:mobile,hasTouch:mobile,reducedMotion:mobile?'reduce':'no-preference'})

@@ -10,6 +10,7 @@ import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {assemble, loader, node} from './rig'
+import {motion} from './motion'
 
 import {obstacles} from './clearance.js'
 import {parts,bikeInfo,isGravel,bikes,fit,type Model,mounts,items,catalog,type Loadout} from './catalog'
@@ -74,7 +75,8 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   let rig:ReturnType<typeof assemble>|undefined
   let options:Options={view:'Overview',drop:0,fitted:null,spin:false,load:{}}
-  let frame=0, last=0, progress=0, stroke=0, disposed=false
+  let frame=0, last=0, disposed=false
+  const rear=motion(1.9), dropper=motion(350)
   const render=()=>{
     // Keep the full sky inside the camera's far plane at every zoom level.
     skyDome.position.copy(camera.position)
@@ -89,6 +91,7 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
   let shown:Rear='Rear'
   function positionRig() {
     if(!rig)return
+    const progress=rear.value, stroke=dropper.value
     if(options.fitted)shown=options.fitted
     canvas.dataset.rear=progress&&current(shown)?shown:''
     rig.install(current(shown)?progress*progress*(3-2*progress):0,shown)
@@ -101,15 +104,14 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     if(!rig || disposed) return
     const dt=Math.min(.05,(time-last)/1000)
     last=time
-    function approach(x:number,y:number,speed:number) {
-      return reduced.matches ? y : x+T.MathUtils.clamp(y-x,-dt*speed,dt*speed)
-    }
-    progress=approach(progress,Number(!!options.fitted),1.9)
-    stroke=approach(stroke,options.drop,350)
+    // Time bounded transitions independently from the capped scene step so
+    // sparse frames skip intermediate positions without prolonging motion.
+    rear.step(time,reduced.matches)
+    dropper.step(time,reduced.matches)
     positionRig()
     if(orbit.autoRotate) orbit.update(dt)
     render()
-    if(progress!==Number(!!options.fitted) || stroke!==options.drop || orbit.autoRotate) request()
+    if(!rear.done || !dropper.done || orbit.autoRotate) request()
   }
   let bikeRoot:T.Group|undefined
   const highlights=new T.Group()
@@ -320,8 +322,8 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
       patch.position.x=axle.x
       scene.add(patch)
     }
-    progress=Number(!!options.fitted)
-    stroke=options.drop
+    rear.snap(Number(!!options.fitted))
+    dropper.snap(options.drop)
     positionRig()
     resize()
     performance.mark('rig-visible')
@@ -344,6 +346,9 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
       const travelChanged=options.drop!==next.drop
       const recolour=options.paint!==next.paint
       const changedGear=options.load!==next.load||options.fitted!==next.fitted
+      const now=performance.now()
+      rear.to(Number(!!next.fitted),now,reduced.matches)
+      dropper.to(next.drop,now,reduced.matches)
       options=next
       if(restoring)cancelAll()
       if(rig&&(restoring||changedGear))void syncGear()
