@@ -24,7 +24,7 @@ function validGearRequest(request) {
     if (parts.length !== 2 || !domain.test(parts[1]) ||
         !/^[a-z0-9_+.'%-]{1,64}$/i.test(parts[0]) || /^\.|\.\.|\.$/.test(parts[0])) return false
   }
-  return ['Bags', 'Hydration', 'Racks', 'Other'].includes(request.category)
+  return ['Bags', 'Hydration', 'Cargo cages', 'Racks', 'Other'].includes(request.category)
 }
 
 function verifyGearToken(token, secret) {

@@ -319,6 +319,119 @@ for key,sign in [('PanLeft',1),('PanRight',-1)]:
         detail('Latch buckle',block((cx+offset,sign*250,dz-103),23,10,30),amber)
     detail('Reflector',block((cx,sign*248,dz-201),77,4,12),silver)
 
+# Machine both sizes from the same 64 mm repeating pattern. Work flat in
+# (width, height) mm, then fold the strap wings along the long edges.
+from mathutils.geometry import tessellate_polygon
+from functools import lru_cache
+
+cage_finish = material('Satin black anodized aluminium',(.023,.021,.020),metallic=.76,roughness=.29)
+bolt_finish = material('Black socket screws',(.009,.009,.011),metallic=.76,roughness=.21)
+cage_ink = material('Cage print',(.88,.88,.86),roughness=.42)
+
+@lru_cache(None)
+def cradle(large):
+    rows = 3 if large else 2
+    end = rows*32+14.5
+    # Rounded corners, clipped shoulders and a narrower heel.
+    outline = [(s*w,h,5) for s in (-1,1) for w,h in
+               [(14,end-5),(31,end-22),(31,26-end),(18,5-end)]]
+    contours = [hull_circles(outline)]
+    for s in (-1,1):
+        for i in range(rows):
+            h = 64*i-32*(rows-1)
+            window = [(s*w,h+y,4.5) for w in (13,18.5) for y in (-25,25)]
+            if i==0:
+                window.extend([(s*13,h-35,4.5),(s*16,h-35,4.5)])
+            if i==rows-1:
+                window.extend([(s*13,h+36,4.5),(s*15,h+36,4.5)])
+            contours.append(hull_circles(window))
+            for offset in (-12.5,12.5):
+                contours.append(hull_circles([(s*30,h+offset+y,3.1) for y in (-8.6,8.6)],16))
+    for i in range(rows+1):
+        contours.append(hull_circles([(0,i*64-rows*32,5.6)]))
+
+    # Four matching rings give the cut edges a narrow machined chamfer.
+    bm = bmesh.new()
+    loops = []
+    caps = []
+    for i, contour in enumerate(contours):
+        pts = [Vector(p) for p in (contour if not i else reversed(contour))]
+        edges = [(b-a).normalized() for a,b in zip(pts,pts[1:]+pts[:1])]
+        inset = []
+        for j,p in enumerate(pts):
+            t = (edges[j-1]+edges[j]).normalized()
+            inset.append(p+Vector((-t.y,t.x))*(.42/t.dot(edges[j])))
+        loops.append(inset)
+        rings = [[bm.verts.new((p.x,p.y,d)) for p in line]
+                 for line,d in [(inset,0),(pts,.42),(pts,3.58),(inset,4)]]
+        caps.extend(zip(rings[0],rings[-1]))
+        for a,b in zip(rings,rings[1:]):
+            for j in range(len(a)):
+                bm.faces.new((a[j-1],a[j],b[j],b[j-1]))
+    for tri in tessellate_polygon(loops):
+        for layer in (0,1):
+            bm.faces.new([caps[j][layer] for j in tri])
+    # Split triangles before bending so the webs stay flat across each fold.
+    for x in (-26,-23,23,26):
+        bmesh.ops.bisect_plane(bm,geom=list(bm.edges)+list(bm.faces),
+            plane_co=(x,0,0),plane_no=(1,0,0),dist=.00001)
+    assert all(edge.is_manifold for edge in bm.edges), 'Open cage contour'
+    bm.verts.index_update()
+    vertices = [(y,x,z+max(0,abs(x)-23)*.52+max(0,abs(x)-26)*.524)
+                for x,y,z in (v.co for v in bm.verts)]
+    faces = [tuple(v.index for v in f.verts) for f in bm.faces]
+    bm.free()
+    return vertices,faces
+
+cages = {}
+def cage(slot, points, outward, large=False):
+    key = 'Cargo' + slot + ('Large' if large else 'Small')
+    begin(key)
+    center = (points[0]+points[-1])/2
+    along_axis = (points[-1]-points[0]).normalized()
+    across = along_axis.cross(outward).normalized()
+    face = across.cross(along_axis)
+    # With one unused hole, fit the lower row first.
+    if large or slot=='Down':
+        center += along_axis*32
+    if slot=='Down':
+        center += outward*3
+    elif slot.startswith('Fork'):
+        # A shallow land clears the outer lip of the angled fork bosses.
+        center += face*.6
+    def at(h,w=0,d=0):
+        return center + along_axis*h + across*w + face*d
+    vertices,faces = cradle(large)
+    detail('Machined cradle',([at(*p) for p in vertices],faces),cage_finish)
+    for h in range(-96 if large else -64,97 if large else 65,64):
+        detail('Counterbore',p_rev(at(h),face,[(0,5.65),(1.4,5.65),(1.4,3),(0,3)],closed=True),cage_finish)
+    for point in points:
+        h = round((point-center).dot(along_axis))
+        if slot=='Down':
+            detail('Cage boss',p_cyl(point-face*.5,at(h,0,.1),6),cage_finish)
+        elif slot.startswith('Fork'):
+            detail('Cage boss',p_cyl(point,at(h,0,.15),4.8),cage_finish)
+        head = p_rev(at(h),face,[(1.4,4.7),(3,4.7),(3.8,4),(4,3.1),(4,2.4),
+                                 (3.8,2.2),(2,2.2),(1.4,2.2)],seg=24,closed=True)
+        socket = p_rev(at(h),face,[(2,2.55),(3.78,2.55),(3.78,2.12),(2,2.12)],
+                       seg=6,closed=True)
+        detail('Socket screw',[head,socket,p_cyl(at(h,0,1.5),at(h,0,2),2.3)],bolt_finish)
+    # Small white three-fin mark above the lowest bolt.
+    for k in range(3):
+        mark = [(-5+k*2.8,0),(-3+k*2.8,0),(-1.6+k*2.8,5.3),(.4+k*2.8,8),
+                (-1.4+k*2.8,7.5),(-3.6+k*2.8,5)]
+        detail('Cage print',([at((-79 if large else -47)+y,x,4.06) for x,y in mark],
+                              [tuple(range(len(mark)))]),cage_ink)
+    cages[key] = (slot,center)
+
+cage('Down',feet,normal)
+for sign, label in [(1,'Left'),(-1,'Right')]:
+    for large in (False,True):
+        cage('Arch'+label,arch_points[sign],side*sign,large)
+        if solo:
+            points = [Vector(fp3(d,FORK_OFFSET*d/FORK_LEN,sign*(53+(d-85)*.067))) for d in (271,207,143)]
+            cage('Fork'+label,points,side*sign,large)
+
 bpy.context.view_layer.update()
 targets = {'Shock':list(C_SUS.objects), 'Fork':list(C_FORK.objects),
            'Brake hose':[o for o in scene.objects if o.name.startswith('Brake hose')],
@@ -332,11 +445,25 @@ rear_hits = {}
 for key,obj in items.items():
     meshes = {child.name:tree(child) for child in obj.children if child.type=='MESH'}
     contacts[key]=[]
+    if key.startswith('CargoArch'):
+        rear_hits[key]=travel_hits(meshes,saddle_parts)
     if key in rear_centers:
         # The seat bag moves with the saddle. Move the tire oppositely for the same relative test.
         rear_hits[key]=(travel_hits(meshes,['Rear '+tire_label],1) if key=='SeatBag'
                         else travel_hits(meshes,saddle_parts))
+    if key in cages:
+        brakes = [o for o in C_BRAKES.objects if o.name.startswith(('Front Caliper','Rear Caliper','Caliper mounts','Front Rotor','Rear Rotor'))]
+        if any(collisions(o.name,meshes) for o in brakes):
+            contacts[key].append('Brake')
+        if key.startswith('CargoArch') and any(a.overlap(b) for a in meshes.values() for name,b in shapes.items() if not name.startswith('Threaded boss')):
+            contacts[key].append('AeroPack')
     for name,other in checks.items():
+        if key in cages:
+            slot = cages[key][0]
+            if (name in cages and cages[name][0]==slot) or (slot=='Down' and name in bottles):
+                continue
+            if slot.startswith('Arch') and name in rear_centers:
+                continue
         if name=='SeatBag' or (key=='SeatBag' and name=='Rear tire'):
             continue
         if key in ('Pack9','PackQR') and name in ('Roll','Pack9'):
@@ -346,6 +473,9 @@ for key,obj in items.items():
         if key=='Zip11' and name=='Zip08':
             continue
         for part_name,a in meshes.items():
+            # Only the 0.75 mm bolt seat touches the fork by design.
+            if name=='Fork' and key.startswith('CargoFork') and part_name.startswith('Cage boss'):
+                continue
             if name=='Frame' and part_name.startswith(('Frame band','V mount','Cage boss')):
                 continue  # Contact pads sit on the frame by design.
             if any(a.overlap(b) for b in other):
@@ -366,6 +496,7 @@ centers = {'Rear': round(nose-215),'Roll': round(BAR_C[0]+123),
            'Compact': round(top(100,0,-80).x),'Half':round(top(62,0,-82).x),
            'Zip08':round(top(zip_end-112,0,53).x),'Zip11':round(top(zip_end-124.5,0,55).x)}
 centers.update({key:round(point.x) for key,point in {**arkel_centers,**bottle_centers,**rear_centers}.items()})
+centers.update({key:round(point.x) for key,(_,point) in cages.items()})
 if gravel:
     del centers['Roll']
 if 'Pack9' in items:
@@ -378,6 +509,7 @@ if model=='blur-m':
     previews={**arkel_centers,'Pack9':Vector((BAR_C[0]+115,0,BAR_C[1]-35)),
               'PackQR':Vector((BAR_C[0]+132,0,BAR_C[1]-35)),
               'Compact':top(100,0,-80),**bottle_centers,**rear_centers}
+    previews.update({key:point for key,(_,point) in cages.items() if key.startswith('CargoArchRight')})
     for key,point in previews.items():
         for obj in scene.objects:
             if obj.type=='MESH':
@@ -387,6 +519,8 @@ if model=='blur-m':
         if key in arkel_sizes:
             cam_side.data.ortho_scale=arkel_sizes[key][0]*.00122
         cam_side.location=target+Vector((1.5,-.9,.55) if key.startswith("Pack") else (.4,-1.6,.25))
+        if key.startswith('Cargo'):
+            cam_side.data.ortho_scale=.26 if key.endswith('Large') else .20
         aim(cam_side,target)
         scene.render.filepath=str(ROOT.parent/'public'/(key+'.webp'))
         bpy.ops.render.render(write_still=True)

@@ -81,7 +81,7 @@ export function GearCatalog({trigger,rig,ready,toggle}:{trigger:React.Ref<HTMLBu
               <small>{category} · {mount}</small>
               <h3>{name}</h3>
               <p>{variant}</p>
-              <p>{size} · {grams===null?'Dry weight unknown':grams+' g'}</p>
+              <p>{size}{category==='Cargo cages'&&' · No storage'} · {grams===null?'Dry weight unknown':grams+' g'}</p>
               {available&&<HardwareDetails rig={rig} id={id}/>}
               {url&&<a href={url} target="_blank" rel="noreferrer">Manufacturer specs <ArrowUpRight/></a>}
               <p className={conflict?'hit':''}>{!available?'Unavailable · '+reason:

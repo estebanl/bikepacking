@@ -39,6 +39,7 @@ export function assemble(bike, wheelbase=1178, rigid=false) {
         }
         racks[slot].add(root)
       }else if(slot==='Saddle')carriage.add(root)
+      else if(slot.endsWith(' arch'))racks.Rear.add(root)
       else if(['Rack top','Left rail','Right rail'].includes(slot))racks.Divide.add(root)
       else bike.add(root)
     },

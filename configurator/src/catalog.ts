@@ -20,11 +20,11 @@ export const divide={
   name:registry.Divide.name,grams:registry.Divide.grams,litres:registry.Divide.litres,url:registry.Divide.source
 }
 
-export const mounts = ['Top tube','Frame','Handlebar','Down tube'] as const
+export const mounts = ['Top tube','Frame','Handlebar','Down tube','Left fork','Right fork'] as const
 export const rackBags=['RackTop','PanLeft','PanRight'] as const
-export const rearBags=['SeatBag',...rackBags] as const
+export const rearBags=['SeatBag',...rackBags,'CargoArchLeftSmall','CargoArchLeftLarge','CargoArchRightSmall','CargoArchRightLarge'] as const
 type RearBag=typeof rearBags[number]
-export type Mount = typeof mounts[number]|'Saddle'|'Rack top'|'Left rail'|'Right rail'
+export type Mount = typeof mounts[number]|'Saddle'|'Rack top'|'Left rail'|'Right rail'|'Left arch'|'Right arch'
 export type Loadout = Partial<Record<Mount, Item>>
 
 // Keep saved IDs (including retired gear) separate from the browse list.
@@ -77,6 +77,8 @@ export function clearance(model:Model,id?:Item){
 export class MountError extends Error {}
 export function unavailableReason(model:Model,id:Item,fitted:Rear|null=null){
   const {host,requires}=hardware[id]
+  if(host==='Rear'&&fitted!=='Rear')return 'Install the Tailfin AeroPack with alloy arch first.'
+  if(catalog[id].mount.endsWith(' fork')&&!fit[model].supported.includes(id))return 'No cargo bosses on this modeled fork.'
   if(host&&host!==fitted)return 'Install '+host+' first. Requires '+requires+'.'+
     (fitted==='Rear'?' This AeroPack has no rack deck or pannier rails.':'')
   if(id==='SeatBag'&&fitted)return 'Remove '+assemblies[fitted].name+' before fitting the saddle bag.'

@@ -35,5 +35,12 @@
   "SeatBag": [],
   "RackTop": [],
   "PanLeft": [],
-  "PanRight": []
+  "PanRight": [],
+  "CargoDownSmall": [
+    "Latch"
+  ],
+  "CargoArchLeftSmall": [],
+  "CargoArchLeftLarge": [],
+  "CargoArchRightSmall": [],
+  "CargoArchRightLarge": []
 }

@@ -329,8 +329,8 @@ function App(){
               {gramsInput(assemblies[id].name+' payload in grams',manualContents.payload[id],g=>setCargo(id,g))} g
             </label>)}
             {fitted==='Divide'&&<p>Only enter loose cargo on the rack. Enter each bag’s contents separately.</p>}
-            {load['Down tube']&&<p>New bottles start full at 1 g per ml. Edit payload for your actual fill.</p>}
-            {load['Down tube']&&<label>Bottle + cage dry mass {gramsInput('Bottle + cage dry mass in grams',bottleGrams,g=>useRig.setState({bottleGrams:g}))} g</label>}
+            {load['Down tube']&&catalog[load['Down tube']].litres>0&&<p>New bottles start full at 1 g per ml. Edit payload for your actual fill.</p>}
+            {load['Down tube']&&catalog[load['Down tube']].litres>0&&<label>Bottle + cage dry mass {gramsInput('Bottle + cage dry mass in grams',bottleGrams,g=>useRig.setState({bottleGrams:g}))} g</label>}
             <h3>Clearance</h3>
             {warnings.map(w=><p className="hit" key={w}>{w}</p>)}
             <p>{!result.unresolved.size&&installed.length>0&&(!load.Handlebar||typeof gaps?.['Front tire']==='number')&&!warnings.some(w=>w.includes('tire'))?'No tire overlap detected at rest. ':''}Suspension travel and bottle removal clearance unknown. Usable volume excludes items with detected overlap or unresolved fit. Fit remains unverified.</p>
@@ -351,12 +351,12 @@ function App(){
             toggleGear(id)
             const slot=id==='Rear'||id==='Divide'?null:mounts.find(m=>m===catalog[id].mount)??null
             setMount(slot)
-            select(slot??(id==='PanLeft'?'Left side':'Drive side'))
+            select(slot??(registry[id].attachment.mount.startsWith('Left ')?'Left side':'Drive side'))
           }}/>
         </section>
         <section className="mounts points" tabIndex={-1}>
           <h2>Attachment points</h2>
-          <div className="detailViews">{mounts.map(m=>
+          <div className="detailViews">{mounts.filter(m=>!m.endsWith(' fork')||model.startsWith('solo-')).map(m=>
             <button className={load[m]&&affected.has(load[m])?'hit':''} key={m} disabled={!ready} aria-pressed={mount===m} onClick={()=>{
               setMount(m)
               select(m)
@@ -370,7 +370,7 @@ function App(){
               return <div className="choice" key={i}>
                 <div>
                   <h3>{item.name}</h3>
-                  <p>{item.size}{registry[i].massSource==='estimate'&&' · '+item.grams+' g estimated'}{reason&&' · Unavailable'}</p>
+                  <p>{item.size}{registry[i].category==='Cargo cages'&&' · '+item.grams+' g'}{registry[i].massSource==='estimate'&&' · '+item.grams+' g estimated'}{reason&&' · Unavailable'}</p>
                   {reason?<p>{reason}</p>:<HardwareDetails rig={settings} id={i}/>}
                 </div>
                 {!reason&&
@@ -408,10 +408,10 @@ function App(){
             const active=load[item.mount]===id
             if(registry[id].retired&&!active)return null
             if(id!=='SeatBag'&&unavailableReason(model,id,fitted))return null
-            const action=active?'Remove':id==='SeatBag'&&fitted?'Swap to':'Install'
+            const action=active?'Remove':load[item.mount]||id==='SeatBag'&&fitted?'Swap to':'Install'
             return <div key={id} className="choice">
-              <div><h3>{item.name}</h3><p>{item.size} · {item.grams} g estimated</p><HardwareDetails rig={settings} id={id}/></div>
-              <button disabled={!ready} aria-label={action+' '+item.name} onClick={()=>toggleGear(id)}>{action}</button>
+              <div><h3>{item.name}</h3><p>{item.size} · {item.grams} g{registry[id].massSource==='estimate'?' estimated':''}</p><HardwareDetails rig={settings} id={id}/></div>
+              <button disabled={!ready} aria-label={action+' '+item.name+(registry[id].category==='Cargo cages'?' '+item.size:'')} onClick={()=>toggleGear(id)}>{action}</button>
             </div>
           })}
 
@@ -445,7 +445,7 @@ function App(){
                 <ul>{pack.hardware.map(h=><li key={h}><Check/>{h}</li>)}</ul><a href={pack.url} target="_blank" rel="noreferrer">Tailfin specifications <ArrowUpRight/></a></>}</div>}
             </div>
           })}
-          <p>{fitted==='Divide'?'Removing or swapping the rack removes its bags and contents.':'Install Divide to add a rack-top bag or panniers.'}</p>
+          <p>{fitted==='Rear'?'Removing or swapping the AeroPack removes its cages and cargo.':fitted==='Divide'?'Removing or swapping the rack removes its bags and contents.':'Install Divide to add a rack-top bag or panniers.'}</p>
         </section>
       </aside>
     </main>
