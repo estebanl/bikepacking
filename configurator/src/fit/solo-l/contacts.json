@@ -1,8 +1,21 @@
 {
   "Half": [],
   "Compact": [],
-  "Zip08": [],
-  "Zip11": [],
+  "Arkel25": [],
+  "Arkel4": [],
+  "Arkel5": [
+    "Frame"
+  ],
+  "Zip08": [
+    "Arkel25",
+    "Arkel4",
+    "Arkel5"
+  ],
+  "Zip11": [
+    "Arkel25",
+    "Arkel4",
+    "Arkel5"
+  ],
   "Pack9": [],
   "PackQR": [],
   "Bottle": [],

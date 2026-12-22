@@ -107,6 +107,35 @@ for f in (-1,1):
     detail('Coil',tube(track,.8,1.6),alloy)
     detail('Pull cord',tube([track[-1],track[-1]+side*f*5-up*17],2,2),M_BLACK)
 
+# Arkel Water Resistant Frame Bag, filled width. Approximate the tapered
+# profile from the product photo, using the published dimensions in mm.
+arkel_sizes={'Arkel25':(413,152),'Arkel4':(476,190),'Arkel5':(520,235)}
+arkel_centers={}
+for key,(length,height) in arkel_sizes.items():
+    begin(key)
+    def pos(t):
+        return 65+(t-.5)*length
+    for t in (.16,.51,.78):
+        s=pos(t)
+        strap(s,-1)
+        pad=surface(top(s,0,-15),-up)-up*4
+        detail('Mount tab',tube([pad,top(s,0,-54)],10,12,ref=axis),webbing)
+    profile=[(0,21,.17),(.025,31,.39),(.09,35,.49),(.34,35,.57),
+             (.48,35,.69),(.63,35,.96),(.68,35,1),(.73,35,.95),
+             (.93,35,.45),(.98,31,.32),(1,21,.16)]
+    bag([(pos(t),w,height*h,-40) for t,w,h in profile],-1,branded=False)
+    for f in (-1,1):
+        track=[top(pos(t),f*36,-63) for t in (.08,.5,.88)]
+        detail('Zip tape',tube(track,5,1.3),pocket)
+        detail('Coil',tube(track,.8,1.6),alloy)
+        detail('Pull cord',tube([track[-1],track[-1]+side*f*5-up*9,
+                                 track[-1]+axis*12+side*f*6-up*24],1.8,2),M_BLACK)
+        print_mark('Brand','ARKEL',60,8,lambda u,v,d:top(pos(.74)-f*u,f*(36+d),-88+v),silver)
+    arkel_centers[key]=top(65,0,-40-height*.36)
+
+frame_bags={'Half','Compact',*arkel_sizes}
+
+
 # Leave room for the headset on the shorter Solo top tubes.
 zip_end = (REACH-65)/axis.x-55 if solo else 330
 for name,length,width,height,shoulder in [('Zip08',224,65,100,83),('Zip11',249,75,104,89)]:
@@ -282,7 +311,7 @@ for key,obj in items.items():
             continue
         if key in ('Pack9','PackQR') and name in ('Roll','Pack9'):
             continue
-        if (key in bottles and name in bottles) or (key=='Compact' and name=='Half'):
+        if (key in bottles and name in bottles) or (key in frame_bags and name in frame_bags):
             continue
         if key=='Zip11' and name=='Zip08':
             continue
@@ -302,7 +331,7 @@ export('gear',list(gear.objects))
 centers = {'Rear': round(nose-215),'Roll': round(BAR_C[0]+123),
            'Compact': round(top(100,0,-80).x),'Half':round(top(62,0,-82).x),
            'Zip08':round(top(zip_end-112,0,53).x),'Zip11':round(top(zip_end-124.5,0,55).x)}
-centers.update({key:round(point.x) for key,point in {**bottle_centers,**rear_centers}.items()})
+centers.update({key:round(point.x) for key,point in {**arkel_centers,**bottle_centers,**rear_centers}.items()})
 if gravel:
     del centers['Roll']
 if 'Pack9' in items:
@@ -312,7 +341,7 @@ centers['PackQR']=round(BAR_C[0]+132)
 
 if model=='blur-m':
     scene.render.image_settings.file_format='WEBP'
-    previews={'Pack9':Vector((BAR_C[0]+115,0,BAR_C[1]-35)),
+    previews={**arkel_centers,'Pack9':Vector((BAR_C[0]+115,0,BAR_C[1]-35)),
               'PackQR':Vector((BAR_C[0]+132,0,BAR_C[1]-35)),
               'Compact':top(100,0,-80),**bottle_centers,**rear_centers}
     for key,point in previews.items():
@@ -321,6 +350,8 @@ if model=='blur-m':
                 obj.hide_render=obj.parent!=items[key]
         target=(point+Vector((0,0,BB_HEIGHT)))*S
         cam_side.data.ortho_scale=.49 if key.startswith("Pack") or key in rear_centers else .31
+        if key in arkel_sizes:
+            cam_side.data.ortho_scale=arkel_sizes[key][0]*.00122
         cam_side.location=target+Vector((1.5,-.9,.55) if key.startswith("Pack") else (.4,-1.6,.25))
         aim(cam_side,target)
         scene.render.filepath=str(ROOT.parent/'public'/(key+'.webp'))

@@ -3,13 +3,41 @@
     "Frame"
   ],
   "Compact": [],
-  "Zip08": [],
-  "Zip11": [],
+  "Arkel25": [
+    "Frame"
+  ],
+  "Arkel4": [
+    "Frame"
+  ],
+  "Arkel5": [
+    "Fork",
+    "Front tire",
+    "Frame"
+  ],
+  "Zip08": [
+    "Arkel25",
+    "Arkel4",
+    "Arkel5"
+  ],
+  "Zip11": [
+    "Arkel25",
+    "Arkel4",
+    "Arkel5"
+  ],
   "PackQR": [],
-  "Bottle": [],
+  "Bottle": [
+    "Arkel4",
+    "Arkel5"
+  ],
   "Short": [],
-  "Raised": [],
-  "ShortRaised": [],
+  "Raised": [
+    "Arkel25",
+    "Arkel4",
+    "Arkel5"
+  ],
+  "ShortRaised": [
+    "Arkel5"
+  ],
   "SeatBag": [],
   "RackTop": [],
   "PanLeft": [],
