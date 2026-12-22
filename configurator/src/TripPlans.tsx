@@ -10,12 +10,12 @@ import type {Rig} from './rigFile'
 import type {Shopping} from './shopping'
 import {duration,loadTrips,saveChecked,saveTrip,type Details,type Trip} from './trips'
 
-type Props={installing?:boolean,rig:Rig,shopping:Shopping,restore:(rig:Rig,shopping:Shopping,assigned:Payload)=>void}
+type Props={trigger:React.Ref<HTMLButtonElement>,installing?:boolean,rig:Rig,shopping:Shopping,restore:(rig:Rig,shopping:Shopping,assigned:Payload)=>void}
 type Draft={rig:Rig,assignments:Assignment[],fields:Details,packing:Trip['packing'],source?:Trip,duplicate:boolean}
 function bike({model='blur-m'}:Rig){return bikeInfo(model).name+' · '+bikes[model].size}
 function lengthLabel(days:number){return days+' day'+(days===1?'':'s')}
 
-export function TripPlans({rig,shopping,restore,installing}:Props){
+export function TripPlans({trigger,rig,shopping,restore,installing}:Props){
   const dialog=useRef<HTMLDialogElement>(null)
   const [plans,setPlans]=useState<ReturnType<typeof loadTrips>>()
   const [checklist,setChecklist]=useState<Trip>()
@@ -62,7 +62,7 @@ export function TripPlans({rig,shopping,restore,installing}:Props){
       }}/></label>
   }
   return <>
-    <button disabled={installing} className="browse" onClick={()=>{list();dialog.current?.showModal()}}><CalendarDays/>Trip plans</button>
+    <button ref={trigger} disabled={installing} className="browse" onClick={()=>{list();dialog.current?.showModal()}}><CalendarDays/>Trip plans</button>
     <dialog className="trips" ref={dialog} onClose={()=>setChecklist(undefined)} aria-labelledby="trips-title">
       <div className="row"><h2 id="trips-title">{checklist?'Departure checklist':!draft?'Trip plans':draft.duplicate?'Duplicate trip':draft.source?'Edit trip':'New trip'}</h2>
         <button aria-label="Close trip plans" onClick={()=>dialog.current?.close()}><X/></button></div>

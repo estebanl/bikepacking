@@ -14,7 +14,7 @@ function readSaved(name:string){
   return snapshot(name).rig
 }
 
-export function Library({rig,shopping,restore,installing}:{installing?:boolean,rig:Rig,shopping:Shopping,restore:(next:Rig,shopping:Shopping)=>void}){
+export function Library({trigger,rig,shopping,restore,installing}:{trigger:React.Ref<HTMLButtonElement>,installing?:boolean,rig:Rig,shopping:Shopping,restore:(next:Rig,shopping:Shopping)=>void}){
   const dialog=useRef<HTMLDialogElement>(null)
   const [names,setNames]=useState<string[]>([])
   const [name,setName]=useState('')
@@ -62,9 +62,9 @@ export function Library({rig,shopping,restore,installing}:{installing?:boolean,r
     }
   }
   return <>
-    <button disabled={installing} className="library" onClick={()=>{
+    <button ref={trigger} disabled={installing} className="library" aria-label="Save & share" title="Save & share" onClick={()=>{
       notify('');confirm(null);setManual('');refresh();dialog.current?.showModal()
-    }}><Bookmark/>Save &amp; share</button>
+    }}><Bookmark/><span>Save rig</span></button>
     <dialog ref={dialog} aria-labelledby="library-title">
       <div className="row"><h2 id="library-title">Save &amp; share</h2>
         <button aria-label="Close" onClick={()=>dialog.current?.close()}><X/></button></div>

@@ -12,7 +12,7 @@ const volume=(litres:number)=>litres?litres+' L':'No storage'
 const pageSize=24
 const empty={search:'',category:'',mount:'',capacity:''}
 
-export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:boolean,toggle:(id:Assembly)=>void}){
+export function GearCatalog({trigger,rig,ready,toggle}:{trigger:React.Ref<HTMLButtonElement>,rig:Rig & {model:Model},ready:boolean,toggle:(id:Assembly)=>void}){
   const dialog=useRef<HTMLDialogElement>(null)
   const [open,setOpen]=useState(false)
   const [requesting,setRequesting]=useState(false)
@@ -42,7 +42,7 @@ export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:bo
   }
   const request=<button className="requestGear" onClick={()=>setRequesting(true)}>Request gear</button>
   return <>
-    <button className="browse" onClick={()=>{setOpen(true);dialog.current?.showModal();dialog.current?.scrollTo(0,0)}}><Search/>Browse gear</button>
+    <button ref={trigger} className="browse" onClick={()=>{setOpen(true);dialog.current?.showModal();dialog.current?.scrollTo(0,0)}}><Search/>Browse gear</button>
     <dialog onClose={()=>setOpen(false)} className="catalog" ref={dialog} aria-labelledby="catalog-title">
       <div className="row"><h2 id="catalog-title">Gear catalog</h2>
         {!!results.length&&request}
