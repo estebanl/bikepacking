@@ -90,7 +90,7 @@ The comparison covers 170 accessory placements across ten sizes. It allows 0.2 m
 
 Merge the reviewed change to main. [Deploy GitHub Pages](../.github/workflows/pages.yml) tests and builds the committed assets, stages `dist/` under `/bikepacking/configurator/`, deploys and runs shared-link checks. Blender does not run in CI.
 
-- [ ] Confirm build, deploy and verify-sharing succeeded for the intended commit.
+- [ ] Confirm build, deploy and verify-configurator succeeded for the intended commit. Review all four PNGs in the live-forest artifact.
 - [ ] Open [live Rig Studio](https://estebanl.github.io/bikepacking/configurator/) in fresh desktop and mobile sessions. Repeat the supported and unsupported checks above, including an old link. Check for failed GLB or thumbnail requests and decoding errors.
 - [ ] If verification fails, keep the task open. Correct the release or revert the affected change through review, redeploy and repeat checks.
 - [ ] Record the release commit, public URL, covered sizes and remaining limitations. Close the task after verification.
