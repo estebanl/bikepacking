@@ -112,7 +112,7 @@ export function toggleItem({model='blur-m',load,fitted,payload,bottleGrams}:Rig,
     next[slot]=id
     if(reposition){
       if(payload[previous])contents[id]=payload[previous]
-    }else if(slot==='Down tube')contents[id]=catalog[id].litres*1000
+    }else if(slot==='Down tube'&&catalog[id].litres>0)contents[id]=catalog[id].litres*1000
   }
   return {load:next,fitted,payload:contents,bottleGrams:slot==='Down tube'&&!reposition?undefined:bottleGrams}
 }

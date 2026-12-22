@@ -5,7 +5,7 @@ import type {Rig} from './rigFile.ts'
 export type Assignment={item:string,bag:Assembly,quantity:number}
 
 export function bagIds(rig:Rig):Assembly[]{
-  const ids:Assembly[]=Object.values(rig.load).filter(id=>id!==rig.load['Down tube'])
+  const ids:Assembly[]=Object.values(rig.load).filter(id=>id!==rig.load['Down tube']&&assemblies[id].litres>0)
   if(rig.fitted==='Rear')ids.push('Rear')
   return ids
 }

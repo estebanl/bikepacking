@@ -5,6 +5,7 @@ import type {View} from './studio'
 
 const mountViews:Record<Mount,View>={
   'Top tube':'Top tube',Frame:'Frame',Handlebar:'Handlebar','Down tube':'Down tube',
+  'Left fork':'Left fork','Right fork':'Right fork','Left arch':'Left side','Right arch':'Drive side',
   Saddle:'Seatpost','Rack top':'Seatpost','Left rail':'Left side','Right rail':'Drive side'
 }
 
@@ -61,7 +62,7 @@ export function CompatibilityReport({open,setOpen,result,model,view,ready,select
           <h4>Required hardware</h4>
           <Requirements id={id}/>
           <h4>Check on your bike</h4>
-          <p>{hardware[id].check}.{mount==='Down tube'&&' Check bottle removal with bags installed.'}
+          <p>{hardware[id].check}.{mount==='Down tube'&&assemblies[id].litres>0&&' Check bottle removal with bags installed.'}
             {mount==='Handlebar'&&' Turn the bars fully both ways and check hose movement. Bar measurements exclude mounting hardware.'}</p>
         </article>
       })}

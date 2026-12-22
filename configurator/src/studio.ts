@@ -182,6 +182,10 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
       target.copy(mount('Bar'));target.x+=.13;target.y-=.16
       direction.set(.1,.04,1);width=.55;height=.62
     }
+    if(view==='Left fork'||view==='Right fork'){
+      target.copy(front);target.y+=.18;target.x-=.08
+      direction.set(.25,.1,view==='Left fork'?-1:1);width=.48;height=.48
+    }
     if(view==='Down tube'){target.set(.13,.52,0);direction.set(.28,.15,1);width=.5;height=.46}
     // Keep the complete bike clear of the toolbars. Close-ups fill the canvas.
     if(view==='Rear tire'){
@@ -291,6 +295,7 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     if(options.fitted)ids.push(options.fitted)
     for(const [slot,job] of pending){
       if(!job.commit&&!selected(job.id))cancel(slot)
+      if(slot.endsWith(' arch')&&options.fitted!=='Rear')cancel(slot)
       if(['Rack top','Left rail','Right rail'].includes(slot)&&options.fitted!=='Divide')cancel(slot)
     }
     fitGear()
@@ -354,7 +359,7 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
       cancel(slot)
       // A rack change invalidates outstanding installs on its rails and deck.
       if(slot==='Rear'||slot==='Saddle'){
-        for(const key of ['Rear','Saddle','Rack top','Left rail','Right rail'])cancel(key)
+        for(const key of ['Rear','Saddle','Left arch','Right arch','Rack top','Left rail','Right rail'])cancel(key)
       }
       if(selected(id)||current(id)){report();commit()}
       else void prepare(id,commit)

@@ -84,6 +84,7 @@ rx, rz = RAX
 deck = rz+447
 arch_x = rx-109
 part('Replacement axle', p_ydisc(RAX,-128,111,6), M_STEEL)
+arch_points = {}
 for sign in (-1,1):
     y = mounts["Left" if sign > 0 else "Right"][1]
     extension = abs(y)-100
@@ -98,7 +99,10 @@ for sign in (-1,1):
     part('Arch leg',p_tube([(rx-8,y,rz+30,13,7),(rx-24,sign*(95+extension*.8),rz+101,15,7),
                             (arch_x+18,sign*67,deck-98,17,7),(arch_x,sign*62,deck-48,16,7),
                             (arch_x,sign*59,deck-34,13,7)],exp=2.6),alloy)
-    for t in (.32,.52,.72):
+    pitch = 64 / Vector((-99,-37-extension,378)).length
+    arch_points[sign] = []
+    for t in (.52-pitch,.52,.52+pitch):
+        arch_points[sign].append(Vector((rx-9-99*t,sign*(109-37*t+extension*(1-t)),rz+33+378*t)))
         part('Threaded boss',p_ydisc((rx-9-99*t,rz+33+378*t),
                                      sign*(95-37*t+extension*(1-t)),sign*(109-37*t+extension*(1-t)),4.5),M_BLACK)
     part('Platform bolt',p_ydisc((arch_x,deck-26),sign*53,sign*70,6),M_STEEL)

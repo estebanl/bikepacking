@@ -21,7 +21,11 @@
       ],
       "RackTop": [],
       "PanLeft": [],
-      "PanRight": []
+      "PanRight": [],
+      "CargoArchLeftSmall": [],
+      "CargoArchLeftLarge": [],
+      "CargoArchRightSmall": [],
+      "CargoArchRightLarge": []
     }
   },
   "blur-m": {
@@ -46,7 +50,11 @@
       ],
       "RackTop": [],
       "PanLeft": [],
-      "PanRight": []
+      "PanRight": [],
+      "CargoArchLeftSmall": [],
+      "CargoArchLeftLarge": [],
+      "CargoArchRightSmall": [],
+      "CargoArchRightLarge": []
     }
   },
   "blur-l": {
@@ -64,7 +72,11 @@
       ],
       "RackTop": [],
       "PanLeft": [],
-      "PanRight": []
+      "PanRight": [],
+      "CargoArchLeftSmall": [],
+      "CargoArchLeftLarge": [],
+      "CargoArchRightSmall": [],
+      "CargoArchRightLarge": []
     }
   },
   "blur-xl": {
@@ -75,7 +87,11 @@
       "SeatBag": [],
       "RackTop": [],
       "PanLeft": [],
-      "PanRight": []
+      "PanRight": [],
+      "CargoArchLeftSmall": [],
+      "CargoArchLeftLarge": [],
+      "CargoArchRightSmall": [],
+      "CargoArchRightLarge": []
     }
   },
   "stigmata-m": {
@@ -86,7 +102,11 @@
       "SeatBag": [],
       "RackTop": [],
       "PanLeft": [],
-      "PanRight": []
+      "PanRight": [],
+      "CargoArchLeftSmall": [],
+      "CargoArchLeftLarge": [],
+      "CargoArchRightSmall": [],
+      "CargoArchRightLarge": []
     }
   },
   "solo-xs": {
@@ -97,7 +117,11 @@
       "SeatBag": [],
       "RackTop": [],
       "PanLeft": [],
-      "PanRight": []
+      "PanRight": [],
+      "CargoArchLeftSmall": [],
+      "CargoArchLeftLarge": [],
+      "CargoArchRightSmall": [],
+      "CargoArchRightLarge": []
     }
   },
   "solo-s": {
@@ -108,7 +132,11 @@
       "SeatBag": [],
       "RackTop": [],
       "PanLeft": [],
-      "PanRight": []
+      "PanRight": [],
+      "CargoArchLeftSmall": [],
+      "CargoArchLeftLarge": [],
+      "CargoArchRightSmall": [],
+      "CargoArchRightLarge": []
     }
   },
   "solo-m": {
@@ -119,7 +147,11 @@
       "SeatBag": [],
       "RackTop": [],
       "PanLeft": [],
-      "PanRight": []
+      "PanRight": [],
+      "CargoArchLeftSmall": [],
+      "CargoArchLeftLarge": [],
+      "CargoArchRightSmall": [],
+      "CargoArchRightLarge": []
     }
   },
   "solo-l": {
@@ -130,7 +162,11 @@
       "SeatBag": [],
       "RackTop": [],
       "PanLeft": [],
-      "PanRight": []
+      "PanRight": [],
+      "CargoArchLeftSmall": [],
+      "CargoArchLeftLarge": [],
+      "CargoArchRightSmall": [],
+      "CargoArchRightLarge": []
     }
   },
   "solo-xl": {
@@ -141,7 +177,11 @@
       "SeatBag": [],
       "RackTop": [],
       "PanLeft": [],
-      "PanRight": []
+      "PanRight": [],
+      "CargoArchLeftSmall": [],
+      "CargoArchLeftLarge": [],
+      "CargoArchRightSmall": [],
+      "CargoArchRightLarge": []
     }
   }
 }

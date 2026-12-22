@@ -1,0 +1,273 @@
+{
+  "schemaVersion": 1,
+  "productId": "tailfin-cargo-cage",
+  "category": "Cargo cages",
+  "source": "https://www.tailfin.cc/ca/product/cargo-cage-system/cargo-cages/cargo-cage/",
+  "variants": [
+    {
+      "id": "CargoDownSmall",
+      "name": "Tailfin Cargo Cage · Down tube",
+      "size": "Small",
+      "variant": "Black 7075-T6 aluminium · No Load Chip",
+      "grams": 57,
+      "litres": 0,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "length": 157,
+        "width": 72,
+        "depth": 16
+      },
+      "attachment": {
+        "mount": "Down tube",
+        "node": "CargoDownSmall"
+      },
+      "hardware": {
+        "requires": "Two 64 mm-spaced bosses on the down tube",
+        "supplied": "Cage and mounting screws",
+        "check": "Verify bolt engagement, load limits and frame and bag clearance"
+      },
+      "loadCenterMm": {
+        "x": 183,
+        "referenceX": 183
+      },
+      "model": "CargoDownSmall.glb",
+      "preview": "CargoArchRightSmall.webp"
+    },
+    {
+      "id": "CargoArchLeftSmall",
+      "name": "Tailfin Cargo Cage · Left arch",
+      "size": "Small",
+      "variant": "Black 7075-T6 aluminium · No Load Chip",
+      "grams": 57,
+      "litres": 0,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "length": 157,
+        "width": 72,
+        "depth": 16
+      },
+      "attachment": {
+        "mount": "Left arch",
+        "node": "CargoArchLeftSmall"
+      },
+      "hardware": {
+        "requires": "Three 64 mm-spaced bosses on the alloy AeroPack arch",
+        "supplied": "Cage and mounting screws",
+        "check": "Verify bolt engagement, load limits and frame and bag clearance",
+        "host": "Rear"
+      },
+      "loadCenterMm": {
+        "x": -494,
+        "referenceX": -494
+      },
+      "model": "CargoArchLeftSmall.glb",
+      "preview": "CargoArchRightSmall.webp"
+    },
+    {
+      "id": "CargoArchLeftLarge",
+      "name": "Tailfin Cargo Cage · Left arch",
+      "size": "Large",
+      "variant": "Black 7075-T6 aluminium · No Load Chip",
+      "grams": 79,
+      "litres": 0,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "length": 221,
+        "width": 72,
+        "depth": 16
+      },
+      "attachment": {
+        "mount": "Left arch",
+        "node": "CargoArchLeftLarge"
+      },
+      "hardware": {
+        "requires": "Three 64 mm-spaced bosses on the alloy AeroPack arch",
+        "supplied": "Cage and mounting screws",
+        "check": "Verify bolt engagement, load limits and frame and bag clearance",
+        "host": "Rear"
+      },
+      "loadCenterMm": {
+        "x": -502,
+        "referenceX": -502
+      },
+      "model": "CargoArchLeftLarge.glb",
+      "preview": "CargoArchRightLarge.webp"
+    },
+    {
+      "id": "CargoArchRightSmall",
+      "name": "Tailfin Cargo Cage · Right arch",
+      "size": "Small",
+      "variant": "Black 7075-T6 aluminium · No Load Chip",
+      "grams": 57,
+      "litres": 0,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "length": 157,
+        "width": 72,
+        "depth": 16
+      },
+      "attachment": {
+        "mount": "Right arch",
+        "node": "CargoArchRightSmall"
+      },
+      "hardware": {
+        "requires": "Three 64 mm-spaced bosses on the alloy AeroPack arch",
+        "supplied": "Cage and mounting screws",
+        "check": "Verify bolt engagement, load limits and frame and bag clearance",
+        "host": "Rear"
+      },
+      "loadCenterMm": {
+        "x": -494,
+        "referenceX": -494
+      },
+      "model": "CargoArchRightSmall.glb",
+      "preview": "CargoArchRightSmall.webp"
+    },
+    {
+      "id": "CargoArchRightLarge",
+      "name": "Tailfin Cargo Cage · Right arch",
+      "size": "Large",
+      "variant": "Black 7075-T6 aluminium · No Load Chip",
+      "grams": 79,
+      "litres": 0,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "length": 221,
+        "width": 72,
+        "depth": 16
+      },
+      "attachment": {
+        "mount": "Right arch",
+        "node": "CargoArchRightLarge"
+      },
+      "hardware": {
+        "requires": "Three 64 mm-spaced bosses on the alloy AeroPack arch",
+        "supplied": "Cage and mounting screws",
+        "check": "Verify bolt engagement, load limits and frame and bag clearance",
+        "host": "Rear"
+      },
+      "loadCenterMm": {
+        "x": -502,
+        "referenceX": -502
+      },
+      "model": "CargoArchRightLarge.glb",
+      "preview": "CargoArchRightLarge.webp"
+    },
+    {
+      "id": "CargoForkLeftSmall",
+      "name": "Tailfin Cargo Cage · Left fork",
+      "size": "Small",
+      "variant": "Black 7075-T6 aluminium · No Load Chip",
+      "grams": 57,
+      "litres": 0,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "length": 157,
+        "width": 72,
+        "depth": 16
+      },
+      "attachment": {
+        "mount": "Left fork",
+        "node": "CargoForkLeftSmall"
+      },
+      "hardware": {
+        "requires": "Three 64 mm-spaced bosses on the left fork",
+        "supplied": "Cage and mounting screws",
+        "check": "Verify bolt engagement, load limits and steering and brake clearance"
+      },
+      "loadCenterMm": {
+        "x": 535,
+        "referenceX": 535
+      },
+      "model": "CargoForkLeftSmall.glb",
+      "preview": "CargoArchRightSmall.webp"
+    },
+    {
+      "id": "CargoForkLeftLarge",
+      "name": "Tailfin Cargo Cage · Left fork",
+      "size": "Large",
+      "variant": "Black 7075-T6 aluminium · No Load Chip",
+      "grams": 79,
+      "litres": 0,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "length": 221,
+        "width": 72,
+        "depth": 16
+      },
+      "attachment": {
+        "mount": "Left fork",
+        "node": "CargoForkLeftLarge"
+      },
+      "hardware": {
+        "requires": "Three 64 mm-spaced bosses on the left fork",
+        "supplied": "Cage and mounting screws",
+        "check": "Verify bolt engagement, load limits and steering and brake clearance"
+      },
+      "loadCenterMm": {
+        "x": 520,
+        "referenceX": 520
+      },
+      "model": "CargoForkLeftLarge.glb",
+      "preview": "CargoArchRightLarge.webp"
+    },
+    {
+      "id": "CargoForkRightSmall",
+      "name": "Tailfin Cargo Cage · Right fork",
+      "size": "Small",
+      "variant": "Black 7075-T6 aluminium · No Load Chip",
+      "grams": 57,
+      "litres": 0,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "length": 157,
+        "width": 72,
+        "depth": 16
+      },
+      "attachment": {
+        "mount": "Right fork",
+        "node": "CargoForkRightSmall"
+      },
+      "hardware": {
+        "requires": "Three 64 mm-spaced bosses on the right fork",
+        "supplied": "Cage and mounting screws",
+        "check": "Verify bolt engagement, load limits and steering and brake clearance"
+      },
+      "loadCenterMm": {
+        "x": 535,
+        "referenceX": 535
+      },
+      "model": "CargoForkRightSmall.glb",
+      "preview": "CargoArchRightSmall.webp"
+    },
+    {
+      "id": "CargoForkRightLarge",
+      "name": "Tailfin Cargo Cage · Right fork",
+      "size": "Large",
+      "variant": "Black 7075-T6 aluminium · No Load Chip",
+      "grams": 79,
+      "litres": 0,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "length": 221,
+        "width": 72,
+        "depth": 16
+      },
+      "attachment": {
+        "mount": "Right fork",
+        "node": "CargoForkRightLarge"
+      },
+      "hardware": {
+        "requires": "Three 64 mm-spaced bosses on the right fork",
+        "supplied": "Cage and mounting screws",
+        "check": "Verify bolt engagement, load limits and steering and brake clearance"
+      },
+      "loadCenterMm": {
+        "x": 520,
+        "referenceX": 520
+      },
+      "model": "CargoForkRightLarge.glb",
+      "preview": "CargoArchRightLarge.webp"
+    }
+  ]
+}

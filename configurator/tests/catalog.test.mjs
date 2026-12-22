@@ -99,3 +99,26 @@ test('a Solo-only variant loads without Blur keys and retired IDs still restore'
   const rig={load:{Frame:'Arkel4'},drop:0,fitted:null,payload:{Arkel4:100}}
   assert.equal(deserialize(serialize(rig)).load.Frame,'Arkel4')
 })
+
+test('cargo cages match modeled bosses and bare hardware on every bike',async()=>{
+  const {registry,fit,unavailableReason}=await import('../src/catalog.ts')
+  const cages=selectable.filter(id=>registry[id].category==='Cargo cages')
+  assert.equal(cages.length,9)
+  for(const id of cages){
+    const {attachment:{mount},grams,litres,size,dimensionsMm}=registry[id]
+    const large=size==='Large'
+    assert.equal(grams,large?79:57)
+    assert.equal(litres,0)
+    assert.deepEqual(dimensionsMm,{length:large?221:157,width:72,depth:16})
+    if(mount==='Down tube')assert.equal(size,'Small')
+    for(const model of models){
+      const supported=!mount.endsWith(' fork')||model.startsWith('solo-')
+      assert.equal(!unavailableReason(model,id,'Rear'),supported)
+      if(mount.endsWith(' arch'))assert.ok(unavailableReason(model,id,'Divide'))
+      if(!supported)continue
+      assert.ok(Number.isFinite(fit[model].centers[id]))
+      assert.ok(Array.isArray(fit[model].contacts[id]))
+      if(mount!=='Down tube')assert.deepEqual(fit[model].contacts[id],[])
+    }
+  }
+})
