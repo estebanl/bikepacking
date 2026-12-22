@@ -31,7 +31,7 @@
         "x": 163,
         "referenceX": 163
       },
-      "model": "gear.glb",
+      "model": "arkel-v1/Arkel25.glb",
       "preview": "Arkel25.webp"
     },
     {
@@ -61,7 +61,7 @@
         "x": 169,
         "referenceX": 169
       },
-      "model": "gear.glb",
+      "model": "arkel-v1/Arkel4.glb",
       "preview": "Arkel4.webp"
     },
     {
@@ -91,7 +91,7 @@
         "x": 175,
         "referenceX": 175
       },
-      "model": "gear.glb",
+      "model": "arkel-v1/Arkel5.glb",
       "preview": "Arkel5.webp"
     }
   ]
