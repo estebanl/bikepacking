@@ -1,4 +1,3 @@
-import {useState} from 'react'
 import {ChevronDown,Focus} from 'lucide-react'
 import {assemblies,catalog,clearance,hardware,parts,type Mount,type estimate,type Model} from './catalog'
 import {Requirements} from './HardwareDetails'
@@ -10,6 +9,8 @@ const mountViews:Record<Mount,View>={
 }
 
 type Props={
+  open:boolean
+  setOpen:(open:boolean)=>void
   result:ReturnType<typeof estimate>
   model:Model
   view:View|null
@@ -17,15 +18,14 @@ type Props={
   select:(view:View)=>void
 }
 
-export function CompatibilityReport({result,model,view,ready,select}:Props){
-  const [open,setOpen]=useState(false)
+export function CompatibilityReport({open,setOpen,result,model,view,ready,select}:Props){
   const {installed,conflicts,warnings}=result
   function focus(target:View,label:string){
     return <button key={target} disabled={!ready} aria-pressed={view===target} onClick={()=>select(target)}>
       <Focus/>{label}
     </button>
   }
-  return <section className="report" aria-label="Compatibility report">
+  return <section tabIndex={-1} className="report" aria-label="Compatibility report">
     <button className="reportToggle" aria-expanded={open} onClick={()=>setOpen(!open)}>
       Compatibility report
       <span className={warnings.length?'hit':''}>{warnings.length

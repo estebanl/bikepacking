@@ -16,7 +16,7 @@ import {obstacles} from './clearance.js'
 import {parts,bikeInfo,isGravel,bikes,fit,type Model,mounts,items,catalog,type Loadout} from './catalog'
 
 export const views = ['Overview','Drive side','Left side','Rear','Axle','Seatpost',...mounts,...parts] as const
-export type View = typeof views[number]
+export type View = typeof views[number] | 'Rear tire'
 export type Options = { paint?:Paint, view:View|null, fitted:Rear|null, drop:number, spin:boolean, load:Loadout }
 export type Studio = ReturnType<typeof studio>
 
@@ -35,6 +35,7 @@ function disposeMeshes(root:T.Object3D){
 }
 
 export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>void, fail:()=>void,status:(s:ModelStatus)=>void=()=>{}) {
+  const stage=host.closest<HTMLElement>('.stage')
   const gravel=isGravel(model)
   const renderer = new T.WebGLRenderer({antialias:true,alpha:true})
   renderer.setPixelRatio(Math.min(devicePixelRatio,2))
@@ -45,6 +46,7 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
   host.append(canvas)
   const scene = new T.Scene()
   const {skyDome,terrain}=rockies()
+  let scenery=!stage
   scene.add(skyDome,terrain)
   const camera = new T.PerspectiveCamera(28,1,.03,130)
   const orbit = new OrbitControls(camera,canvas)
@@ -81,9 +83,22 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     // Keep the full sky inside the camera's far plane at every zoom level.
     skyDome.position.copy(camera.position)
     // Keep underside inspection unobstructed when orbiting below the tires.
-    terrain.visible=camera.position.y>=0
+    skyDome.visible=scenery
+    terrain.visible=scenery&&camera.position.y>=0
     fill.intensity=2.4*T.MathUtils.smoothstep(orbit.getPolarAngle(),Math.PI/2,2.15)
     renderer.render(scene,camera)
+    if(stage&&rig&&options.view==='Drive side'){
+      // Project the anchors through the same camera as the model on resize.
+      const top=host.offsetTop,halfHeight=host.clientHeight/2
+      const pin=(key:string,point:T.Vector3)=>{
+        point.project(camera)
+        stage.style.setProperty('--'+key+'-x',((point.x+1)*50)+'%')
+        stage.style.setProperty('--'+key+'-y',(top+(1-point.y)*halfHeight)+'px')
+      }
+      pin('bar',rig.mount('Bar'))
+      pin('tube',new T.Vector3(.26,.87,0))
+      pin('tire',rig.rear.clone().add(new T.Vector3(.03,rig.rear.y,0)))
+    }
     canvas.dataset.view=options.view??'Manual'
   }
   const request=()=>{ if(!frame) frame=requestAnimationFrame(tick) }
@@ -169,8 +184,11 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     }
     if(view==='Down tube'){target.set(.13,.52,0);direction.set(.28,.15,1);width=.5;height=.46}
     // Keep the complete bike clear of the toolbars. Close-ups fill the canvas.
-    if(views.indexOf(view)<4){
-      height /= host.clientWidth<600 ? .72 : .83
+    if(view==='Rear tire'){
+      target.copy(rear);target.y*=2;target.x+=.04
+      width=.58;height=.42
+    }else if(views.indexOf(view)<4){
+      height /= stage&&!scenery ? .95 : host.clientWidth<600 ? .72 : .83
       target.y+=.035
     }
     const distance=Math.max(width/camera.aspect,height)/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2)))
@@ -330,6 +348,7 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     ready()
   }).catch(e=>{if(!disposed){console.error(e);fail()}})
   return {
+    scenery(visible:boolean){scenery=visible;request()},
     choose(id:Assembly,commit:()=>void){
       const slot=slotOf(id)
       cancel(slot)
