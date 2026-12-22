@@ -126,8 +126,8 @@ export function Packing({rig,items,assignments,update}:TripPacking){
     <Inventory trip={{items,change:next=>update(next,assignments)}}/>
     {!!items.length&&<>
       <h3>Loaded bike</h3>
-      <p aria-live="polite"><strong>{(result.total/1000).toFixed(3)} kg{result.missing.length?' known':''}</strong> · {result.cargo} g payload<br/>
-        Front {Math.round(result.front)} g · Rear {Math.round(result.rear)} g</p>
+      <p aria-live="polite"><strong>{(result.total/1000).toFixed(3)} kg{result.missing.length?' known':''}{result.provisional&&' · Provisional'}</strong> · {result.cargo} g payload<br/>
+        {result.balanceKnown?<>Front {Math.round(result.front)} g · Rear {Math.round(result.rear)} g</>:"Axle balance unknown"}</p>
       {!bags.length&&<p>Install a bag on the rig to assign items.</p>}
       {!!bags.length&&<p>Manual grams include existing payload. Subtract anything you assign below that was already counted.</p>}
       {bags.map(({id,grams,manual,ml,unknown})=>{

@@ -81,10 +81,12 @@ test('a Solo-only variant loads without Blur keys and retired IDs still restore'
   writeFileSync(join(dir,'package.json'),JSON.stringify({type:'module'}))
   const save=(path,value)=>writeFileSync(join(dir,'src',path),JSON.stringify(value))
   save('registry.generated.json',records)
-  for(const [file,value] of [['contacts',[]],['centers',155]]){
-    const path='fit/solo-m/'+file+'.json'
-    save(path,{...JSON.parse(readFileSync('src/'+path,'utf8')),[id]:value})
-  }
+  const facts=JSON.parse(readFileSync('src/fit.generated.json','utf8'))
+  const solo=facts['solo-m']
+  solo.supported.push(id)
+  solo.contacts[id]=[]
+  solo.centers[id]=155
+  save('fit.generated.json',facts)
   const catalog=await import(join(dir,'src/catalog.ts'))
   const {deserialize,serialize}=await import(join(dir,'src/rigFile.ts'))
   assert.ok(catalog.selectable.includes(id))

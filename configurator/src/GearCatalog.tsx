@@ -1,9 +1,9 @@
 import {useRef,useState} from 'react'
 import {ArrowUpRight,Search,X} from 'lucide-react'
-import {hardware,isRearBag,assemblies,bikeInfo,bikes,catalog,estimate,unavailableReason,registry,selectable as variants,mounts,pack,type Assembly,type Model} from './catalog'
+import {hardware,isRearBag,assemblies,bikeInfo,bikes,catalog,fit,unavailableReason,registry,selectable as variants,mounts,pack,type Assembly,type Model} from './catalog'
 import {GearRequest} from './GearRequest'
 import {HardwareDetails} from './HardwareDetails'
-import {toggleItem,type Rig} from './rigFile'
+import type {Rig} from './rigFile'
 import {details} from './productDetails'
 
 const categories=[...new Set(variants.map(id=>details[id].category))]
@@ -16,7 +16,7 @@ export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:bo
   const [open,setOpen]=useState(false)
   const [requesting,setRequesting]=useState(false)
   const [filters,set]=useState(empty)
-  const {model,load,fitted,drop}=rig
+  const {model,load,fitted}=rig
   const results=open?variants.filter(id=>{
     const {category,variant}=details[id]
     const {name,litres}=assemblies[id]
@@ -62,8 +62,7 @@ export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:bo
           const action=current===id?'Remove':current?'Swap to':'Install'
           const reason=rear?undefined:unavailableReason(model,id,id==='SeatBag'?null:fitted)
           const available=!reason
-          const preview=available&&current!==id?toggleItem(rig,id):rig
-          const conflict=available&&estimate(preview.load,preview.fitted,drop,{},undefined,model).affected.has(id)
+          const conflict=available&&!rear&&fit[model].contacts[id]?.some(hit=>!Object.hasOwn(catalog,hit))
           const size=id==='Rear'?pack.capacity+' L + '+pack.pockets+' L pockets':rear?volume(litres):catalog[id].size
           return <article key={id}>
             <img src={'./'+registry[id].preview} alt=""/>

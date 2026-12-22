@@ -1,5 +1,5 @@
 import {finishes,type Paint} from './paint.ts'
-import {MountError,assemblies,type Assembly,unavailableReason,catalog,bikeInfo,isGravel,estimate,bikes,models,type Model,type Loadout,type Rear,type Payload} from './catalog.ts'
+import {MountError,assemblies,type Assembly,unavailableReason,catalog,bikeInfo,isGravel,validateRig,bikes,models,type Model,type Loadout,type Rear,type Payload} from './catalog.ts'
 
 export type Rig = {
   model?:Model
@@ -39,7 +39,7 @@ export function deserialize(raw:string):Rig{
   if(data.paint!==undefined&&(!paint||isGravel(model)))throw Error(invalid)
   const rig:Rig={...(paint?{paint}:{}),load:load as Loadout,drop,payload:payload as Payload,bottleGrams,fitted:data.rear===packId?'Rear':data.rear===divideId?'Divide':null}
   // Run the same catalog, mount, travel and mass checks before changing any state.
-  try{estimate(rig.load,rig.fitted,drop,rig.payload,bottleGrams,model)}
+  try{validateRig(rig.load,rig.fitted,drop,rig.payload,bottleGrams,model)}
   catch(error){
     if(error instanceof MountError)throw Error('Unavailable gear. '+error.message)
     throw Error('Unavailable gear, incompatible mount, or invalid travel or payload.')
@@ -82,7 +82,7 @@ export function changeBike(rig:Rig,model:Model){
     if(drop)removed.push('Dropper reset for the fixed seatpost.')
     drop=0
   }
-  estimate(load,rig.fitted,drop,payload,rig.bottleGrams,model)
+  validateRig(load,rig.fitted,drop,payload,rig.bottleGrams,model)
   return {model,paint:isGravel(model)?undefined:rig.paint,load,payload,drop,notice:removed.join(' ')}
 }
 

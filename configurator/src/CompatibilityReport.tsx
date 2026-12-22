@@ -49,7 +49,9 @@ export function CompatibilityReport({result,model,view,ready,select}:Props){
           {focus(target,'Inspect '+mount)}
           <h3>{assemblies[id].name}{!rear&&' · '+catalog[id].size}</h3>
           <h4>Modeled conflicts</h4>
-          {hits?hits.map(hit=><p className="hit" key={hit}>{hit}</p>):<p>No overlap detected at rest.</p>}
+          {hits?.map(hit=><p className="hit" key={hit}>{hit}</p>)}
+          {result.unresolved.has(id)?<p>{result.unresolved.get(id)==='pending'?'Fit check pending.':'Fit unknown.'}</p>
+            :!hits&&<p>No overlap detected at rest.</p>}
           {parts.map(part=>gaps?.[part]==='interference'&&focus(part,'Inspect '+part))}
           <h4>Measured gaps</h4>
           {hoodWidth&&<p>{hoodWidth} mm between hoods</p>}

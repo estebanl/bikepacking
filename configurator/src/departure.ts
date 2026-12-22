@@ -14,6 +14,7 @@ export function departure({rig,packing,assignments,shopping}:Pick<Trip,'rig'|'pa
   const model=rig.model??'blur-m'
   const groups:Group[]=[]
   const warnings=result.warnings.map(w=>'Modeled overlap · '+w)
+  if(result.unresolved.size)warnings.push('Fit unresolved · Provisional totals')
   for(const id of result.missing)warnings.push('Missing weight · '+assemblies[id].name)
   function contents(bag:typeof bags[number]['id']|null){
     return packing.flatMap(item=>{

@@ -3,7 +3,7 @@ import {departure} from './departure'
 import {bagIds,packedLoad,type Assignment} from './assignments'
 import type {Payload} from './catalog'
 import {Inventory,Packing,Summary} from './Packing'
-import {useMemo,useRef,useState} from 'react'
+import {useRef,useState} from 'react'
 import {CalendarDays,X} from 'lucide-react'
 import {bikeInfo,bikes} from './catalog'
 import type {Rig} from './rigFile'
@@ -127,7 +127,7 @@ export function TripPlans({rig,shopping,restore}:Props){
 function Checklist({trip,back}:{trip:Trip,back:()=>void}){
   const [checked,setChecked]=useState(new Set(trip.checked))
   const [error,setError]=useState('')
-  const groups=useMemo(()=>departure(trip),[trip])
+  const groups=departure(trip)
   function toggle(key:string){
     const next=new Set(checked)
     if(next.has(key))next.delete(key)

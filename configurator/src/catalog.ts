@@ -1,39 +1,10 @@
-import {pilotEnabled,isShell,placement} from './arkel.ts'
+import {pilotEnabled,isShell} from './arkel.ts'
 import measurements from './clearance.json' with {type:'json'}
 import {obstacles} from './clearance.js'
 import divideFit from './divide.json' with {type:'json'}
 import bikes from './bikes.json' with {type:'json'}
-import centers from './centers.json' with {type:'json'}
-import s_contacts from './fit/blur-s/contacts.json' with {type:'json'}
-import s_overlap from './fit/blur-s/overlap.json' with {type:'json'}
-import s_centers from './fit/blur-s/centers.json' with {type:'json'}
-import l_contacts from './fit/blur-l/contacts.json' with {type:'json'}
-import l_overlap from './fit/blur-l/overlap.json' with {type:'json'}
-import l_centers from './fit/blur-l/centers.json' with {type:'json'}
-import xl_contacts from './fit/blur-xl/contacts.json' with {type:'json'}
-import xl_overlap from './fit/blur-xl/overlap.json' with {type:'json'}
-import xl_centers from './fit/blur-xl/centers.json' with {type:'json'}
-import gm_contacts from './fit/stigmata-m/contacts.json' with {type:'json'}
-import gm_overlap from './fit/stigmata-m/overlap.json' with {type:'json'}
-import gm_centers from './fit/stigmata-m/centers.json' with {type:'json'}
-import solo_xs_contacts from './fit/solo-xs/contacts.json' with {type:'json'}
-import solo_xs_overlap from './fit/solo-xs/overlap.json' with {type:'json'}
-import solo_xs_centers from './fit/solo-xs/centers.json' with {type:'json'}
-import solo_s_contacts from './fit/solo-s/contacts.json' with {type:'json'}
-import solo_s_overlap from './fit/solo-s/overlap.json' with {type:'json'}
-import solo_s_centers from './fit/solo-s/centers.json' with {type:'json'}
-import solo_m_contacts from './fit/solo-m/contacts.json' with {type:'json'}
-import solo_m_overlap from './fit/solo-m/overlap.json' with {type:'json'}
-import solo_m_centers from './fit/solo-m/centers.json' with {type:'json'}
-import solo_l_contacts from './fit/solo-l/contacts.json' with {type:'json'}
-import solo_l_overlap from './fit/solo-l/overlap.json' with {type:'json'}
-import solo_l_centers from './fit/solo-l/centers.json' with {type:'json'}
-import solo_xl_contacts from './fit/solo-xl/contacts.json' with {type:'json'}
-import solo_xl_overlap from './fit/solo-xl/overlap.json' with {type:'json'}
-import solo_xl_centers from './fit/solo-xl/centers.json' with {type:'json'}
-import contacts from './contacts.json' with {type:'json'}
-import overlap from './overlap.json' with {type:'json'}
-
+import generated from './fit.generated.json' with {type:'json'}
+import {pairKey,readPair,type PairState} from './pairs.ts'
 import registry from './registry.generated.json' with {type:'json'}
 
 export type Assembly=keyof typeof registry
@@ -91,19 +62,11 @@ export function bikeInfo(id:Model){
   if(id==='stigmata-m')return {name:'Santa Cruz Stigmata',year:2027,build:'Apex',key:'santa-cruz-stigmata-2027-apex'}
   return {name:'Santa Cruz Blur',year:2027,build:'XX AXS Race FA RSV',key:'santa-cruz-blur-2027-xx-axs-fa-rsv'}
 }
-type Fit={contacts:Partial<Record<Item,string[]>>,overlap:number[],centers:Partial<Record<Assembly,number>>}
-export const fit:Record<Model,Fit>={
-  'blur-m': {contacts,overlap,centers},
-  'blur-s': {contacts:s_contacts, overlap:s_overlap, centers:s_centers},
-  'blur-l': {contacts:l_contacts, overlap:l_overlap, centers:l_centers},
-  'blur-xl': {contacts:xl_contacts, overlap:xl_overlap, centers:xl_centers},
-  'stigmata-m': {contacts:gm_contacts, overlap:gm_overlap, centers:gm_centers},
-  'solo-xs': {contacts:solo_xs_contacts, overlap:solo_xs_overlap, centers:solo_xs_centers},
-  'solo-s': {contacts:solo_s_contacts, overlap:solo_s_overlap, centers:solo_s_centers},
-  'solo-m': {contacts:solo_m_contacts, overlap:solo_m_overlap, centers:solo_m_centers},
-  'solo-l': {contacts:solo_l_contacts, overlap:solo_l_overlap, centers:solo_l_centers},
-  'solo-xl': {contacts:solo_xl_contacts, overlap:solo_xl_overlap, centers:solo_xl_centers}
+type Fit={
+  supported:string[],contacts:Partial<Record<Item,string[]>>,overlap:number[],
+  centers:Partial<Record<Assembly,number>>,pilot:Partial<Record<Item,{contacts:string[],x:number}>>
 }
+export const fit:Record<Model,Fit>=generated
 type Obstacle=keyof typeof obstacles
 export const parts=Object.keys(obstacles) as Obstacle[]
 type Gaps=Partial<Record<Obstacle,number|string>>
@@ -118,7 +81,7 @@ export function unavailableReason(model:Model,id:Item,fitted:Rear|null=null){
   if(host&&host!==fitted)return 'Install '+host+' first. Requires '+requires+'.'+
     (fitted==='Rear'?' This AeroPack has no rack deck or pannier rails.':'')
   if(id==='SeatBag'&&fitted)return 'Remove '+assemblies[fitted].name+' before fitting the saddle bag.'
-  if(fit[model].contacts[id] && fit[model].centers[id]!==undefined)return
+  if(fit[model].supported.includes(id))return
   const {hoodWidth}=clearance(model)
   if(!hoodWidth)return 'No 3D model for this bike size.'
   if(id==='Roll')return 'The '+registry.Roll.dimensionsMm.width+' mm roll is wider than the '+hoodWidth+' mm between the hoods.'
@@ -135,29 +98,64 @@ export function dimensions(model:Model){
 export const geometry=dimensions('blur-m')
 export const frontFraction=.45
 
-export function estimate(load:Loadout,fitted:Rear|null,drop:number,payload:Payload={},bottleGrams?:number,model:Model='blur-m') {
-  const geometry=dimensions(model)
-  const baseGrams=bikes[model].grams
-  const report=fit[model]
+export function validateRig(load:Loadout,fitted:Rear|null,drop:number,payload:Payload={},bottleGrams?:number,model:Model='blur-m') {
   if(isGravel(model) && drop!==0) throw Error('Rigid post')
   if(!Number.isInteger(drop)||drop<0||drop>150||drop%5!==0) throw Error('Invalid travel')
   const installed:Assembly[]=[]
   for(const [slot,id] of Object.entries(load)){
-    if(!items.includes(id)||catalog[id].mount!==slot) throw Error('Invalid mount')
+    if(typeof id!=='string'||!Object.hasOwn(catalog,id)||catalog[id].mount!==slot) throw Error('Invalid mount')
     const reason=unavailableReason(model,id,fitted)
     if(reason)throw new MountError(reason)
     installed.push(id)
   }
-  if(fitted) installed.push(fitted)
+  if(fitted!==null){
+    if(fitted!=='Rear'&&fitted!=='Divide')throw new MountError('Invalid rear assembly')
+    installed.push(fitted)
+  }
   for(const [key,value] of Object.entries(payload)){
     if(!installed.includes(key as Assembly)||!Number.isSafeInteger(value)||value<0||value>99999)
       throw Error('Invalid payload')
   }
   if(bottleGrams!==undefined && (!Number.isSafeInteger(bottleGrams)||bottleGrams<=0||bottleGrams>99999))
     throw Error('Invalid bottle mass')
+  return installed
+}
+
+export function massAndBalance(installed:Assembly[],load:Loadout,drop:number,payload:Payload,bottleGrams:number|undefined,model:Model,pilot=pilotEnabled){
+  const geometry=dimensions(model)
+  const baseGrams=bikes[model].grams
+  const report=fit[model]
+  const rack=divideFit[model]
+  let balanceKnown=true
+  const missing:Assembly[]=[]
+  let gear=0,cargo=0,capacity=0,water=0
+  let front=baseGrams*frontFraction
+  for(const id of installed){
+    const part=assemblies[id]
+    const dry=part.grams??bottleGrams
+    if(dry===undefined) missing.push(id)
+    const contents=payload[id]??0
+    gear+=dry??0
+    cargo+=contents
+    if(id===load['Down tube']) water=part.litres
+    else capacity+=part.litres
+    const center=pilot && isShell(id)?report.pilot[id]?.x:report.centers[id]
+    if(id!=='Divide' && center===undefined){balanceKnown=false;continue}
+    let x=id==='Divide'?rack.x:assemblies[id].x+center!-registry[id].loadCenterMm.referenceX
+    // Blur travel follows SEAT_TUBE_ACTUAL in build_blur.py. Fixed posts have zero drop.
+    if(id==='SeatBag')x+=drop*Math.cos(70.5*Math.PI/180)
+    front+=((dry??0)+contents)*(x-geometry.rearX)/geometry.wheelbase
+  }
+  const total=baseGrams+gear+cargo
+  return {gear,cargo,total,front,rear:total-front,capacity,water,missing,balanceKnown}
+}
+
+export function evaluateFit(installed:Assembly[],load:Loadout,fitted:Rear|null,drop:number,model:Model,pilot=pilotEnabled,lookup:(key:string)=>PairState=readPair){
+  const report=fit[model]
   const rack: {x:number,contacts:string[],overlap:number[],bags:Record<RearBag,number[]>}=divideFit[model]
-  const rackClash=!!fitted&&(fitted==='Divide'?rack:report).overlap.includes(drop)
-  const tireClash=!!load.Saddle&&rack.bags.SeatBag.includes(drop)
+  const travel=fitted==='Divide'?rack.overlap:report.overlap
+  const rackClash=!!fitted&&!!travel?.includes(drop)
+  const tireClash=!!load.Saddle&&!!rack.bags?.SeatBag?.includes(drop)
   let clash=rackClash
   const warnings:string[]=[]
   const conflicts=new Map<Assembly,string[]>()
@@ -166,46 +164,56 @@ export function estimate(load:Loadout,fitted:Rear|null,drop:number,payload:Paylo
     list.push(warning)
     conflicts.set(id,list)
   }
-  const missing:Assembly[]=[]
-  let gear=0,cargo=0,capacity=0,usable=0,water=0,usableWater=0
-  let front=baseGrams*frontFraction
+  const unresolved=new Map<Assembly,'pending'|'unknown'>()
+  function mark(id:Assembly,state:'pending'|'unknown'){
+    if(unresolved.get(id)!=='unknown')unresolved.set(id,state)
+  }
   for(const id of installed){
     const part=assemblies[id]
-    const hits:string[]=id==='Divide'?[...rack.contacts]:id==='Rear'?[]:[...report.contacts[id]!]
+    const defaults=id==='Divide'?rack.contacts:id==='Rear'?[]:
+      pilot&&isShell(id)?report.pilot[id]?.contacts:report.contacts[id]
+    if(!defaults)mark(id,'unknown')
+    if((id===fitted&&!travel)||(isRearBag(id)&&!rack.bags?.[id]))mark(id,'unknown')
+    const hits=[...(defaults??[])]
+    if(pilot&&isShell(load.Frame)&&(id===load['Down tube']||id===load['Top tube'])){
+      const frame=load.Frame
+      const index=hits.indexOf(frame)
+      if(index>=0)hits.splice(index,1)
+      const state=report.pilot[frame]?lookup(pairKey(model,frame,id,drop)):'unknown'
+      if(state==='overlap')hits.push(frame)
+      if(state==='pending'||state==='unknown'){mark(id,state);mark(frame,state)}
+    }
     if((id==='Divide'||id==='Rear')&&rackClash)hits.push('Saddle')
     if(id==='SeatBag'&&tireClash)hits.push('Rear tire')
-    if(isRearBag(id)&&id!=='SeatBag'&&rack.bags[id].includes(drop)){
+    if(isRearBag(id)&&id!=='SeatBag'&&rack.bags?.[id]?.includes(drop)){
       hits.push('Saddle')
       clash=true
     }
     const gaps=id===load.Handlebar?clearance(model,id).gaps:undefined
+    if(id===load.Handlebar && parts.some(p=>p!==(isGravel(model)?'Grips':'Hoods') && gaps?.[p]===undefined))mark(id,'unknown')
     for(const hit of new Set([...hits,...parts.filter(p=>gaps?.[p]==='interference')])){
-      const other=items.find(i=>i===hit)
+      const other=Object.hasOwn(catalog,hit)?hit as Item:undefined
       if(other&&!installed.includes(other)) continue
       const warning=part.name.replace('Tailfin ','')+' × '+(other?catalog[other].name:hit)
       warnings.push(warning)
       recordConflict(id,warning)
       if(other)recordConflict(other,warning)
     }
-    const dry=part.grams??bottleGrams
-    if(dry===undefined) missing.push(id)
-    const contents=payload[id]??0
-    gear+=dry??0
-    cargo+=contents
-    if(id===load['Down tube']) water=part.litres
-    else capacity+=part.litres
-    let x=id==='Divide'?rack.x:assemblies[id].x+report.centers[id]!-registry[id].loadCenterMm.referenceX
-    if(pilotEnabled && isShell(id))x=Math.round(placement(model,id).x)
-    // Blur travel follows SEAT_TUBE_ACTUAL in build_blur.py. Fixed posts have zero drop.
-    if(id==='SeatBag')x+=drop*Math.cos(70.5*Math.PI/180)
-    front+=((dry??0)+contents)*(x-geometry.rearX)/geometry.wheelbase
   }
+  let usable=0,usableWater=0
   const affected=new Set(conflicts.keys())
   for(const id of installed){
-    if(affected.has(id))continue
-    if(id===load['Down tube']) usableWater=water
+    if(affected.has(id)||unresolved.has(id))continue
+    if(id===load['Down tube']) usableWater=assemblies[id].litres
     else usable+=assemblies[id].litres
   }
-  const total=baseGrams+gear+cargo
-  return {installed,gear,cargo,total,front,rear:total-front,capacity,usable,water,usableWater,missing,affected,conflicts,warnings,clash,tireClash}
+  return {usable,usableWater,affected,conflicts,warnings,clash,tireClash,unresolved}
+}
+
+export function estimate(load:Loadout,fitted:Rear|null,drop:number,payload:Payload={},bottleGrams?:number,model:Model='blur-m') {
+  const installed=validateRig(load,fitted,drop,payload,bottleGrams,model)
+  const mass=massAndBalance(installed,load,drop,payload,bottleGrams,model)
+  const checks=evaluateFit(installed,load,fitted,drop,model)
+  const provisional=!!(checks.unresolved.size||mass.missing.length||!mass.balanceKnown)
+  return {installed,...mass,...checks,provisional}
 }
