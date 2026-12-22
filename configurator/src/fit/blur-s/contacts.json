@@ -7,6 +7,21 @@
     "Shock",
     "Frame"
   ],
+  "Arkel25": [
+    "Shock",
+    "Frame",
+    "Latch"
+  ],
+  "Arkel4": [
+    "Shock",
+    "Frame",
+    "Latch"
+  ],
+  "Arkel5": [
+    "Shock",
+    "Frame",
+    "Latch"
+  ],
   "Zip08": [],
   "Zip11": [],
   "Roll": [
@@ -21,19 +36,30 @@
   "Bottle": [
     "Latch",
     "Half",
-    "Compact"
+    "Compact",
+    "Arkel25",
+    "Arkel4",
+    "Arkel5"
   ],
   "Short": [
-    "Latch"
+    "Latch",
+    "Arkel4",
+    "Arkel5"
   ],
   "Raised": [
     "Shock",
     "Latch",
     "Half",
-    "Compact"
+    "Compact",
+    "Arkel25",
+    "Arkel4",
+    "Arkel5"
   ],
   "ShortRaised": [
-    "Latch"
+    "Latch",
+    "Arkel25",
+    "Arkel4",
+    "Arkel5"
   ],
   "SeatBag": [],
   "RackTop": [],

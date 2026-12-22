@@ -60,6 +60,9 @@ export const catalog:Record<Item,{mount:Mount,name:string,size:string,grams:numb
   Zip11:{mount:'Top tube',name:'Tailfin Top Tube Bag · Zip',size:'1.1 L',grams:166,litres:1.1,x:248},
   Half:{mount:'Frame',name:'Tailfin Half Frame Bag',size:'2.3 L',grams:248,litres:2.3,x:144},
   Compact:{mount:'Frame',name:'Compact Frame Bag',size:'1 L',grams:140,litres:1,x:189},
+  Arkel25:{mount:'Frame',name:'Arkel Water Resistant Frame Bag',size:'2.5 L',grams:160,litres:2.5,x:centers.Arkel25},
+  Arkel4:{mount:'Frame',name:'Arkel Water Resistant Frame Bag',size:'4 L',grams:180,litres:4,x:centers.Arkel4},
+  Arkel5:{mount:'Frame',name:'Arkel Water Resistant Frame Bag',size:'5 L',grams:220,litres:5,x:centers.Arkel5},
   Roll:{mount:'Handlebar',name:'Tailfin Bar Cage + Dry Bag',size:'8 L',grams:499,litres:8,x:615},
   Pack9:{mount:'Handlebar',name:'ORTLIEB Handlebar-Pack',size:'9 L',grams:375,litres:9,x:607},
   PackQR:{mount:'Handlebar',name:'ORTLIEB Handlebar-Pack QR',size:'11 L',grams:530,litres:11,x:624},
@@ -97,7 +100,7 @@ const raised={...cage,supplied:'Cage with 35 mm offset'}
 const zip={requires:'Top tube',supplied:'Bag straps',check:'Strap clearance'}
 const frame={requires:'Frame triangle',supplied:'Bag straps',check:'Strap routing'}
 export const hardware:Record<Assembly,Hardware>={
-  Zip08:zip, Zip11:zip, Half:frame, Compact:frame,
+  Zip08:zip, Zip11:zip, Half:frame, Compact:frame, Arkel25:frame, Arkel4:frame, Arkel5:frame,
   Bottle:cage, Short:cage, Raised:raised, ShortRaised:raised,
   Roll:{requires:'31.8 mm bar',supplied:'Bar Cage and clamps',check:'Clamp space and cable routing'},
   Pack9:{requires:'Handlebar',supplied:'Straps and foam spacers',check:'Strap space and cable routing'},

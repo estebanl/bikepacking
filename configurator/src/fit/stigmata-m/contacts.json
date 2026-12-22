@@ -3,20 +3,34 @@
     "Frame"
   ],
   "Compact": [],
+  "Arkel25": [
+    "Frame"
+  ],
+  "Arkel4": [
+    "Frame"
+  ],
+  "Arkel5": [
+    "Frame"
+  ],
   "Zip08": [],
   "Zip11": [],
   "PackQR": [],
   "Bottle": [
-    "Latch"
+    "Latch",
+    "Arkel5"
   ],
   "Short": [
     "Latch"
   ],
   "Raised": [
-    "Latch"
+    "Latch",
+    "Arkel25",
+    "Arkel4",
+    "Arkel5"
   ],
   "ShortRaised": [
-    "Latch"
+    "Latch",
+    "Arkel5"
   ],
   "SeatBag": [],
   "RackTop": [],
