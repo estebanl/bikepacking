@@ -9,7 +9,8 @@ const [bike,pack] = await Promise.all(['blur','pack'].map(async id=>{
   const data=await readFile('public/'+id+'.glb')
   return (await decode.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'')).scene
 }))
-const rig=assemble(bike,pack)
+const rig=assemble(bike)
+rig.attach(pack,'Rear')
 const center=name=>new Box3().setFromObject(node(bike,name),true).getCenter(new Vector3())
 test('actual hubs, tire contact and scale match exported datums',()=>{
   for (const end of ['Front','Rear']) {
@@ -23,7 +24,7 @@ test('pack aligns to both axle ends and the post after repeated installs',()=>{
   for(const t of [0,.2,1,.5,0,1]){
     rig.install(t)
     assert.equal(node(bike,'Rear_Axle').visible,t<1)
-    assert.equal(pack.visible,t>0)
+    assert.equal(pack.parent.visible,t>0)
     if(t===1)for(const key of ['Left','Right','Post']){
       assert.ok(node(pack,'Socket'+key).getWorldPosition(new Vector3()).distanceTo(rig.mount(key))<.0001)
     }

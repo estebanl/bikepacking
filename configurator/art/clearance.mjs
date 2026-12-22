@@ -9,7 +9,7 @@ const report={}
 for(const model of Object.keys(bikes)){
   const prefix=model==='blur-m'?'':model+'/'
   const bike=await asset(prefix?prefix+'bike':'blur')
-  const gear=await asset(prefix+'gear')
+  const {default:contacts}=await import('../src/'+(prefix?'fit/'+prefix:'')+'contacts.json',{with:{type:'json'}})
   const targets=Object.entries(obstacles).map(([label,re])=>[label,surface(bike,name=>re.test(name))])
   const checks=report[model]={}
   const hoods=targets.find(([label])=>label==='Hoods')[1]
@@ -24,8 +24,8 @@ for(const model of Object.keys(bikes)){
     if(Number.isFinite(right-left))checks.hoodWidth=Math.round(1000*(right-left))
   }
   for(const id of ['Roll','Pack9','PackQR']){
-    const pack=gear.getObjectByName(id)
-    if(!pack)continue
+    if(!contacts[id])continue
+    const pack=await asset(prefix+id)
     const full=surface(pack)
     // Only exclude the bar interface when checking against the bar itself.
     const free=surface(pack,name=>!/^(Split_clamp|Cage_arm|Bar_strap|Foam_spacer|Bar_Lock_loop|Bar_Lock_arm)/.test(name))

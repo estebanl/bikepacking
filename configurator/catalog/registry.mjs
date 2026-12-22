@@ -1,5 +1,5 @@
-import {readFileSync,readdirSync,realpathSync,statSync} from 'node:fs'
-import {join,sep} from 'node:path'
+import {copyFileSync,mkdirSync,readFileSync,readdirSync,realpathSync,statSync} from 'node:fs'
+import {dirname,join,sep} from 'node:path'
 
 const label=value=>typeof value==='string' && !!value.trim()
 const positive=value=>Number.isFinite(value)&&value>0
@@ -36,7 +36,11 @@ function validateVariant(v,source,base){
   if(id==='Roll'||id==='Pack9')check(positive(dimensionsMm.width),'missing width in dimensionsMm')
   fields(loadCenterMm,['x','referenceX'])
   check(Number.isFinite(loadCenterMm.x)&&Number.isFinite(loadCenterMm.referenceX),'invalid loadCenterMm')
-  fields(attachment,['mount','node'])
+  fields(attachment,['mount','node','anchor'])
+  if(attachment.anchor!==undefined){
+    const anchors={'Handlebar':'Bar','Top tube':'Head','Frame':'BB','Down tube':'BB'}
+    check(attachment.anchor===anchors[attachment.mount],'invalid mount anchor')
+  }
   const node=id==='Rear'?'SocketRear':id==='Divide'?'DivideSocket':id
   check(attachment.node===node&&(rear?attachment.mount==='Rear':mounts.includes(attachment.mount)),'invalid attachment')
   fields(hardware,['requires','supplied','check','host','separate'])
@@ -55,7 +59,7 @@ function validateVariant(v,source,base){
   asset(base,v.preview,/\.(png|webp)$/)
 }
 
-export function registry(root='catalog/gear',assets='public'){
+export function registry(root='catalog/gear',assets='public',stage=false){
   const files=readdirSync(root,{recursive:true}).filter(f=>f.split(sep).at(-1)==='product.json').sort()
   const products=new Set(), variants=new Map()
   const base=realpathSync(assets)
@@ -74,7 +78,20 @@ export function registry(root='catalog/gear',assets='public'){
       check(Array.isArray(data.variants)&&data.variants.length,'expected variants')
       for(const v of data.variants){
         context=join(root,file)+' ['+v?.id+']'
-        validateVariant(v,source,base)
+        // Anchor-relative products own both files alongside their manifest.
+        const local=v?.attachment?.anchor!==undefined
+        const folder=local?realpathSync(dirname(join(root,file))):base
+        validateVariant(v,source,folder)
+        if(local){
+          for(const key of ['model','preview']){
+            const target='products/'+productId+'/'+v[key]
+            if(stage){
+              mkdirSync(dirname(join(base,target)),{recursive:true})
+              copyFileSync(join(folder,v[key]),join(base,target))
+            }
+            v[key]=target
+          }
+        }
         const {id}=v
         check(!variants.has(id),'duplicate variant ID '+id)
         variants.set(id,{context,record:{productId,category,source,retired:false,...v}})

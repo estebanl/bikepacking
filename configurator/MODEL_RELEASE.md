@@ -9,6 +9,10 @@ A request goes to the [private inbox](delivery/README.md). The maintainer choose
 3. Group duplicates privately under one product task. Track aggregate demand and missing sizes. Prefer repeated requests with documented dimensions, reusable mounts and broad bike coverage. Defer uncertain variants with a specific missing measurement. Record the priority and reason without promising a delivery date.
 4. Copy the [product task template](MODEL_TASK.md) using only public product facts and sanitized totals. Track research, modeling, review and release there. Keep any mapping back to individual requests in the inbox.
 
+## Independent models
+
+For a rigid product on an existing hard point, start with the [single-directory workflow](catalog/README.md#adding-a-product-without-editing-bike-files). Run `npm run fixture` to verify that a new product and a new size work independently. Use the bike-specific export below for shaped straps, custom interfaces and moving hardware. Review frame and top tube bags, bottles, handlebar gear, saddle bags and rack systems separately. Check each family’s placement, hardware changes, payload and saved selections before release.
+
 ## Worked release — Tailfin Bar Cage + Dry Bag, Small
 
 ### Establish the reference geometry
@@ -38,7 +42,7 @@ git diff -- src
 
 | Output | Blur M | Other sizes, using Solo XS as an example |
 | --- | --- | --- |
-| Public GLBs | `public/{blur,gear,pack,divide}.glb` | `public/solo-xs/{bike,gear,pack,divide}.glb` |
+| Public GLBs | `public/{blur,Roll,pack,divide}.glb` | `public/solo-xs/{bike,PackQR,pack,divide}.glb` |
 | Gear intersections | `src/contacts.json` has `"Roll": ["Brake hose"]` | `src/fit/solo-xs/contacts.json` omits Roll |
 | Horizontal centers in mm | `src/centers.json` has `"Roll": 615` | `src/fit/solo-xs/centers.json` omits Roll |
 | Rear saddle samples | `src/overlap.json` | `src/fit/solo-xs/overlap.json` |
@@ -48,7 +52,7 @@ Check the shared `src/divide.json` entries for rack contacts, center and travel.
 ### Register the variant
 
 1. Register the permanent variant ID in a [product manifest](catalog/README.md). For example, [Roll](catalog/gear/tailfin/bar-cage/product.json) uses Handlebar, 499 g, 8 L and reference X of 615 mm. Supply [Roll.webp](public/Roll.webp) separately from the GLB export. Run `npm run catalog` to validate and generate the registry.
-2. In [catalog.ts](src/catalog.ts), check each size's fit imports. Installation needs both a contact list and a center for that size. An empty list means no detected hits. A variant may be absent on Blur M. Check search, filters and thumbnails. Browser tests derive the total from the registry.
+2. Inspect each size in `src/fit.generated.json`. A supported model needs its own GLB. Missing fit measurements leave estimates provisional. An empty list means no detected hits. A variant may be absent on Blur M. Check search, filters and thumbnails. Browser tests derive the total from the registry.
 3. Keep the node, catalog, payload and saved load ID identical. Review [rigFile.ts](src/rigFile.ts) preview defaults and bike changes. Preserve old version 1 links. Extend tests for any new mount, swap or removal rule.
 
 ## Verify before merging
@@ -57,7 +61,8 @@ Check the shared `src/divide.json` entries for rack contacts, center and travel.
 npm test
 npm run build
 npx playwright install chromium
-npm run review -- -g 'request gear|searchable gear catalog|individual and combined gear|named rigs'
+npm run fixture
+npm run review
 ```
 
 Run the [mock delivery checks](delivery/README.md#regression-checks) for the submission path. Never deploy a mock build. Review changes under `review/` because browser tests rewrite screenshots.
@@ -66,6 +71,20 @@ Run the [mock delivery checks](delivery/README.md#regression-checks) for the sub
 - [ ] Inspect [desktop](review/desktop-Roll.jpg) and [phone](review/mobile-Roll.jpg) previews. On a bare Blur M, search **bar cage**, install and rotate. Check scale, clamps, hose warning, readable controls and unobstructed canvas. Expect 11.939 kg before payload, 8 L nominal and zero usable for this bag. Remove it and check the warning clears.
 - [ ] Add payload, save and copy a link. Open it in a fresh browser. Compare bike, size, model, mass and warnings. Open a pre-change link too. Switch to Solo XS. Roll and its payload must clear while compatible gear stays. The unavailable card has no install action. An explicit incompatible saved rig must be rejected.
 - [ ] Check the diff for private data, stale exports and unrelated screenshots. Include sanitized review evidence in the task.
+
+## Legacy comparison and rollback
+
+From `configurator/`, rebuild the last bundled viewer in a separate directory. Keep its matching models, reports and JavaScript together. Use the same production Vite settings as the release.
+
+```sh
+legacy=$(mktemp -d)
+git -C .. archive f67bd8cb7f9656864f507a3956b33e60a15e47ee configurator | tar -x -C "$legacy"
+(cd "$legacy/configurator" && npm ci && npm run build)
+npm run catalog
+node --experimental-strip-types catalog/parity.mjs "$legacy/configurator/dist"
+```
+
+The comparison covers 170 accessory placements across ten sizes. It allows 0.2 mm on independently compressed geometry and 1 mm on Arkel shells, excluding the separately fitted upper webbing. Unit tests cover contacts, axle sockets and moving mounts. For rollback, stage the complete legacy `dist/` as `_site/configurator/` in a fresh Pages build. Verify named rigs and copied links before publishing. Legacy code only knows the IDs present in that revision.
 
 ## Deploy and follow up
 

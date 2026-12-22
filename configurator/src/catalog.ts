@@ -1,7 +1,5 @@
-import {pilotEnabled,isShell} from './arkel.ts'
-import measurements from './clearance.json' with {type:'json'}
+import {isShell} from './arkel.ts'
 import {obstacles} from './clearance.js'
-import divideFit from './divide.json' with {type:'json'}
 import bikes from './bikes.json' with {type:'json'}
 import generated from './fit.generated.json' with {type:'json'}
 import {pairKey,readPair,type PairState} from './pairs.ts'
@@ -63,16 +61,17 @@ export function bikeInfo(id:Model){
   return {name:'Santa Cruz Blur',year:2027,build:'XX AXS Race FA RSV',key:'santa-cruz-blur-2027-xx-axs-fa-rsv'}
 }
 type Fit={
+  rack:{x:number,contacts:string[],overlap:number[],bags:Record<RearBag,number[]>}
+  clearance?:{hoodWidth?:number}&Partial<Record<Item,Gaps>>
   supported:string[],contacts:Partial<Record<Item,string[]>>,overlap:number[],
-  centers:Partial<Record<Assembly,number>>,pilot:Partial<Record<Item,{contacts:string[],x:number}>>
+  centers:Partial<Record<Assembly,number>>,models:Partial<Record<Assembly,{url:string,anchor?:string,revision:string}>>
 }
 export const fit:Record<Model,Fit>=generated
 type Obstacle=keyof typeof obstacles
 export const parts=Object.keys(obstacles) as Obstacle[]
 type Gaps=Partial<Record<Obstacle,number|string>>
-const checks:Partial<Record<Model,{hoodWidth?:number}&Partial<Record<Item,Gaps>>>>=measurements
 export function clearance(model:Model,id?:Item){
-  const report=checks[model]
+  const report=fit[model]?.clearance
   return {hoodWidth:report?.hoodWidth,gaps:id?report?.[id]:undefined}
 }
 export class MountError extends Error {}
@@ -121,11 +120,11 @@ export function validateRig(load:Loadout,fitted:Rear|null,drop:number,payload:Pa
   return installed
 }
 
-export function massAndBalance(installed:Assembly[],load:Loadout,drop:number,payload:Payload,bottleGrams:number|undefined,model:Model,pilot=pilotEnabled){
+export function massAndBalance(installed:Assembly[],load:Loadout,drop:number,payload:Payload,bottleGrams:number|undefined,model:Model){
   const geometry=dimensions(model)
   const baseGrams=bikes[model].grams
   const report=fit[model]
-  const rack=divideFit[model]
+  const rack=report.rack
   let balanceKnown=true
   const missing:Assembly[]=[]
   let gear=0,cargo=0,capacity=0,water=0
@@ -139,7 +138,7 @@ export function massAndBalance(installed:Assembly[],load:Loadout,drop:number,pay
     cargo+=contents
     if(id===load['Down tube']) water=part.litres
     else capacity+=part.litres
-    const center=pilot && isShell(id)?report.pilot[id]?.x:report.centers[id]
+    const center=report.centers[id]
     if(id!=='Divide' && center===undefined){balanceKnown=false;continue}
     let x=id==='Divide'?rack.x:assemblies[id].x+center!-registry[id].loadCenterMm.referenceX
     // Blur travel follows SEAT_TUBE_ACTUAL in build_blur.py. Fixed posts have zero drop.
@@ -150,9 +149,9 @@ export function massAndBalance(installed:Assembly[],load:Loadout,drop:number,pay
   return {gear,cargo,total,front,rear:total-front,capacity,water,missing,balanceKnown}
 }
 
-export function evaluateFit(installed:Assembly[],load:Loadout,fitted:Rear|null,drop:number,model:Model,pilot=pilotEnabled,lookup:(key:string)=>PairState=readPair){
+export function evaluateFit(installed:Assembly[],load:Loadout,fitted:Rear|null,drop:number,model:Model,lookup:(key:string)=>PairState=readPair){
   const report=fit[model]
-  const rack: {x:number,contacts:string[],overlap:number[],bags:Record<RearBag,number[]>}=divideFit[model]
+  const rack=report.rack
   const travel=fitted==='Divide'?rack.overlap:report.overlap
   const rackClash=!!fitted&&!!travel?.includes(drop)
   const tireClash=!!load.Saddle&&!!rack.bags?.SeatBag?.includes(drop)
@@ -171,15 +170,15 @@ export function evaluateFit(installed:Assembly[],load:Loadout,fitted:Rear|null,d
   for(const id of installed){
     const part=assemblies[id]
     const defaults=id==='Divide'?rack.contacts:id==='Rear'?[]:
-      pilot&&isShell(id)?report.pilot[id]?.contacts:report.contacts[id]
+      report.contacts[id]
     if(!defaults)mark(id,'unknown')
     if((id===fitted&&!travel)||(isRearBag(id)&&!rack.bags?.[id]))mark(id,'unknown')
     const hits=[...(defaults??[])]
-    if(pilot&&isShell(load.Frame)&&(id===load['Down tube']||id===load['Top tube'])){
+    if(isShell(load.Frame)&&(id===load['Down tube']||id===load['Top tube'])){
       const frame=load.Frame
       const index=hits.indexOf(frame)
       if(index>=0)hits.splice(index,1)
-      const state=report.pilot[frame]?lookup(pairKey(model,frame,id,drop)):'unknown'
+      const state=lookup(pairKey(model,frame,id,drop))
       if(state==='overlap')hits.push(frame)
       if(state==='pending'||state==='unknown'){mark(id,state);mark(frame,state)}
     }

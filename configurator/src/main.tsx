@@ -6,7 +6,7 @@ import {useEffect, useRef, useState, useSyncExternalStore} from 'react'
 import {createRoot} from 'react-dom/client'
 import {create} from 'zustand'
 import {Mountain, Rotate3d, Plus, Minus, RotateCcw, Check, ArrowUpRight, ChevronDown, Info, Focus, X, Bike, LoaderCircle} from 'lucide-react'
-import {studio,views,type ShellStatus,type Options,type Studio,type View} from './studio'
+import {studio,views,type ModelStatus,type Options,type Studio,type View} from './studio'
 import {rearBags,clearance, parts, unavailableReason, bikeInfo, isGravel, pack, divide, type Assembly, type Rear, mounts, catalog, registry, items, estimate, assemblies, bikes, models, type Model} from './catalog'
 import {CompatibilityReport} from './CompatibilityReport'
 import {HardwareDetails} from './HardwareDetails'
@@ -91,7 +91,7 @@ function App(){
   const api=useRef<Studio|null>(null)
   const [state,change]=useState<'loading'|'ready'|'error'>('loading')
   const [details,setDetails]=useState<Rear|null>(null)
-  const [shell,setShell]=useState<ShellStatus>(null)
+  const [modelStatus,setModelStatus]=useState<ModelStatus>(null)
   function retainedAssignments(contents:Payload){
     const assigned={...useRig.getState().assigned}
     for(const id of Object.keys(assigned) as Assembly[]){
@@ -100,9 +100,7 @@ function App(){
     return assigned
   }
   function toggleGear(id:Assembly){
-    if(id!=='Rear' && id!=='Divide' && catalog[id].mount==='Frame'){
-      api.current?.chooseFrame(id,()=>applyGear(id))
-    }else applyGear(id)
+    api.current?.choose(id,()=>applyGear(id))
   }
   function applyGear(id:Assembly){
     const changes=toggleItem(useRig.getState(),id)
@@ -113,11 +111,11 @@ function App(){
     try {
       change('loading')
       setMount(null)
-      setShell(null)
-      const viewer=studio(model,host.current!,manual,()=>change('ready'),()=>change('error'),setShell)
+      setModelStatus(null)
+      const viewer=studio(model,host.current!,manual,()=>change('ready'),()=>change('error'),setModelStatus)
       api.current=viewer
       viewer.update(useRig.getState())
-      const unsub=useRig.subscribe(s=>{if(s.model===model)viewer.update(s,navigating);else viewer.cancelShell()})
+      const unsub=useRig.subscribe(s=>{if(s.model===model)viewer.update(s,navigating);else viewer.cancelAll()})
       return ()=>{unsub();viewer.dispose()}
     } catch {change('error')}
   },[model])
@@ -126,7 +124,7 @@ function App(){
     <header>
       <div className="wordmark"><Mountain size={30} strokeWidth={2.3}/>Rig Studio</div>
       <span className="divider"/><span className="sub">Bikepacking configurator</span>
-      <Library shopping={settings.shopping} rig={settings} restore={restore}/>
+      <Library installing={modelStatus?.installing} shopping={settings.shopping} rig={settings} restore={restore}/>
       <a href="../">Route map <ArrowUpRight size={16}/></a>
     </header>
     <main>
@@ -226,18 +224,18 @@ function App(){
         </section>
         <CompatibilityReport result={result} model={model} view={view} ready={ready} select={select}/>
         <section className="mounts">
-          <TripPlans rig={manualContents} shopping={settings.shopping} restore={restore}/>
-          <ShoppingList installed={installed} model={model} shopping={settings.shopping} update={shopping=>useRig.setState({shopping})}/>
+          <TripPlans installing={modelStatus?.installing} rig={manualContents} shopping={settings.shopping} restore={restore}/>
+          <ShoppingList installing={modelStatus?.installing} installed={installed} model={model} shopping={settings.shopping} update={shopping=>useRig.setState({shopping})}/>
           <GearCatalog rig={settings} ready={ready} toggle={id=>{
             toggleGear(id)
             const slot=id==='Rear'||id==='Divide'?null:mounts.find(m=>m===catalog[id].mount)??null
             setMount(slot)
             select(slot??(id==='PanLeft'?'Left side':'Drive side'))
           }}/>
-          {shell&&<div role="status">{shell.retry?<>
-            Couldn’t load the {catalog[shell.id].size} model. Your selection is unchanged.
-            <button onClick={shell.retry}>Retry model</button>
-          </>:'Loading '+catalog[shell.id].size+' model…'}</div>}
+          {modelStatus&&<div role="status">{modelStatus.retry?<>
+            Couldn’t load the {assemblies[modelStatus.id].name} model. Your selection is unchanged.
+            <button onClick={modelStatus.retry}>Retry model</button>
+          </>:'Loading '+assemblies[modelStatus.id].name+' model…'}</div>}
           <h2>Attachment points</h2>
           <div className="detailViews">{mounts.map(m=>
             <button className={load[m]&&affected.has(load[m])?'hit':''} key={m} disabled={!ready} aria-pressed={mount===m} onClick={()=>{

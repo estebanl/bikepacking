@@ -13,6 +13,10 @@ Copy the section below into one task per distinct variant. Follow the [release r
 ### Acceptance checks
 
 - [ ] Verify dimensions and assumptions against sources. Record tolerances.
+- [ ] Choose a product-local anchor or bike-specific export. Record the GLB path, node, datum and horizontal load offset.
+- [ ] Verify browsing downloads no models. Check failed swaps and retry with a saved payload.
+- [ ] Check saddle travel and rack-relative motion where applicable. Confirm hardware removal previews match the actual change.
+- [ ] Run `npm run fixture` and confirm the release excludes the test product and bike.
 - [ ] Author geometry and inspect compressed nodes, attachment alignment and per-size reports.
 - [ ] Register metadata, thumbnail and support rules. Verify single and combined gear warnings.
 - [ ] Add regression cases for supported and unsupported bikes, payload and old and new saved links.

@@ -14,7 +14,7 @@ function readSaved(name:string){
   return snapshot(name).rig
 }
 
-export function Library({rig,shopping,restore}:{rig:Rig,shopping:Shopping,restore:(next:Rig,shopping:Shopping)=>void}){
+export function Library({rig,shopping,restore,installing}:{installing?:boolean,rig:Rig,shopping:Shopping,restore:(next:Rig,shopping:Shopping)=>void}){
   const dialog=useRef<HTMLDialogElement>(null)
   const [names,setNames]=useState<string[]>([])
   const [name,setName]=useState('')
@@ -62,7 +62,7 @@ export function Library({rig,shopping,restore}:{rig:Rig,shopping:Shopping,restor
     }
   }
   return <>
-    <button className="library" onClick={()=>{
+    <button disabled={installing} className="library" onClick={()=>{
       notify('');confirm(null);setManual('');refresh();dialog.current?.showModal()
     }}><Bookmark/>Save &amp; share</button>
     <dialog ref={dialog} aria-labelledby="library-title">

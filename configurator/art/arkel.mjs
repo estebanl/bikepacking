@@ -10,7 +10,7 @@ const profiles={}
 for(const bike of Object.keys(read('../src/bikes.json'))){
   console.log(bike)
   execFileSync(blender,['-b','--factory-startup','--python-exit-code','1','-P','rig.py'],{
-    stdio:'inherit',env:{...process.env,RIG_BIKE:bike,RIG_PILOT:'1'}})
+    stdio:'inherit',env:{...process.env,RIG_BIKE:bike,RIG_ARKEL_EXPORT:'1'}})
   profiles[bike]=read('work/profile.json')
 }
 const mounts=read('work/mounts.json')

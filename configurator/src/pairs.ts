@@ -4,9 +4,8 @@ import facts from './fit.generated.json' with {type:'json'}
 
 export type PairState='pending'|'unknown'|'overlap'|'clear'
 export function pairKey(model:Model,id:Shell,other:Item,drop:number){
-  // The shell key covers bike, profile and placement. Bundle transforms are baked.
-  const {pilot,gearRevision}=facts[model]
-  return JSON.stringify(['bvh-v1',model,id,pilot[id].key,other,gearRevision,drop])
+  const {shells,models}=facts[model]
+  return JSON.stringify(['bvh-v1',model,id,shells[id].key,other,(models as Record<string,unknown>)[other],drop])
 }
 
 const results=new Map<string,PairState>()

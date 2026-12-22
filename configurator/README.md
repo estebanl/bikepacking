@@ -69,7 +69,7 @@ The committed compressed models are sufficient for development and Pages builds.
 
 ## Rebuilding the models
 
-Run `npm run assets` with Blender 5.3 available, then rerun tests, build and review. Set `BLENDER` to the executable if needed. The script copies [the bicycle generator](../santacruz3d/build_blur.py) to the ignored `art/work/` folder before building. The generated bike scene and raw exports stay there. [The pack generator](art/rig.py) shares Blender primitives and hard points with the bicycle. The build exports four GLBs per bike and size, preserves named nodes through Meshopt compression, renders the pack thumbnail and writes the sampled overlap table. Commit the generated public assets and overlap table with geometry changes.
+Run `npm run assets` with Blender 5.3 available, then rerun tests, build and review. Set `BLENDER` to the executable if needed. The script copies [the bicycle generator](../santacruz3d/build_blur.py) to the ignored `art/work/` folder before building. The generated bike scene and raw exports stay there. [The pack generator](art/rig.py) shares Blender primitives and hard points with the bicycle. The build exports a chassis and separate GLBs for supported assemblies, preserves named nodes through Meshopt compression, renders the pack thumbnail and writes the sampled overlap table. Commit the generated public assets and overlap table with geometry changes.
 
 Blender dimensions are millimetres relative to the bottom bracket. GLBs use metres with X forward, Y up, Z to the drive side, and the ground at Y = 0. The pack aligns SocketRear to MountRear and checks left, right and post sockets within 0.5 mm. The replacement axle takes the stock axle's place. The saddle, rails, clamp and stanchion move together on the collar axis. The strap remains on the fixed post.
 
@@ -168,22 +168,22 @@ Select **Compare** beside a saved rig to see it alongside your current setup. Ch
 
 ## Phase 6 bikes and sizes
 
-Use the bike and size selector under **Your bike**. Each option loads a separate chassis, rear assembly and gear file. Changing size preserves compatible selections, payload and dropper travel and recalculates balance and intersections. Changing bikes removes an unsupported bag and its payload with a notice. The 448 mm Tailfin fits only the modeled Blur bars. The 400 mm ORTLIEB is available on the Blur and Solo L and XL. We allow 5 mm per side for packing variation, a modeling assumption. The measured inner hood gaps are about 386 mm on Stigmata M and 382, 402, 402, 422 and 422 mm on Solo XS through XL. The 320 mm QR is available on every size. All three bags have a modeled brake hose overlap on the Blur. The rigid post resets dropper travel to zero. Switching back does not reinstall removed gear. Use Back to recover the previous rig.
+Use the bike and size selector under **Your bike**. Each option loads the chassis and only the selected [catalog models](catalog/README.md). Changing size preserves compatible selections, payload and dropper travel and recalculates balance and intersections. Changing bikes removes an unsupported bag and its payload with a notice. The 448 mm Tailfin fits only the modeled Blur bars. The 400 mm ORTLIEB is available on the Blur and Solo L and XL. We allow 5 mm per side for packing variation, a modeling assumption. The measured inner hood gaps are about 386 mm on Stigmata M and 382, 402, 402, 422 and 422 mm on Solo XS through XL. The 320 mm QR is available on every size. All three bags have a modeled brake hose overlap on the Blur. The rigid post resets dropper travel to zero. Switching back does not reinstall removed gear. Use Back to recover the previous rig.
 
-The [Blur chart](https://www.santacruzbicycles.com/collections/blur), [Solo chart](https://bikes.com/products/solo-50-24) and [Stigmata chart](https://www.santacruzbicycles.com/en-ca/collections/stigmata) supply the dimensions below in millimetres. The GLB column gives the combined size of the three files in decimal MB. Saddle contact is the first sampled dropper position where the loaded AeroPack intersects the saddle assembly.
+The [Blur chart](https://www.santacruzbicycles.com/collections/blur), [Solo chart](https://bikes.com/products/solo-50-24) and [Stigmata chart](https://www.santacruzbicycles.com/en-ca/collections/stigmata) supply the dimensions below in millimetres. The GLB column gives the bare chassis size in decimal MB. Saddle contact is the first sampled dropper position where the loaded AeroPack intersects the saddle assembly.
 
 | Model | Reach | Stack | Wheelbase | Head tube | Seat tube | Saddle contact | GLB | Browser review |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Blur S | 425 | 588 | 1151 | 90 | 405 | 40 | 2.46 | [Desktop](review/desktop-blur-s.jpg) · [Phone](review/mobile-blur-s.jpg) |
-| Blur M | 450 | 588 | 1178 | 90 | 405 | 45 | 2.48 | [Desktop](review/desktop-combined.jpg) · [Phone](review/mobile-combined.jpg) |
-| Blur L | 475 | 597 | 1209 | 100 | 440 | 80 | 2.53 | [Desktop](review/desktop-blur-l.jpg) · [Phone](review/mobile-blur-l.jpg) |
-| Blur XL | 500 | 611 | 1242 | 115 | 490 | 135 | 2.62 | [Desktop](review/desktop-blur-xl.jpg) · [Phone](review/mobile-blur-xl.jpg) |
-| Stigmata M | 405 | 576 | 1063 | 120 | 485 | Fixed | 2.24 | [Desktop](review/desktop-stigmata-m.jpg) · [Phone](review/mobile-stigmata-m.jpg) · [Bare](review/desktop-stigmata-m-bare.jpg) |
-| Solo XS | 375.8 | 538.2 | 1021 | 100 | 414 | Fixed | 2.04 | — |
-| Solo S | 382.66 | 567.4 | 1034 | 130 | 452 | Fixed | 2.08 | — |
-| Solo M | 391.9 | 586.2 | 1045 | 150 | 490 | Fixed | 2.12 | [Desktop](review/desktop-solo-m.jpg) · [Phone](review/mobile-solo-m.jpg) · [Bare](review/desktop-solo-m-bare.jpg) |
-| Solo L | 395.9 | 621.4 | 1056 | 185 | 528 | Fixed | 2.16 | — |
-| Solo XL | 407.7 | 645.1 | 1076 | 210 | 566 | Fixed | 2.20 | — |
+| Blur S | 425 | 588 | 1151 | 90 | 405 | 40 | 1.93 | [Desktop](review/desktop-blur-s.jpg) · [Phone](review/mobile-blur-s.jpg) |
+| Blur M | 450 | 588 | 1178 | 90 | 405 | 45 | 1.94 | [Desktop](review/desktop-combined.jpg) · [Phone](review/mobile-combined.jpg) |
+| Blur L | 475 | 597 | 1209 | 100 | 440 | 80 | 2.00 | [Desktop](review/desktop-blur-l.jpg) · [Phone](review/mobile-blur-l.jpg) |
+| Blur XL | 500 | 611 | 1242 | 115 | 490 | 135 | 2.09 | [Desktop](review/desktop-blur-xl.jpg) · [Phone](review/mobile-blur-xl.jpg) |
+| Stigmata M | 405 | 576 | 1063 | 120 | 485 | Fixed | 1.77 | [Desktop](review/desktop-stigmata-m.jpg) · [Phone](review/mobile-stigmata-m.jpg) · [Bare](review/desktop-stigmata-m-bare.jpg) |
+| Solo XS | 375.8 | 538.2 | 1021 | 100 | 414 | Fixed | 1.56 | — |
+| Solo S | 382.66 | 567.4 | 1034 | 130 | 452 | Fixed | 1.61 | — |
+| Solo M | 391.9 | 586.2 | 1045 | 150 | 490 | Fixed | 1.65 | [Desktop](review/desktop-solo-m.jpg) · [Phone](review/mobile-solo-m.jpg) · [Bare](review/desktop-solo-m-bare.jpg) |
+| Solo L | 395.9 | 621.4 | 1056 | 185 | 528 | Fixed | 1.69 | — |
+| Solo XL | 407.7 | 645.1 | 1076 | 210 | 566 | Fixed | 1.73 | — |
 
 - The 2024 [Rocky Mountain Solo Alloy 50](https://bikes.com/products/solo-50-24) uses standover measured 200 mm forward of the bottom bracket. Red Red Wine / Highway to Hell is approximated from the product photo. The [Apex build listing](https://www.outsidebikeandski.com/product/rocky-mountain-solo-alloy-50-sram-10462.htm) supplies the 9.8 kg reference for all sizes, 700 × 38 tires, 42T ring and size-specific bar, stem and crank dimensions. The half-frame bag intersects the XS frame in this setup. Preview with `?bike=solo-m&gear&pack` or substitute `solo-xs`, `solo-s`, `solo-l` or `solo-xl`.
 - [Build inputs](src/bikes.json) drive the Blender hard points and the viewer. The [Stigmata Apex](https://www.santacruzbicycles.com/collections/stigmata/products/stigmata-apex-2027) uses a 9.46 kg reference build and a reconstructed Sage Luster finish. All Blur sizes use the same 11.44 kg reference because size-specific masses are unknown. The 45% static front fraction remains an assumption. Equipment centers use the phase 4 estimates plus each model's shift from the Blur M landmarks.

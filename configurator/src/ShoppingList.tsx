@@ -5,6 +5,7 @@ import {details} from './productDetails'
 import {currencies,pricePattern,productLink,shoppingList,type Shopping,type Purchase} from './shopping'
 
 type ShoppingProps={
+  installing?:boolean
   installed:Assembly[],model:Model,shopping:Shopping,update:(value:Shopping)=>void
 }
 
@@ -12,7 +13,7 @@ export function ShoppingList(props:ShoppingProps){
   const dialog=useRef<HTMLDialogElement>(null)
   const [open,setOpen]=useState(false)
   return <>
-    <button className="browse" onClick={()=>{setOpen(true);dialog.current?.showModal()}}><ShoppingCart/>Shopping list</button>
+    <button disabled={props.installing} className="browse" onClick={()=>{setOpen(true);dialog.current?.showModal()}}><ShoppingCart/>Shopping list</button>
     <dialog ref={dialog} className="shopping" aria-labelledby="shopping-title" onClose={()=>setOpen(false)}>
       <div className="row"><h2 id="shopping-title">Shopping list</h2>
         <button aria-label="Close shopping list" onClick={()=>dialog.current?.close()}><X/></button></div>

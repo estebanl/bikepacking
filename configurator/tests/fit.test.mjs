@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {estimate,evaluateFit,fit,massAndBalance,models,validateRig,MountError} from '../src/catalog.ts'
@@ -5,16 +6,18 @@ import {checkPair,readPair,pairKey} from '../src/pairs.ts'
 import {serialize,deserialize} from '../src/rigFile.ts'
 import baseline from './catalog-baseline.json' with {type:'json'}
 
-test('generated pilot defaults and selected bottle pairs reproduce phase one',()=>{
+test('generated shell defaults and selected bottle pairs reproduce phase one',()=>{
   for(const model of models){
+    const folder=model==='blur-m'?'src/':'src/fit/'+model+'/'
+    const read=name=>JSON.parse(readFileSync(folder+name+'.json'))
     const report=fit[model]
     for(const [Frame,expected] of Object.entries(baseline[model].frames)){
-      assert.deepEqual(report.pilot[Frame].contacts,report.contacts[Frame])
-      assert.equal(report.pilot[Frame].x,report.centers[Frame])
+      assert.deepEqual(report.contacts[Frame],read('contacts')[Frame])
+      assert.equal(report.centers[Frame],read('centers')[Frame])
       const load={Frame,'Down tube':'Bottle'}
       const ids=validateRig(load,null,0,{Bottle:750},100,model)
-      const mass=massAndBalance(ids,load,0,{Bottle:750},100,model,true)
-      const result=evaluateFit(ids,load,null,0,model,true,
+      const mass=massAndBalance(ids,load,0,{Bottle:750},100,model)
+      const result=evaluateFit(ids,load,null,0,model,
         ()=>report.contacts.Bottle.includes(Frame)?'overlap':'clear')
       assert.deepEqual({front:+mass.front.toFixed(3),total:mass.total,affected:[...result.affected],
         warnings:result.warnings},expected)
@@ -42,7 +45,7 @@ test('metadata blocks unsupported bars but restores a rig without fit geometry',
 test('late worker messages are scoped to geometry, selection and travel',async()=>{
   const load={Frame:'Arkel25','Down tube':'Bottle'}
   const ids=Object.values(load)
-  const check=model=>evaluateFit(ids,load,null,0,model,true)
+  const check=model=>evaluateFit(ids,load,null,0,model)
   const key=model=>pairKey(model,'Arkel25','Bottle',0)
   const old=key('solo-s'),current=key('solo-m')
   assert.notEqual(old,pairKey('solo-s','Arkel25','Bottle',5))
