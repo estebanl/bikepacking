@@ -15,7 +15,8 @@
     "prereview": "npm run catalog",
     "review": "playwright test",
     "clearance": "node art/clearance.mjs",
-    "arkel": "node art/arkel.mjs"
+    "arkel": "node art/arkel.mjs",
+    "scale": "node catalog/fixture.mjs --scale"
   },
   "dependencies": {
     "lucide-react": "0.542.0",

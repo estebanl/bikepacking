@@ -87,6 +87,7 @@ function App(){
   const count=Object.keys(load).length
   const {hoodWidth,gaps}=clearance(model,load.Handlebar)
   const selected=mount && load[mount]
+  const options=mount?items.filter(i=>catalog[i].mount===mount&&(!registry[i].retired||selected===i)):[]
   const host=useRef<HTMLDivElement>(null)
   const api=useRef<Studio|null>(null)
   const [state,change]=useState<'loading'|'ready'|'error'>('loading')
@@ -235,6 +236,7 @@ function App(){
           {modelStatus&&<div role="status">{modelStatus.retry?<>
             Couldn’t load the {assemblies[modelStatus.id].name} model. Your selection is unchanged.
             <button onClick={modelStatus.retry}>Retry model</button>
+            {modelStatus.stale&&<button onClick={()=>location.reload()}>Reload catalog</button>}
           </>:'Loading '+assemblies[modelStatus.id].name+' model…'}</div>}
           <h2>Attachment points</h2>
           <div className="detailViews">{mounts.map(m=>
@@ -243,7 +245,8 @@ function App(){
               select(m)
             }}>{load[m]?<Check/>:<Focus/>}{m}</button>)}</div>
           {mount && <div className="options">
-            {items.filter(i=>catalog[i].mount===mount&&(!registry[i].retired||selected===i)).map(i=>{
+            {options.length>24&&<p>Showing the first 24 options and your selection. Use Browse gear to search all {options.length} options.</p>}
+            {options.filter((id,index)=>index<24||id===selected).map(i=>{
               const item=catalog[i]
               const reason=unavailableReason(model,i)
               const action=selected===i?'Remove':selected?'Swap to':'Install'

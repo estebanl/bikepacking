@@ -4,9 +4,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      rollback_run:
+        description: Restore a validated main Pages run by numeric run ID (blank builds current main)
+        type: string
+        required: false
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -16,6 +22,8 @@ concurrency:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 30
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,19 +34,42 @@ jobs:
           cache: npm
           cache-dependency-path: configurator/package-lock.json
 
+      - name: Check rollback source
+        if: inputs.rollback_run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.rollback_run }}
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" |
+            jq -e '.path == ".github/workflows/pages.yml" and .head_branch == "main" and .conclusion == "success" and (.event == "push" or .event == "workflow_dispatch")'
+
+      - uses: actions/download-artifact@v4
+        if: inputs.rollback_run
+        with:
+          name: validated-site
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.rollback_run }}
+
       - name: Test and build Rig Studio
+        if: ${{ !inputs.rollback_run }}
         working-directory: configurator
         env:
           VITE_TURNSTILE_SITE_KEY: ${{ vars.RIG_STUDIO_TURNSTILE_SITE_KEY }}
           VITE_GEAR_SCRIPT_ID: ${{ vars.RIG_STUDIO_GEAR_SCRIPT_ID }}
         run: |
+          SECONDS=0
           npm ci
           npm test
           npx playwright install --with-deps chromium
           npm run fixture
+          npm run scale
           npm run build
+          npx playwright test
+          echo "Rig Studio validation took ${SECONDS}s. Phase 1 took 9s before adding fixture, scale and browser coverage." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Stage static site
+        if: ${{ !inputs.rollback_run }}
         run: |
           mkdir -p _site
           cp index.html _site/
@@ -48,6 +79,26 @@ jobs:
             mkdir -p _site/ride-map
             cp -r ride-map/site _site/ride-map/
           fi
+
+          node configurator/catalog/site.mjs record _site inventory.json
+          tar -cf site.tar -C _site .
+          mv _site _original
+
+      - name: Verify the complete restored site before publication
+        shell: bash
+        run: |
+          mkdir _site
+          tar -xf site.tar -C _site
+          node configurator/catalog/site.mjs verify _site inventory.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: validated-site
+          retention-days: 90
+          overwrite: true
+          path: |
+            site.tar
+            inventory.json
 
       - uses: actions/configure-pages@v5
 

@@ -9,13 +9,19 @@ import {details} from './productDetails'
 const categories=[...new Set(variants.map(id=>details[id].category))]
 const capacities=[...new Set(variants.map(id=>assemblies[id].litres))].sort((a,b)=>a-b)
 const volume=(litres:number)=>litres?litres+' L':'No storage'
+const pageSize=24
 const empty={search:'',category:'',mount:'',capacity:''}
 
 export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:boolean,toggle:(id:Assembly)=>void}){
   const dialog=useRef<HTMLDialogElement>(null)
   const [open,setOpen]=useState(false)
   const [requesting,setRequesting]=useState(false)
-  const [filters,set]=useState(empty)
+  const [filters,setFilters]=useState(empty)
+  const [page,setPage]=useState(0)
+  function set(next:typeof empty){
+    setPage(0)
+    setFilters(next)
+  }
   const {model,load,fitted}=rig
   const results=open?variants.filter(id=>{
     const {category,variant}=details[id]
@@ -53,7 +59,12 @@ export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:bo
         <div className="row"><span role="status">{results.length} of {variants.length} variants</span>
           <button onClick={()=>set(empty)}>Clear filters</button></div>
         {!results.length&&<div className="emptyGear"><p>No gear matches. Try another brand or clear filters to see all gear.</p>{request}</div>}
-        {results.map(id=>{
+        {results.length>pageSize&&<div className="row">
+          <button disabled={!page} onClick={()=>setPage(page-1)}>Previous page</button>
+          <span>{page+1} / {Math.ceil(results.length/pageSize)}</span>
+          <button disabled={(page+1)*pageSize>=results.length} onClick={()=>setPage(page+1)}>Next page</button>
+        </div>}
+        {results.slice(page*pageSize,(page+1)*pageSize).map(id=>{
           const {category,variant,url}=details[id]
           const {name,grams,litres}=assemblies[id]
           const rear=id==='Rear'||id==='Divide'
@@ -65,7 +76,7 @@ export function GearCatalog({rig,ready,toggle}:{rig:Rig & {model:Model},ready:bo
           const conflict=available&&!rear&&fit[model].contacts[id]?.some(hit=>!Object.hasOwn(catalog,hit))
           const size=id==='Rear'?pack.capacity+' L + '+pack.pockets+' L pockets':rear?volume(litres):catalog[id].size
           return <article key={id}>
-            <img src={'./'+registry[id].preview} alt=""/>
+            <img loading="lazy" onError={e=>{e.currentTarget.hidden=true}} src={'./'+registry[id].preview} alt=""/>
             <div>
               <small>{category} · {mount}</small>
               <h3>{name}</h3>

@@ -84,7 +84,7 @@ npm run catalog
 node --experimental-strip-types catalog/parity.mjs "$legacy/configurator/dist"
 ```
 
-The comparison covers 170 accessory placements across ten sizes. It allows 0.2 mm on independently compressed geometry and 1 mm on Arkel shells, excluding the separately fitted upper webbing. Unit tests cover contacts, axle sockets and moving mounts. For rollback, stage the complete legacy `dist/` as `_site/configurator/` in a fresh Pages build. Verify named rigs and copied links before publishing. Legacy code only knows the IDs present in that revision.
+The comparison covers 170 accessory placements across ten sizes. It allows 0.2 mm on independently compressed geometry and 1 mm on Arkel shells, excluding the separately fitted upper webbing. Unit tests cover contacts, axle sockets and moving mounts. For recent deployments use the [complete Pages archive rollback](catalog/README.md#release-and-recovery). For a pre-archive legacy build, stage the complete legacy `dist/` as `_site/configurator/` in a fresh Pages build. Verify named rigs and copied links before publishing. Legacy code only knows the IDs present in that revision.
 
 ## Deploy and follow up
 
