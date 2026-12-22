@@ -140,6 +140,12 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           RIG_STUDIO_URL="${PAGES_URL%/}/configurator/" npm run review -- -g "named rigs|Forest workbench" --retries=2
+      - name: Check all eight live screenshots
+        working-directory: configurator/test-results/forest
+        run: |
+          for file in {desktop,mobile}-{light,dark}{-initial,}.png; do
+            test -s "$file" || { echo "::error::Missing or empty screenshot $file"; exit 1; }
+          done
       - name: Save live configurator screenshots
         if: always()
         uses: actions/upload-artifact@v4
