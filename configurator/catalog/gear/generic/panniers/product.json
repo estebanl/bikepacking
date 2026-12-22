@@ -28,7 +28,7 @@
         "x": -483,
         "referenceX": -483
       },
-      "model": "gear.glb",
+      "model": "PanLeft.glb",
       "preview": "PanLeft.webp"
     },
     {
@@ -55,7 +55,7 @@
         "x": -483,
         "referenceX": -483
       },
-      "model": "gear.glb",
+      "model": "PanRight.glb",
       "preview": "PanRight.webp"
     }
   ]
