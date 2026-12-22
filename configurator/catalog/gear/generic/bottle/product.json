@@ -27,7 +27,7 @@
         "x": 136,
         "referenceX": 141
       },
-      "model": "gear.glb",
+      "model": "Bottle.glb",
       "preview": "Bottle.webp"
     },
     {
@@ -53,7 +53,7 @@
         "x": 122,
         "referenceX": 127
       },
-      "model": "gear.glb",
+      "model": "Short.glb",
       "preview": "Short.webp"
     },
     {
@@ -79,7 +79,7 @@
         "x": 153,
         "referenceX": 158
       },
-      "model": "gear.glb",
+      "model": "Raised.glb",
       "preview": "Raised.webp"
     },
     {
@@ -105,7 +105,7 @@
         "x": 138,
         "referenceX": 143
       },
-      "model": "gear.glb",
+      "model": "ShortRaised.glb",
       "preview": "ShortRaised.webp"
     }
   ]
