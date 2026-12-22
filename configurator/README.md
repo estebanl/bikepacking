@@ -164,7 +164,7 @@ Select **Compare** beside a saved rig to see it alongside your current setup. Ch
 - Each named snapshot and link contains version, bike identifier, size, rear assembly, mount-to-item mapping, dropper travel in mm, contents in grams by item and optional bottle assembly mass. The bike size and named mounts determine geometry. Local names, camera position and derived metrics are excluded.
 - The URL fragment starts with `#rig=` followed by percent-encoded JSON. It takes precedence over the original preview flags. Editing creates a history entry and subsequent edits update it. Restoring a named rig creates another entry. Reload, Back and Forward read the configuration from the URL.
 - The viewer validates the whole setup before applying it. Invalid links show an alert and a bare bike. Unavailable saved rigs leave the current setup unchanged. Future changes to item identity or format require explicit migration or rejection.
-- After deployment the Pages workflow runs both browser sharing tests against the published URL. To repeat this check, run `RIG_STUDIO_URL=https://estebanl.github.io/bikepacking/configurator/ npm run review -- -g "named rigs"` with Chromium installed.
+- After deployment the Pages workflow checks shared rigs and the Forest workbench on the published site. Download the `live-forest` artifact from the workflow run for desktop (1440 × 900) and mobile (390 × 844) screenshots in both light and dark mode. To repeat this check, run `RIG_STUDIO_URL=https://estebanl.github.io/bikepacking/configurator/ npm run review -- -g "named rigs|Forest workbench"` with Chromium installed.
 
 ## Phase 6 bikes and sizes
 

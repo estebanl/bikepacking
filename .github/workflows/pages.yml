@@ -119,12 +119,12 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
 
-  verify-sharing:
+  verify-configurator:
     needs: deploy
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -132,11 +132,19 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: configurator/package-lock.json
-      - name: Test shared rigs on GitHub Pages
+      - name: Test shared rigs and Forest layouts on GitHub Pages
         working-directory: configurator
         env:
           PAGES_URL: ${{ needs.deploy.outputs.page_url }}
         run: |
           npm ci
           npx playwright install --with-deps chromium
-          RIG_STUDIO_URL="${PAGES_URL%/}/configurator/" npm run review -- -g "named rigs" --retries=2
+          RIG_STUDIO_URL="${PAGES_URL%/}/configurator/" npm run review -- -g "named rigs|Forest workbench" --retries=2
+      - name: Save live configurator screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-forest
+          path: configurator/test-results/forest/*.png
+          if-no-files-found: error
+          overwrite: true
