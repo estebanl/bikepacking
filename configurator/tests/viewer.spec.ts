@@ -391,9 +391,15 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' searchable g
   await expect(browse).toBeEnabled({timeout:20000})
   if(mobile)await browse.tap()
   else await browse.click()
-  await expect(cards).toHaveCount(available.length)
-  await expect(dialog.getByRole('link')).toHaveCount(available.filter(v=>v.source).length)
-  await expect.poll(()=>dialog.locator('img').evaluateAll(images=>images.every(img=>(img as HTMLImageElement).naturalWidth>0))).toBe(true)
+  let links=0
+  for(let start=0;start<available.length;start+=24){
+    if(start)await dialog.getByRole('button',{name:'Next page'}).click()
+    await expect(cards).toHaveCount(Math.min(24,available.length-start))
+    links+=await dialog.getByRole('link').count()
+    await dialog.locator('img').evaluateAll(images=>images.forEach(img=>(img as HTMLImageElement).loading='eager'))
+    await expect.poll(()=>dialog.locator('img').evaluateAll(images=>images.every(img=>(img as HTMLImageElement).naturalWidth>0))).toBe(true)
+  }
+  expect(links).toBe(available.filter(v=>v.source).length)
   expect(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth)).toBe(true)
   await search.fill('arkel')
   await expect(cards).toHaveCount(3)
@@ -419,7 +425,7 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' searchable g
   await dialog.getByLabel('Category').selectOption('Racks')
   await expect(dialog.getByText(/No gear matches/)).toBeVisible()
   await clear.click()
-  await expect(cards).toHaveCount(available.length)
+  await expect(cards).toHaveCount(Math.min(24,available.length))
   await search.fill('zip')
   await dialog.getByRole('button',{name:/Install .*1.1 L/}).click()
   await expect(canvas).toHaveAttribute('data-gear','Zip11')
@@ -1326,4 +1332,53 @@ test('a failed rack swap preserves bags, payload and the saved link',async({page
   await button('Retry model').click()
   await expect(page.locator('canvas')).toHaveAttribute('data-rear','Rear')
   await expect(cargo).toHaveCount(0)
+})
+
+test('a stale catalog refreshes once and keeps the direct link through offline retry',async({page,baseURL})=>{
+  let requests=0
+  await page.route('**/catalog.json',route=>{
+    requests++
+    return route.fulfill({json:{release:'stale'}})
+  })
+  await page.goto(baseURL+'?divide')
+  const retry=page.getByRole('button',{name:'Retry model'})
+  await expect(retry).toBeVisible({timeout:20000})
+  expect(requests).toBe(2)
+  await expect(page.getByRole('button',{name:'Reload catalog'})).toBeVisible()
+  const link=page.url()
+  const saves=()=>page.evaluate(()=>JSON.stringify(localStorage))
+  const before=await saves()
+  await page.unroute('**/catalog.json')
+  await page.context().setOffline(true)
+  await retry.click()
+  await expect(retry).toBeVisible()
+  expect(await saves()).toBe(before)
+  await page.context().setOffline(false)
+  await retry.click()
+  await expect(page.locator('canvas')).toHaveAttribute('data-rear','Divide')
+  await expect(page).toHaveURL(link)
+  expect(await saves()).toBe(before)
+})
+
+test('missing thumbnails, broken URLs and corrupt model bytes leave installation retryable',async({page,baseURL})=>{
+  await page.route('**/Arkel4.webp',route=>route.fulfill({status:404}))
+  await page.route('**/catalog.json',route=>route.fulfill({json:{release:'old'}}),{times:1})
+  let broken=true
+  await page.route('**/Arkel4.glb',route=>broken?route.fulfill({status:404}):route.fulfill({body:'bad glb'}))
+  await page.goto(baseURL!)
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  await button('Browse gear').click()
+  await page.getByRole('searchbox').fill('arkel')
+  await expect(page.locator('img[src$="Arkel4.webp"]')).toHaveAttribute('hidden','')
+  await button('Install Arkel Water Resistant Frame Bag 4 L').click()
+  await expect(button('Retry model')).toBeVisible()
+  broken=false
+  const corrupt=page.waitForResponse('**/Arkel4.glb')
+  await button('Retry model').click()
+  await corrupt
+  await expect(button('Retry model')).toBeVisible()
+  await expect(page.locator('canvas')).toHaveAttribute('data-gear','')
+  await page.unroute('**/Arkel4.glb')
+  await button('Retry model').click()
+  await expect(page.locator('canvas')).toHaveAttribute('data-shell','Arkel4')
 })

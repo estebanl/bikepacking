@@ -1,3 +1,4 @@
+import release from './release.generated.json' with {type:'json'}
 import type {Item,Model} from './catalog.ts'
 import type {Shell} from './arkel.ts'
 import facts from './fit.generated.json' with {type:'json'}
@@ -5,7 +6,7 @@ import facts from './fit.generated.json' with {type:'json'}
 export type PairState='pending'|'unknown'|'overlap'|'clear'
 export function pairKey(model:Model,id:Shell,other:Item,drop:number){
   const {shells,models}=facts[model]
-  return JSON.stringify(['bvh-v1',model,id,shells[id].key,other,(models as Record<string,unknown>)[other],drop])
+  return JSON.stringify([release.fitAlgorithm,model,id,shells[id].key,other,(models as Record<string,unknown>)[other],drop])
 }
 
 const results=new Map<string,PairState>()

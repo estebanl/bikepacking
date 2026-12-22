@@ -1,3 +1,4 @@
+import {modelBytes,StaleCatalog} from './release'
 import {checkPair,pairKey} from './pairs'
 import {intersects} from './intersection'
 import {isShell} from './arkel'
@@ -18,11 +19,7 @@ export type View = typeof views[number]
 export type Options = { paint?:Paint, view:View|null, fitted:Rear|null, drop:number, spin:boolean, load:Loadout }
 export type Studio = ReturnType<typeof studio>
 
-export type ModelStatus={id:Assembly,installing:boolean,retry?:()=>void}|null
-function assetURL(path:string){
-  const base=import.meta.env.VITE_GEAR_BASE_URL || '.'
-  return new URL(base.replace(/\/+$/,'')+'/'+path,document.baseURI)
-}
+export type ModelStatus={id:Assembly,installing:boolean,retry?:()=>void,stale?:boolean}|null
 function disposeMeshes(root:T.Object3D){
   const resources=new Set<T.Material|T.BufferGeometry|T.Texture>()
   root.traverse(o=>{
@@ -193,7 +190,7 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
   const gltf=loader()
   // A decoded model stays available for reinstall until replaced on its mount.
   const cached=new Map<string,{id:Assembly,root:T.Group}>()
-  type Job={id:Assembly,controller:AbortController,commit?:()=>void,retry?:()=>void}
+  type Job={id:Assembly,controller:AbortController,commit?:()=>void,retry?:()=>void,stale?:boolean}
   const pending=new Map<string,Job>()
   const slotOf=(id:Assembly)=>registry[id].attachment.mount
   const selected=(id:Assembly)=>id==='Rear'||id==='Divide'?options.fitted===id:options.load[catalog[id].mount]===id
@@ -205,7 +202,7 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     const jobs=[...pending.values()]
     const job=jobs.find(j=>j.retry)??jobs[0]
     const installing=jobs.some(j=>j.commit&&!j.retry)
-    status(job?{id:job.id,retry:job.retry,installing}:null)
+    status(job?{id:job.id,retry:job.retry,stale:job.stale,installing}:null)
   }
   function cancel(slot:string){
     pending.get(slot)?.controller.abort()
@@ -214,7 +211,7 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
   function cancelAll(){
     for(const slot of pending.keys())cancel(slot)
   }
-  async function prepare(id:Assembly,commit?:()=>void){
+  async function prepare(id:Assembly,commit?:()=>void,retry=false){
     const slot=slotOf(id)
     cancel(slot)
     const controller=new AbortController()
@@ -224,9 +221,7 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     let root:T.Group|undefined
     try{
       const spec=fit[model].models[id]!
-      const response=await fetch(assetURL(spec.url),{signal:controller.signal})
-      if(!response.ok)throw Error(String(response.status))
-      const bytes=await response.arrayBuffer()
+      const bytes=await modelBytes(spec,controller.signal,retry)
       if(controller.signal.aborted)return
       root=(await gltf.parseAsync(bytes,'')).scene
       if(controller.signal.aborted){disposeMeshes(root);return}
@@ -234,10 +229,11 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
       if(isShell(id))root=frameBag(root,model,id,rig!.mount('BB'))
       else if(spec.anchor)root.position.add(rig!.mount(spec.anchor))
       rig!.attach(root,slot==='Rear'?id:slot)
-    }catch{
+    }catch(error){
       if(root)disposeMeshes(root)
       if(!controller.signal.aborted){
-        job.retry=()=>void prepare(id,commit)
+        job.stale=error instanceof StaleCatalog
+        job.retry=()=>void prepare(id,commit,true)
         report()
       }
       return

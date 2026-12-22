@@ -45,8 +45,35 @@ Run `npm run arkel` with Blender to regenerate the shared shells and `src/arkel.
 
 ## Fit evaluation
 
-`npm run catalog` builds the ignored `src/fit.generated.json` with per-bike model paths, revisions, rack travel, handlebar clearances, contacts and centers. Version 1 links validate from metadata before the viewer starts. The build measures each Arkel shell against each bike, excluding frame bands and V mounts only against the frame. A worker checks selected neighbors against the installed shell. Its cache key covers both models, placement, travel and algorithm version. Bump `bvh-v1` in `src/pairs.ts` when changing the intersection algorithm.
+`npm run catalog` builds the ignored `src/fit.generated.json` with per-bike model paths, revisions, rack travel, handlebar clearances, contacts and centers. Version 1 links validate from metadata before the viewer starts. The build measures each Arkel shell against each bike, excluding frame bands and V mounts only against the frame. A worker checks selected neighbors against the installed shell. Its cache key covers both models, placement, travel and algorithm version. Bump `bvh-v1` in `catalog/release.mjs` when changing the intersection algorithm.
 
 Pending or unknown checks make totals provisional and exclude the unresolved items from usable capacity. Both mounts show a shared overlap. Each assembly contributes mass once. A rig with no active viewer can have unknown pair results until opened. Catalog cards use static bike contacts only.
 
 See the [release guide](../MODEL_RELEASE.md) for geometry changes and the legacy comparison.
+
+## Scale check and budgets
+
+Run `npm run scale` from `configurator/` with Playwright Chromium installed. The isolated build fills the catalog to 1,000 with unique IDs, local GLBs and thumbnails derived from Zip08. These 980 copies exercise indexing, placement and delivery, but share one geometry and mount. The test switches from Blur M to L with `?gear`, pages through results, searches and installs Synthetic 1000. Only the selected synthetic GLB may load. The temporary build never enters the Pages archive.
+
+Local samples used Node 26.15.1, Chromium 159.0.8154.6 and software WebGL, without throttling. Mobile uses touch emulation. To repeat phase one, copy [benchmark.mjs](benchmark.mjs) to the same path in a clean checkout of `c0bead6` and run `npm run build && node catalog/benchmark.mjs`.
+
+| Build and viewport | Median search ms | JS heap MB | Initial bytes | Switch bytes | 1,000 estimates ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Phase 1 desktop 1440 × 920 | 31 | 41 | 3,713,919 | 3,238,468 | 3 |
+| 1,000 desktop | 31 | 45 | 3,376,921 | 2,335,332 | 5 |
+| Phase 1 mobile 390 × 844 | 30.5 | 29 | 3,713,919 | 3,238,468 | 3 |
+| 1,000 mobile | 30 | 36 | 3,376,921 | 2,335,332 | 7 |
+
+Search measures ten alternating queries and clears through two animation frames. Heap is a snapshot after search and excludes GPU memory. The fit sample calls the synchronous estimator for Half, Zip08, Roll and Bottle. Worker intersections have separate browser tests. The scale check requires median search below 200 ms, heap below 150 MB, initial transfer below 5 MB, switch below 3.5 MB, total below 9 MB and 1,000 estimates below 250 ms. These limits leave room for slower CI runners. Each fixture build must finish within 120 seconds.
+
+Local unit tests plus production build took 2.84 s at phase one and 5.31 s here. The separate scale command took 19.74 s including a 7.71 s build and file checks. The [phase-one Pages run](https://github.com/estebanl/bikepacking/actions/runs/50937734712) took 119 s overall, with 9 s for installation, tests and build. The expanded workflow records its validation time against that baseline in the run summary. Hosted timing is pending the first run.
+
+## Release and recovery
+
+The build decodes each referenced GLB, checks attachment nodes and preview signatures, and publishes `catalog.json` with a schema, fit algorithm, release ID and SHA-256 hashes. The matching `releases/<release>/` directory contains `index.json`, `fit.json` and `assets.json`. The viewer bundles the same catalog and fit records. On first gear use it checks the release pointer, bypasses cache once on mismatch, then offers retry or reload. It checks model bytes against the bundled revision before installation. A mirror must serve matching bytes with CORS enabled. `npm run fixture` tests this on a separate origin across a named restore and a direct link.
+
+[Pages](../../.github/workflows/pages.yml) hashes the entire staged site, archives it, extracts it to a clean directory and verifies every file before deployment. The local drill restored 65,245,761 bytes including 35,401,185 GPX bytes with no differences. The restored preview passed the two worker checks, failed rack swap, stale/offline restore and broken asset tests. [Release tests](../tests/release.test.mjs) reject modified indexes, fit data, models, previews and routes.
+
+To roll back, open **Deploy GitHub Pages → Run workflow** on main. Enter the numeric run ID of a successful prior main deployment with a retained **validated-site** artifact in **rollback_run**. The workflow restores the whole site without rebuilding products. Confirm the release ID and size in the summary, check verify-sharing and open a saved rig. Keep the previous archive until these checks pass. Retention is requested for 90 days. Before the first archived release or after expiry, rebuild the known-good commit using its matching sources and review the result before deploying.
+
+Review object storage and CDN delivery at 500 MB staged, 70 GB estimated monthly transfer or slow downloads. Consider a catalog API for independent editing and publishing, background fit jobs for costly builds, and authenticated storage when riders need synchronization.
