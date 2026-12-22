@@ -1190,3 +1190,67 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' departure ch
   await expect(dialog.locator('input:checked')).toHaveCount(0)
   await page.close()
 })
+
+for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' Arkel pilot loads only selected shells',async({browser,baseURL},testInfo)=>{
+  const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:920},
+    isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'})
+  const requests:string[]=[]
+  let fail=true
+  let unblock!:()=>void
+  let held=new Promise<void>(resolve=>{unblock=resolve})
+  await page.route('**/arkel-v1/*.glb',async route=>{
+    const url=new URL(route.request().url())
+    const file=url.pathname.split('/').pop()!
+    requests.push(file)
+    if(file==='Arkel5.glb')await held
+    if(fail && file==='Arkel25.glb')return route.fulfill({status:503})
+    await route.continue()
+  })
+  await page.goto(baseURL+'?arkel=1')
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  const canvas=page.locator('canvas')
+  await expect(button('Frame')).toBeEnabled({timeout:20000})
+  await button('Browse gear').click()
+  await page.getByRole('searchbox').fill('arkel')
+  await expect(page.getByRole('dialog').getByRole('article')).toHaveCount(3)
+  expect(requests).toEqual([])
+  await button('Install Arkel Water Resistant Frame Bag 4 L').click()
+  await expect(canvas).toHaveAttribute('data-shell','Arkel4')
+  expect(requests).toEqual(['Arkel4.glb'])
+  await canvas.screenshot({path:testInfo.outputPath('arkel.jpg')})
+  const original=page.url()
+  await button('Swap to 5 L').click()
+  await expect.poll(()=>requests.length).toBe(2)
+  await button('Swap to 2.5 L').click()
+  await expect(button('Retry model')).toBeVisible()
+  expect(page.url()).toBe(original)
+  await expect(canvas).toHaveAttribute('data-shell','Arkel4')
+  fail=false
+  await button('Retry model').click()
+  await expect(canvas).toHaveAttribute('data-shell','Arkel25')
+  unblock()
+  await button('Remove 2.5 L').click()
+  await button('Install 2.5 L').click()
+  await expect(canvas).toHaveAttribute('data-shell','Arkel25')
+  expect(requests).toEqual(['Arkel4.glb','Arkel5.glb','Arkel25.glb','Arkel25.glb'])
+  held=new Promise<void>(resolve=>{unblock=resolve})
+  await button('Swap to 5 L').click()
+  await expect.poll(()=>requests.length).toBe(5)
+  await page.getByLabel('Bike and size').selectOption('solo-xs')
+  await expect(canvas).toHaveAttribute('data-model','solo-xs')
+  await expect(canvas).toHaveAttribute('data-shell','Arkel25',{timeout:20000})
+  unblock()
+  const saved=new URL(page.url())
+  saved.searchParams.set('arkel','1')
+  fail=true
+  await page.goto(saved.href)
+  await expect(button('Retry model')).toBeVisible({timeout:20000})
+  await expect(canvas).toHaveAttribute('data-gear','Arkel25')
+  await expect(canvas).toHaveAttribute('data-shell','')
+  expect(page.url()).toBe(saved.href)
+  fail=false
+  await button('Retry model').click()
+  await expect(canvas).toHaveAttribute('data-shell','Arkel25')
+  expect(page.url()).toBe(saved.href)
+  await page.close()
+})

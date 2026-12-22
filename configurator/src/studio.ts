@@ -1,3 +1,5 @@
+import {pilotEnabled,isShell,release,type Shell} from './arkel'
+import {frameBag} from './frameBag'
 import type {Rear} from './catalog'
 import {finishFor,type Paint} from './paint'
 import {rockies} from './rockies'
@@ -14,7 +16,25 @@ export type View = typeof views[number]
 export type Options = { paint?:Paint, view:View|null, fitted:Rear|null, drop:number, spin:boolean, load:Loadout }
 export type Studio = ReturnType<typeof studio>
 
-export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>void, fail:()=>void) {
+export type ShellStatus={id:Shell,retry?:()=>void}|null
+function assetURL(id:Shell){
+  const base=import.meta.env.VITE_GEAR_BASE_URL || '.'
+  return new URL(base.replace(/\/+$/,'')+'/'+release+'/'+id+'.glb',document.baseURI)
+}
+function disposeMeshes(root:T.Object3D){
+  const resources=new Set<T.Material|T.BufferGeometry|T.Texture>()
+  root.traverse(o=>{
+    if(!(o instanceof T.Mesh))return
+    resources.add(o.geometry)
+    for(const material of [o.material].flat()){
+      resources.add(material)
+      for(const value of Object.values(material))if(value instanceof T.Texture)resources.add(value)
+    }
+  })
+  resources.forEach(r=>r.dispose())
+}
+
+export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>void, fail:()=>void,status:(s:ShellStatus)=>void=()=>{}) {
   const gravel=isGravel(model)
   const renderer = new T.WebGLRenderer({antialias:true,alpha:true})
   renderer.setPixelRatio(Math.min(devicePixelRatio,2))
@@ -170,13 +190,65 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
   observer.observe(host)
   const gltf=loader()
   let gear:T.Group|undefined
+  // Keep one decoded shell per viewer. A swap only evicts it after successful decoding.
+  let cached:{id:Shell,bag:T.Group}|undefined
+  let pending:AbortController|undefined
+  function cancelShell(){
+    pending?.abort()
+    pending=undefined
+    status(null)
+  }
+  async function prepare(id:Shell,commit?:()=>void){
+    cancelShell()
+    if(cached?.id===id){commit?.();return}
+    const controller=pending=new AbortController()
+    status({id})
+    let shell:T.Group|undefined
+    try{
+      const response=await fetch(assetURL(id),{signal:controller.signal})
+      if(!response.ok)throw Error(String(response.status))
+      const bytes=await response.arrayBuffer()
+      if(controller.signal.aborted)return
+      shell=(await gltf.parseAsync(bytes,'')).scene
+      if(controller.signal.aborted){disposeMeshes(shell);return}
+      node(shell,id)
+      const bag=frameBag(shell,model,id,rig!.mount('BB'))
+      if(cached){
+        cached.bag.removeFromParent()
+        disposeMeshes(cached.bag)
+      }
+      cached={id,bag}
+      scene.add(bag)
+    }catch{
+      if(shell)disposeMeshes(shell)
+      if(!controller.signal.aborted){
+        pending=undefined
+        status({id,retry:()=>prepare(id,commit)})
+      }
+      return
+    }
+    pending=undefined
+    status(null)
+    commit?.()
+    fitGear()
+    request()
+  }
+  function syncShell(){
+    if(!pilotEnabled || !gear)return
+    cancelShell()
+    const id=options.load.Frame
+    if(isShell(id) && id!==cached?.id)void prepare(id)
+  }
   function fitGear() {
     if(!gear) return
+    if(cached)cached.bag.visible=options.load.Frame===cached.id
+    canvas.dataset.shell=cached?.bag.visible?cached.id:''
     const visible=items.filter(id=>{
       if(!fit[model].contacts[id])return false
       const part=node(gear!,id)
-      part.visible=options.load[catalog[id].mount]===id
-      return part.visible
+      const selected=options.load[catalog[id].mount]===id
+      part.visible=selected && cached?.id!==id
+      return selected
     })
     canvas.dataset.gear=visible.join(',')
   }
@@ -199,7 +271,7 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
   const prefix=model==='blur-m'?'./':'./'+model+'/'
   canvas.dataset.model=model
   Promise.all([model==='blur-m'?'blur':'bike','pack','gear','divide'].map(id=>gltf.loadAsync(prefix+id+'.glb'))).then(([bike,pack,accessories,divide])=>{
-    if(disposed) return
+    if(disposed){[bike,pack,accessories,divide].forEach(g=>disposeMeshes(g.scene));return}
     rig=assemble(bike.scene,pack.scene,bikes[model].wheelbase,gravel,divide.scene,accessories.scene)
     if(!gravel){
       bike.scene.traverse(obj=>{
@@ -215,6 +287,7 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     bikeRoot.updateMatrixWorld()
     highlight(options.view)
     gear=accessories.scene
+    syncShell()
     fitGear()
     scene.add(bike.scene,pack.scene,gear,divide.scene)
     for(const axle of [rig.front,rig.rear]){
@@ -231,11 +304,18 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     ready()
   }).catch(e=>{if(!disposed){console.error(e);fail()}})
   return {
-    update(next:Options) {
+    chooseFrame(id:string,commit:()=>void){
+      if(pilotEnabled && isShell(id) && options.load.Frame!==id)void prepare(id,commit)
+      else {cancelShell();commit()}
+    },
+    cancelShell,
+    update(next:Options,restoring=false) {
       const changed=options.view!==next.view
       const refit=options.load!==next.load
       const recolour=options.paint!==next.paint
+      const changedFrame=options.load.Frame!==next.load.Frame
       options=next
+      if(changedFrame || restoring)syncShell()
       if(recolour)repaint()
       if(refit) fitGear()
       orbit.autoRotate=next.spin
@@ -252,17 +332,14 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     },
     dispose(){
       disposed=true
+      pending?.abort()
       cancelAnimationFrame(frame)
       observer.disconnect()
       orbit.dispose()
       highlights.clear()
       accent.dispose()
-      scene.traverse(o=>{
-        if(o instanceof T.Mesh){
-          o.geometry.dispose()
-          for(const m of [o.material].flat()) m.dispose()
-        }
-      })
+      disposeMeshes(scene)
+      materials.forEach(m=>m.dispose())
       shadow.map?.dispose()
       env.dispose()
       renderer.dispose()

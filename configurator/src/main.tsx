@@ -5,7 +5,7 @@ import {useEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {create} from 'zustand'
 import {Mountain, Rotate3d, Plus, Minus, RotateCcw, Check, ArrowUpRight, ChevronDown, Info, Focus, X, Bike, LoaderCircle} from 'lucide-react'
-import {studio,views,type Options,type Studio,type View} from './studio'
+import {studio,views,type ShellStatus,type Options,type Studio,type View} from './studio'
 import {rearBags,clearance, parts, unavailableReason, bikeInfo, isGravel, pack, divide, type Assembly, type Rear, mounts, catalog, registry, items, estimate, assemblies, bikes, models, type Model} from './catalog'
 import {CompatibilityReport} from './CompatibilityReport'
 import {HardwareDetails} from './HardwareDetails'
@@ -89,15 +89,21 @@ function App(){
   const api=useRef<Studio|null>(null)
   const [state,change]=useState<'loading'|'ready'|'error'>('loading')
   const [details,setDetails]=useState<Rear|null>(null)
+  const [shell,setShell]=useState<ShellStatus>(null)
   function retainedAssignments(contents:Payload){
-    const assigned={...settings.assigned}
+    const assigned={...useRig.getState().assigned}
     for(const id of Object.keys(assigned) as Assembly[]){
       if(!contents[id])delete assigned[id]
     }
     return assigned
   }
   function toggleGear(id:Assembly){
-    const changes=toggleItem(settings,id)
+    if(id!=='Rear' && id!=='Divide' && catalog[id].mount==='Frame'){
+      api.current?.chooseFrame(id,()=>applyGear(id))
+    }else applyGear(id)
+  }
+  function applyGear(id:Assembly){
+    const changes=toggleItem(useRig.getState(),id)
     const bar=id!=='Rear'&&id!=='Divide'&&catalog[id].mount==='Handlebar'
     useRig.setState({...changes,assigned:retainedAssignments(changes.payload),...(bar?{view:'Handlebar',spin:false}:{})})
   }
@@ -105,10 +111,11 @@ function App(){
     try {
       change('loading')
       setMount(null)
-      const viewer=studio(model,host.current!,manual,()=>change('ready'),()=>change('error'))
+      setShell(null)
+      const viewer=studio(model,host.current!,manual,()=>change('ready'),()=>change('error'),setShell)
       api.current=viewer
       viewer.update(useRig.getState())
-      const unsub=useRig.subscribe(s=>{if(s.model===model)viewer.update(s)})
+      const unsub=useRig.subscribe(s=>{if(s.model===model)viewer.update(s,navigating);else viewer.cancelShell()})
       return ()=>{unsub();viewer.dispose()}
     } catch {change('error')}
   },[model])
@@ -223,6 +230,10 @@ function App(){
             setMount(slot)
             select(slot??(id==='PanLeft'?'Left side':'Drive side'))
           }}/>
+          {shell&&<div role="status">{shell.retry?<>
+            Couldn’t load the {catalog[shell.id].size} model. Your selection is unchanged.
+            <button onClick={shell.retry}>Retry model</button>
+          </>:'Loading '+catalog[shell.id].size+' model…'}</div>}
           <h2>Attachment points</h2>
           <div className="detailViews">{mounts.map(m=>
             <button className={load[m]&&affected.has(load[m])?'hit':''} key={m} disabled={!ready} aria-pressed={mount===m} onClick={()=>{

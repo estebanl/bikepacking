@@ -1,3 +1,4 @@
+import {pilotEnabled,isShell,placement} from './arkel.ts'
 import measurements from './clearance.json' with {type:'json'}
 import {obstacles} from './clearance.js'
 import divideFit from './divide.json' with {type:'json'}
@@ -194,6 +195,7 @@ export function estimate(load:Loadout,fitted:Rear|null,drop:number,payload:Paylo
     if(id===load['Down tube']) water=part.litres
     else capacity+=part.litres
     let x=id==='Divide'?rack.x:assemblies[id].x+report.centers[id]!-registry[id].loadCenterMm.referenceX
+    if(pilotEnabled && isShell(id))x=Math.round(placement(model,id).x)
     // Blur travel follows SEAT_TUBE_ACTUAL in build_blur.py. Fixed posts have zero drop.
     if(id==='SeatBag')x+=drop*Math.cos(70.5*Math.PI/180)
     front+=((dry??0)+contents)*(x-geometry.rearX)/geometry.wheelbase
