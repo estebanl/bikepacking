@@ -27,7 +27,9 @@
     "Arkel4",
     "Arkel5"
   ],
-  "ShortRaised": [],
+  "ShortRaised": [
+    "Arkel5"
+  ],
   "SeatBag": [],
   "RackTop": [],
   "PanLeft": [],
