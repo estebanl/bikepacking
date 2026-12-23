@@ -107,18 +107,150 @@ for f in (-1,1):
     detail('Coil',tube(track,.8,1.6),alloy)
     detail('Pull cord',tube([track[-1],track[-1]+side*f*5-up*17],2,2),M_BLACK)
 
-# Arkel Water Resistant Frame Bag, filled width. Approximate the tapered
-# profile from the product photo, using the published dimensions in mm.
-arkel_sizes={'Arkel25':(413,152),'Arkel4':(476,190),'Arkel5':(520,235)}
+# The dimension photos (09–11) show different rear depths and bottom curves.
+# Stations are fractions of length, with depths in mm from the upper seam.
+arkel_sizes={'Arkel25':(413,152,91,100),'Arkel4':(476,190,95,126),'Arkel5':(520,235,148,156)}
 arkel_centers={}
 sections={}
 local_mounts={}
+laminate=material('Black diamond laminate',(.016,.017,.021),roughness=.68)
+thread=material('Ripstop yarn',(.009,.010,.013),roughness=.66)
+seal=material('Coated zipper',(.027,.029,.034),roughness=.34)
 
-for key,(length,height) in arkel_sizes.items():
+
+def arkel_body(length,height,rear,waist):
+    # Sweep a softly filled panel between two bound edges. Keep the zip
+    # landing flat and let wrinkles grow below it towards the lower seam.
+    # Include the end bars and lower webbing in the published dimensions.
+    inset=11.5
+    length-=2*inset
+    height-=4
+    rows=catmull([(0,24,51,17),(.012,10,rear*.80,25),(.04,2,rear*.94,30),
+                  (.09,0,rear,32),(.20,0,(rear+waist)/2,32),(.37,0,waist,32),
+                  (.48,0,waist+.15*(height-waist),32),(.60,0,height-14,32),
+                  (.66,0,height,32),(.70,0,height-3,32),(.76,0,height*.86,32),
+                  (.85,0,height*.63,32),(.93,0,64+(height-152)*.26,32),
+                  (.97,3,60,30),(.992,13,45,25),(1,24,33,17)],7)
+    def point(x,y,z):
+        return top(pos(0)+inset+x,y,-40-z)
+
+    def width(x,z,lo,hi,w):
+        t=(z-lo)/(hi-lo)
+        tension=sin(pi*t)*min(1,max(0,(z-39)/22))
+        crease=.85*sin(x*.102-z*.059)+.55*sin(x*.19+z*.083)+.36*cos(x*.31-z*.18)
+        return w+tension*(1.4+crease)
+
+    verts,faces=[],[]
+    edges={-1:[],1:[]}
+    for i,(t,lo,hi,w) in enumerate(rows):
+        x=t*length
+        r=min(10,(hi-lo)*.26)
+        ring=[]
+        for f in (-1,1):
+            panel=[(w-r,lo),(w-.3*r,lo+.28*r)]
+            for j in range(25):
+                z=lo+r+(hi-lo-2*r)*j/24
+                panel.append((width(x,z,lo,hi,w),z))
+            panel.extend([(w-.3*r,hi-.28*r),(w-r,hi)])
+            edges[f].append((point(x,f*(w-2.3),lo+2.6),point(x,f*(w-2.3),hi-2.6)))
+            ring.extend(point(x,f*y,z) for y,z in (panel if f<0 else reversed(panel)))
+        n=len(ring)
+        verts.extend(ring)
+        if i:
+            for j in range(n):
+                a=(i-1)*n+j
+                b=(i-1)*n+(j+1)%n
+                faces.append((a,b,b+n,a+n))
+    faces.extend([tuple(range(n)),tuple(range(len(verts)-n,len(verts)))])
+    body=detail('Laminate panels',(verts,faces),laminate)
+    for edge in edges.values():
+        path=[a for a,b in edge]+[b for a,b in reversed(edge)]
+        detail('Perimeter piping',p_tube([(*p,1.8,1.8) for p in path+[path[0]]],seg=8,sub=1),webbing)
+
+    # Narrow diagonal yarns follow the bulge on both faces.
+    verts,faces=[],[]
+    samples=catmull(rows,3)
+    for f in (-1,1):
+        for slope in (-1.65,1.65):
+            for start in range(-160,int(length)+160,22):
+                last=None
+                for t,lo,hi,w in samples:
+                    x=t*length
+                    z=(x-start)*slope
+                    if not (max(lo+11,45 if f<0 else 0)<z<hi-11):
+                        last=None
+                        continue
+                    k=len(verts)
+                    for d in (-.43,.43):
+                        verts.append(point(x,f*(width(x,z+d,lo,hi,w)+.42),z+d))
+                    if last is not None:
+                        faces.append((last,last+1,k+1,k) if f<0 else (k,k+1,last+1,last))
+                    last=k
+    detail('Diamond reinforcement',(verts,faces),thread)
+
+    # Stitched webbing along the gusset, with open channels for the
+    # removable lower strap. Keep the channels on the bag in every rig.
+    rail=[]
+    for t,lo,hi,w in rows:
+        if .53<t<.96:
+            lift=.35+2.6*sin((t-.53)*length*pi/31)**2
+            rail.append((*point(t*length,0,hi+lift),1.35,10))
+    detail('Lower strap channels',p_tube(rail,seg=12,sub=1,exp=5),webbing)
+    for x,z,direction in [(0,36,-1),(length,28,1)]:
+        loop=[point(x+direction*dx,y,z) for dx,y in
+              [(-6,-11),(4,-11),(9,-8),(9,8),(4,11),(-6,11)]]
+        detail('End anchor',tube(loop,1.6,8,ref=up,exp=5),webbing)
+        detail('Anchor bar',tube([point(x+direction*9,y,z) for y in (-14,14)],
+                                 2.5,2.5,ref=up),alloy)
+
+    end=length*.875
+    for name,z,h,y,b,mat in [('Zip tape',28,12,32,1.2,webbing),('Waterproof film',28,9,33,1,seal),
+                              ('Coil',28,.75,34,.65,pocket),('Upper stitch',17,.35,33.3,.4,binding),
+                              ('Lower stitch',39,.35,33.3,.4,binding)]:
+        detail(name,tube([point(x,-y,z) for x in (.08*length,end)],h,b),mat)
+    # Folded triangular zipper garage at the nose.
+    flap=[point(x,-y,z) for x,y,z in [(end-31,31,4),(end+17,31,4),(end+40,27,10),
+                                      (end+36,31,35),(end+22,33,54),(end,39,26)]]
+    cover=detail('Zipper garage',(flap,[(0,1,5),(1,2,3,5),(3,4,5)]),pocket)
+    cover.modifiers.new('Fold thickness','SOLIDIFY').thickness=.0015
+    detail('Garage hem',tube([flap[0],flap[5],flap[4]],1,1),webbing)
+    detail('Zip slider',tube([point(end+x,-37,29) for x in (-11,1)],3.4,2.2),M_STEEL)
+    detail('Pull loop',tube([point(end+x,-y,z) for x,y,z in
+           [(-6,38,29),(-12,41,34),(-12,42,46),(-9,41,66),(-4,42,46),(-3,41,34),(-6,38,29)]],1.25,1.25),binding)
+    detail('Cord knot',tube([point(end+x,-42,z) for x,z in [(-13,64),(-6,65),(-12,68),(-6,70)]],2,2),pocket)
+    def logo(u,v,d):
+        start=point(end-57+u-.2*v,-50,56-v)
+        offset=Vector((0,0,BB_HEIGHT))
+        hit,p,_,_=body.ray_cast((start+offset)*S,side)
+        assert hit
+        return p/S-offset-side*(.65+d)
+    print_mark('Brand','A R K E L',min(78,length*.16),8,logo,silver)
+
+
+def arkel_strap(s):
+    strap(s,-1)
+    pad=surface(top(s,0,-15),-up)-up*4
+    detail('Mount tab',tube([pad,top(s,0,-54)],10,12,ref=axis),webbing)
+
+
+def preview_arkel(key):
+    for obj in scene.objects:
+        if obj.type=='MESH':
+            obj.hide_render=obj.parent!=items[key]
+    target=(arkel_centers[key]+Vector((0,0,BB_HEIGHT)))*S
+    cam_side.data.ortho_scale=arkel_sizes[key][0]*.00122
+    cam_side.location=target+Vector((.5,-1.6,.28))
+    aim(cam_side,target)
+    scene.render.filepath=str(ROOT.parent/'public'/(key+'.webp'))
+    bpy.ops.render.render(write_still=True)
+
+
+for key,(length,height,rear,waist) in arkel_sizes.items():
     begin(key)
     def pos(t):
         return 65+(t-.5)*length
-    for t in (.16,.51,.78):
+    strap_positions=(.16,.51,.78)
+    for t in strap_positions:
         s=pos(t)
         if export_shells:
             center=top(s,0,-15)
@@ -129,29 +261,30 @@ for key,(length,height) in arkel_sizes.items():
                 radii.append(round((hit-center).length,3))
             sections[str(round(s-65,3))]=radii
             continue
-        strap(s,-1)
-        pad=surface(top(s,0,-15),-up)-up*4
-        detail('Mount tab',tube([pad,top(s,0,-54)],10,12,ref=axis),webbing)
-    profile=[(0,21,.17),(.025,31,.39),(.09,35,.49),(.34,35,.57),
-             (.48,35,.69),(.63,35,.96),(.68,35,1),(.73,35,.95),
-             (.93,35,.45),(.98,31,.32),(1,21,.16)]
-    bag([(pos(t),w,height*h,-40) for t,w,h in profile],-1,branded=False)
-    for f in (-1,1):
-        track=[top(pos(t),f*36,-63) for t in (.08,.5,.88)]
-        detail('Zip tape',tube(track,5,1.3),pocket)
-        detail('Coil',tube(track,.8,1.6),alloy)
-        detail('Pull cord',tube([track[-1],track[-1]+side*f*5-up*9,
-                                 track[-1]+axis*12+side*f*6-up*24],1.8,2),M_BLACK)
-        print_mark('Brand','ARKEL',60,8,lambda u,v,d:top(pos(.74)-f*u,f*(36+d),-88+v),silver)
+        arkel_strap(s)
+    if export_shells and model!='blur-m':
+        continue
+    arkel_body(length,height,rear,waist)
     arkel_centers[key]=top(65,0,-40-height*.36)
 
-    if export_shells and model=='blur-m':
+    if export_shells:
         from mathutils import Matrix
         anchor=top(65,0,0)+Vector((0,0,BB_HEIGHT))
+        original=group.matrix_world.copy()
         group.matrix_world=Matrix.Rotation(bike['_al'],4,'Y') @ Matrix.Translation(-anchor*S)
         bpy.context.view_layer.update()
         export(key,[group,*group.children])
-        local_mounts[key]=dict(straps=[round(pos(t)-65,3) for t in (.16,.51,.78)],
+        # Render in the bike datum with the same mounts used by the viewer.
+        group.matrix_world=original
+        for t in strap_positions:
+            arkel_strap(pos(t))
+        scene.camera=cam_side
+        scene.render.film_transparent=True
+        scene.render.resolution_x=scene.render.resolution_y=440
+        scene.cycles.samples=16
+        scene.render.image_settings.file_format='WEBP'
+        preview_arkel(key)
+        local_mounts[key]=dict(straps=[round(pos(t)-65,3) for t in strap_positions],
                                center=[0,round(-40-height*.36,3),0])
 
 if export_shells:
@@ -506,7 +639,9 @@ centers['PackQR']=round(BAR_C[0]+132)
 
 if model=='blur-m':
     scene.render.image_settings.file_format='WEBP'
-    previews={**arkel_centers,'Pack9':Vector((BAR_C[0]+115,0,BAR_C[1]-35)),
+    for key in arkel_sizes:
+        preview_arkel(key)
+    previews={'Pack9':Vector((BAR_C[0]+115,0,BAR_C[1]-35)),
               'PackQR':Vector((BAR_C[0]+132,0,BAR_C[1]-35)),
               'Compact':top(100,0,-80),**bottle_centers,**rear_centers}
     previews.update({key:point for key,(_,point) in cages.items() if key.startswith('CargoArchRight')})
@@ -516,8 +651,6 @@ if model=='blur-m':
                 obj.hide_render=obj.parent!=items[key]
         target=(point+Vector((0,0,BB_HEIGHT)))*S
         cam_side.data.ortho_scale=.49 if key.startswith("Pack") or key in rear_centers else .31
-        if key in arkel_sizes:
-            cam_side.data.ortho_scale=arkel_sizes[key][0]*.00122
         cam_side.location=target+Vector((1.5,-.9,.55) if key.startswith("Pack") else (.4,-1.6,.25))
         if key.startswith('Cargo'):
             cam_side.data.ortho_scale=.26 if key.endswith('Large') else .20

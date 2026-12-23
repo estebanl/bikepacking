@@ -10,7 +10,6 @@
     "Frame"
   ],
   "Arkel5": [
-    "Fork",
     "Front tire",
     "Frame"
   ],
@@ -29,13 +28,16 @@
     "Arkel4",
     "Arkel5"
   ],
-  "Short": [],
+  "Short": [
+    "Arkel5"
+  ],
   "Raised": [
     "Arkel25",
     "Arkel4",
     "Arkel5"
   ],
   "ShortRaised": [
+    "Arkel4",
     "Arkel5"
   ],
   "SeatBag": [],
