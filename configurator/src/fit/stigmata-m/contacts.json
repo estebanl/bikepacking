@@ -43,5 +43,9 @@
   "CargoArchLeftSmall": [],
   "CargoArchLeftLarge": [],
   "CargoArchRightSmall": [],
-  "CargoArchRightLarge": []
+  "CargoArchRightLarge": [],
+  "DownPack17": [],
+  "DownPack30": [
+    "Cranks"
+  ]
 }

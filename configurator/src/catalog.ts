@@ -20,7 +20,7 @@ export const divide={
   name:registry.Divide.name,grams:registry.Divide.grams,litres:registry.Divide.litres,url:registry.Divide.source
 }
 
-export const mounts = ['Top tube','Frame','Handlebar','Down tube','Left fork','Right fork'] as const
+export const mounts = ['Top tube','Frame','Handlebar','Down tube','Under down tube','Left fork','Right fork'] as const
 export const rackBags=['RackTop','PanLeft','PanRight'] as const
 export const rearBags=['SeatBag',...rackBags,'CargoArchLeftSmall','CargoArchLeftLarge','CargoArchRightSmall','CargoArchRightLarge'] as const
 type RearBag=typeof rearBags[number]
@@ -176,7 +176,7 @@ export function evaluateFit(installed:Assembly[],load:Loadout,fitted:Rear|null,d
     if(!defaults)mark(id,'unknown')
     if((id===fitted&&!travel)||(isRearBag(id)&&!rack.bags?.[id]))mark(id,'unknown')
     const hits=[...(defaults??[])]
-    if(isShell(load.Frame)&&(id===load['Down tube']||id===load['Top tube'])){
+    if(isShell(load.Frame)&&(id===load['Down tube']||id===load['Under down tube']||id===load['Top tube'])){
       const frame=load.Frame
       const index=hits.indexOf(frame)
       if(index>=0)hits.splice(index,1)

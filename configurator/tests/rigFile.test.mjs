@@ -157,3 +157,26 @@ test('bare cages retain independent positions, weights and host requirements',()
   assert.equal(weight().water,.75)
   assert.equal(rig.payload.Bottle,750)
 })
+
+test('a Downtube Pack sits under the tube alongside a bottle and counts as storage',()=>{
+  let rig={model:'solo-m',load:{},fitted:null,drop:0,payload:{}}
+  const install=id=>{rig={...rig,...toggleItem(rig,id)}}
+  install('Bottle')
+  rig.bottleGrams=120
+  install('DownPack17')
+  assert.deepEqual(rig.load,{'Down tube':'Bottle','Under down tube':'DownPack17'})
+  assert.equal(rig.bottleGrams,120)
+  rig.payload.DownPack17=900
+  const r=estimate(rig.load,null,0,rig.payload,rig.bottleGrams,rig.model)
+  assert.equal(r.water,.75)
+  assert.equal(r.usable,1.7)
+  assert.equal(r.gear,330)
+  assert.deepEqual(r.warnings,[])
+  assert.deepEqual(deserialize(serialize(rig)),rig)
+  // Both sizes share the mount. Swapping drops the old contents.
+  install('DownPack30')
+  assert.deepEqual(rig.payload,{Bottle:750})
+  const blur=estimate({'Under down tube':'DownPack17'},null,0,{},undefined,'blur-m')
+  assert.equal(blur.usable,0)
+  assert.deepEqual(blur.warnings,['Downtube Pack × Front tire under fork compression'])
+})

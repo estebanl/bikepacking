@@ -7,6 +7,8 @@ import {registry} from '../catalog/registry.mjs'
 import {reference} from '../catalog/reference.mjs'
 import {models,assemblies,hardware,selectable} from '../src/catalog.ts'
 import {details} from '../src/productDetails.ts'
+import {Box3} from 'three'
+import {asset} from '../art/surface.mjs'
 import baseline from './catalog-baseline.json' with {type:'json'}
 
 for(const [model,expected] of Object.entries(baseline)){
@@ -120,5 +122,33 @@ test('cargo cages match modeled bosses and bare hardware on every bike',async()=
       assert.ok(Array.isArray(fit[model].contacts[id]))
       if(mount!=='Down tube')assert.deepEqual(fit[model].contacts[id],[])
     }
+  }
+})
+
+test('Downtube Packs keep the drawn sizes on every bike and record tight clearances',async()=>{
+  const {registry,fit,unavailableReason}=await import('../src/catalog.ts')
+  for(const [id,grams,litres,height,width] of [['DownPack17',210,1.7,290,75],['DownPack30',277,3,320,120]]){
+    assert.ok(selectable.includes(id))
+    assert.deepEqual([registry[id].grams,registry[id].litres],[grams,litres])
+    assert.deepEqual(registry[id].dimensionsMm,{height,width,depth:width})
+    for(const model of models){
+      assert.equal(unavailableReason(model,id),undefined)
+      assert.ok(Number.isFinite(fit[model].centers[id]))
+      const root=await asset((model==='blur-m'?'':model+'/')+id)
+      const box=new Box3()
+      root.traverse(o=>{
+        // The strap loop and V-Mounts are outside the labelled width.
+        if(o.isMesh&&/^(Pack_shell|Side_panel|Side_lash|Rolled|Closure)/.test(o.parent.name+o.name))box.expandByObject(o,true)
+      })
+      assert.ok(Math.abs((box.max.z-box.min.z)*1000-width)<5,model+' '+id+' width '+(box.max.z-box.min.z)*1000)
+    }
+  }
+  const hits=(model,id)=>fit[model].contacts[id]
+  for(const model of ['blur-s','blur-m'])assert.ok(hits(model,'DownPack17').includes('Front tire under fork compression'))
+  for(const model of ['blur-l','blur-xl'])assert.ok(!hits(model,'DownPack17').some(h=>h.startsWith('Front tire')))
+  assert.ok(hits('blur-s','DownPack30').includes('Front tire'))
+  for(const model of models.filter(m=>!m.startsWith('blur-'))){
+    assert.deepEqual(hits(model,'DownPack17'),[])
+    assert.ok(hits(model,'DownPack30').includes('Cranks'))
   }
 })
