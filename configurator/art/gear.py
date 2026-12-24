@@ -565,6 +565,9 @@ for sign, label in [(1,'Left'),(-1,'Right')]:
             points = [Vector(fp3(d,FORK_OFFSET*d/FORK_LEN,sign*(53+(d-85)*.067))) for d in (271,207,143)]
             cage('Fork'+label,points,side*sign,large)
 
+under = runpy.run_path(str(ROOT/'downtube.py'),init_globals=globals())
+down_packs = under['down_packs']
+
 bpy.context.view_layer.update()
 targets = {'Shock':list(C_SUS.objects), 'Fork':list(C_FORK.objects),
            'Brake hose':[o for o in scene.objects if o.name.startswith('Brake hose')],
@@ -590,7 +593,11 @@ for key,obj in items.items():
             contacts[key].append('Brake')
         if key.startswith('CargoArch') and any(a.overlap(b) for a in meshes.values() for name,b in shapes.items() if not name.startswith('Threaded boss')):
             contacts[key].append('AeroPack')
+    if key in down_packs:
+        contacts[key].extend(under['down_pack_conflicts'](meshes))
     for name,other in checks.items():
+        if key in down_packs and name in down_packs:
+            continue
         if key in cages:
             slot = cages[key][0]
             if (name in cages and cages[name][0]==slot) or (slot=='Down' and name in bottles):
@@ -630,6 +637,7 @@ centers = {'Rear': round(nose-215),'Roll': round(BAR_C[0]+123),
            'Zip08':round(top(zip_end-112,0,53).x),'Zip11':round(top(zip_end-124.5,0,55).x)}
 centers.update({key:round(point.x) for key,point in {**arkel_centers,**bottle_centers,**rear_centers}.items()})
 centers.update({key:round(point.x) for key,(_,point) in cages.items()})
+centers.update({key:round(point.x) for key,point in down_packs.items()})
 if gravel:
     del centers['Roll']
 if 'Pack9' in items:
@@ -645,6 +653,7 @@ if model=='blur-m':
               'PackQR':Vector((BAR_C[0]+132,0,BAR_C[1]-35)),
               'Compact':top(100,0,-80),**bottle_centers,**rear_centers}
     previews.update({key:point for key,(_,point) in cages.items() if key.startswith('CargoArchRight')})
+    previews.update(down_packs)
     for key,point in previews.items():
         for obj in scene.objects:
             if obj.type=='MESH':
@@ -655,6 +664,11 @@ if model=='blur-m':
         if key.startswith('Cargo'):
             cam_side.data.ortho_scale=.26 if key.endswith('Large') else .20
         aim(cam_side,target)
+        if key in down_packs:
+            # Three-quarter view of the far face, as in the product photos.
+            cam_side.data.ortho_scale=.37
+            cam_side.location=target+(-normal*.9-side*.75+rail*.45)
+            aim(cam_side,target)
         scene.render.filepath=str(ROOT.parent/'public'/(key+'.webp'))
         bpy.ops.render.render(write_still=True)
     scene.render.image_settings.file_format='PNG'

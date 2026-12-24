@@ -42,5 +42,10 @@
   "CargoArchRightSmall": [],
   "CargoForkRightSmall": [],
   "CargoArchRightLarge": [],
-  "CargoForkRightLarge": []
+  "CargoForkRightLarge": [],
+  "DownPack17": [],
+  "DownPack30": [
+    "Cranks",
+    "Front tire"
+  ]
 }

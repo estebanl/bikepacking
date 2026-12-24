@@ -73,5 +73,12 @@
   "CargoArchLeftSmall": [],
   "CargoArchLeftLarge": [],
   "CargoArchRightSmall": [],
-  "CargoArchRightLarge": []
+  "CargoArchRightLarge": [],
+  "DownPack17": [
+    "Front tire under fork compression"
+  ],
+  "DownPack30": [
+    "Front tire",
+    "Arkel5"
+  ]
 }

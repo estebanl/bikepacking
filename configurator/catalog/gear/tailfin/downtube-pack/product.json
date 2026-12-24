@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "productId": "tailfin-downtube-pack",
+  "category": "Bags",
+  "source": "https://www.tailfin.cc/ca/product/frame-bags/downtube-packs/",
+  "variants": [
+    {
+      "id": "DownPack17",
+      "name": "Tailfin Downtube Pack",
+      "size": "1.7 L",
+      "variant": "Black Hypalon and ripstop nylon · V-Mounts",
+      "grams": 210,
+      "litres": 1.7,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "height": 290,
+        "width": 75,
+        "depth": 75
+      },
+      "attachment": {
+        "mount": "Under down tube",
+        "node": "DownPack17"
+      },
+      "hardware": {
+        "requires": "Clear underside of the down tube with room for two straps, no bosses needed",
+        "supplied": "Two V-Mounts, two 18.5 cm and two 30 cm cargo straps and three M5 blanking plugs",
+        "check": "Compress the fork fully, turn the bars and spin the cranks to check clearance. Stay within the 3 kg limit and check strap position over cables, hoses and frame doors"
+      },
+      "loadCenterMm": {
+        "x": 251,
+        "referenceX": 251
+      },
+      "model": "DownPack17.glb",
+      "preview": "DownPack17.webp"
+    },
+    {
+      "id": "DownPack30",
+      "name": "Tailfin Downtube Pack",
+      "size": "3 L",
+      "variant": "Black Hypalon and ripstop nylon · V-Mounts",
+      "grams": 277,
+      "litres": 3,
+      "massSource": "manufacturer",
+      "dimensionsMm": {
+        "height": 320,
+        "width": 120,
+        "depth": 120
+      },
+      "attachment": {
+        "mount": "Under down tube",
+        "node": "DownPack30"
+      },
+      "hardware": {
+        "requires": "Clear underside of the down tube with room for two straps, no bosses needed",
+        "supplied": "Two V-Mounts, two 30 cm cargo straps and three M5 blanking plugs",
+        "check": "Compress the fork fully, turn the bars and spin the cranks to check clearance. Stay within the 3 kg limit and check strap position over cables, hoses and frame doors"
+      },
+      "loadCenterMm": {
+        "x": 277,
+        "referenceX": 277
+      },
+      "model": "DownPack30.glb",
+      "preview": "DownPack30.webp"
+    }
+  ]
+}

@@ -72,5 +72,12 @@
   "CargoArchLeftSmall": [],
   "CargoArchLeftLarge": [],
   "CargoArchRightSmall": [],
-  "CargoArchRightLarge": []
+  "CargoArchRightLarge": [],
+  "DownPack17": [
+    "CargoDownSmall"
+  ],
+  "DownPack30": [
+    "Arkel5",
+    "CargoDownSmall"
+  ]
 }

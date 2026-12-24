@@ -1517,3 +1517,23 @@ for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' cargo cages 
   await expect(canvas).toHaveAttribute('data-gear','CargoDownSmall,CargoForkLeftLarge,CargoForkRightLarge')
   await page.close()
 })
+
+for(const mobile of [false,true])test((mobile?'mobile':'desktop')+' Downtube Packs install under the tube',async({browser,baseURL})=>{
+  const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:920},
+    isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'})
+  await page.goto(baseURL+'?bike=blur-l')
+  const button=(name:string)=>page.getByRole('button',{name,exact:true})
+  const canvas=page.locator('canvas')
+  for(const [action,size,id] of [['Install','3 L','DownPack30'],['Swap to','1.7 L','DownPack17']]){
+    await button('Browse gear').click()
+    const dialog=page.getByRole('dialog',{name:'Gear catalog'})
+    await dialog.getByLabel('Mount',{exact:true}).selectOption('Under down tube')
+    await expect(dialog.getByRole('article')).toHaveCount(2)
+    await dialog.getByRole('button',{name:action+' Tailfin Downtube Pack '+size,exact:true}).click()
+    await expect(canvas).toHaveAttribute('data-gear',id)
+    await expect(canvas).toHaveAttribute('data-view','Under down tube')
+  }
+  await page.reload()
+  await expect(canvas).toHaveAttribute('data-gear','DownPack17')
+  await page.close()
+})

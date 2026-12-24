@@ -187,6 +187,7 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
       direction.set(.25,.1,view==='Left fork'?-1:1);width=.48;height=.48
     }
     if(view==='Down tube'){target.set(.13,.52,0);direction.set(.28,.15,1);width=.5;height=.46}
+    if(view==='Under down tube'){target.set(.23,.40,0);direction.set(.42,.05,1);width=.52;height=.5}
     // Keep the complete bike clear of the toolbars. Close-ups fill the canvas.
     if(view==='Rear tire'){
       target.copy(rear);target.y*=2;target.x+=.04
@@ -282,7 +283,7 @@ export function studio(model:Model,host:HTMLElement, manual:()=>void, ready:()=>
     const frame=options.load.Frame
     if(isShell(frame)){
       const bag=current(frame)
-      for(const other of [options.load['Top tube'],options.load['Down tube']]){
+      for(const other of [options.load['Top tube'],options.load['Down tube'],options.load['Under down tube']]){
         const neighbor=other&&current(other)
         if(bag&&other&&neighbor)checkPair(pairKey(model,frame,other,options.drop),()=>intersects(bag,neighbor))
       }

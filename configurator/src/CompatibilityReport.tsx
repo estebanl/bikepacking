@@ -4,7 +4,7 @@ import {Requirements} from './HardwareDetails'
 import type {View} from './studio'
 
 const mountViews:Record<Mount,View>={
-  'Top tube':'Top tube',Frame:'Frame',Handlebar:'Handlebar','Down tube':'Down tube',
+  'Top tube':'Top tube',Frame:'Frame',Handlebar:'Handlebar','Down tube':'Down tube','Under down tube':'Under down tube',
   'Left fork':'Left fork','Right fork':'Right fork','Left arch':'Left side','Right arch':'Drive side',
   Saddle:'Seatpost','Rack top':'Seatpost','Left rail':'Left side','Right rail':'Drive side'
 }
