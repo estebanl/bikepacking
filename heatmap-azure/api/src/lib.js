@@ -73,9 +73,19 @@ const json = (status, body) => ({
   headers: { 'Cache-Control': 'no-store' },
 });
 
-// Queue messages are base64 so the Functions queue trigger can read them.
+// Queue messages are base64-encoded JSON. After enqueueing, send an empty
+// wake-up ping to the Logic App webhook (returns 202 immediately) so the
+// worker drains the queue on demand without 10-second background polling.
 async function enqueue(msg) {
   await jobs().sendMessage(Buffer.from(JSON.stringify(msg)).toString('base64'));
+  const wakeUrl = (process.env.WORKER_WAKE_URL || '').trim();
+  if (wakeUrl) {
+    try {
+      await fetch(wakeUrl, { method: 'POST', signal: AbortSignal.timeout(5000) });
+    } catch {
+      // Message is safely in the queue; the next wake-up or daily run will drain it.
+    }
+  }
 }
 
 async function getProfile(uid) {

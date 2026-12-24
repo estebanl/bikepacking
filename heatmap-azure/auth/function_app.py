@@ -131,6 +131,12 @@ def revoke(req: func.HttpRequest) -> func.HttpResponse:
     return _run(server().revoke, req, "revoke")
 
 
-@app.timer_trigger(schedule="0 30 3 * * *", arg_name="timer", run_on_startup=False)
-def cleanup(timer: func.TimerRequest) -> None:
-    _log.info("auth cleanup removed %d rows", server().cleanup())
+@app.route(route="internal/cleanup", methods=["POST"], auth_level=func.AuthLevel.FUNCTION)
+def cleanup(req: func.HttpRequest) -> func.HttpResponse:
+    removed = server().cleanup()
+    _log.info("auth cleanup removed %d rows", removed)
+    return func.HttpResponse(
+        json.dumps({"removed": removed}),
+        status_code=200,
+        headers={"Content-Type": "application/json", "Cache-Control": "no-store"},
+    )

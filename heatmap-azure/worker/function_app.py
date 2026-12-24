@@ -9,14 +9,25 @@ import jobs
 app = func.FunctionApp()
 
 
-# 11:00 UTC = 6:00 Toronto in winter, 7:00 in summer (Linux plans run cron in UTC).
-@app.timer_trigger(arg_name="timer", schedule="0 0 11 * * *", run_on_startup=False)
-def morning_refresh(timer: func.TimerRequest) -> None:
+# 11:00 UTC = 6:00 Toronto in winter, 7:00 in summer (invoked by Logic App).
+@app.route(route="morning-refresh", methods=["POST"], auth_level=func.AuthLevel.FUNCTION)
+def morning_refresh(req: func.HttpRequest) -> func.HttpResponse:
     logging.info("morning refresh starting")
+    drained = jobs.drain_queue()
     jobs.refresh_all()
+    return func.HttpResponse(
+        json.dumps({"status": "ok", "drained": drained}),
+        status_code=200,
+        mimetype="application/json",
+    )
 
 
-# Jobs from the API: set-key, delete-key, refresh, purge-user, publish-key.
-@app.queue_trigger(arg_name="msg", queue_name="jobs", connection="AzureWebJobsStorage")
-def job(msg: func.QueueMessage) -> None:
-    jobs.handle(json.loads(msg.get_body()))
+# Drain jobs queued by the API: set-key, delete-key, refresh, purge-user, publish-key.
+@app.route(route="drain", methods=["POST"], auth_level=func.AuthLevel.FUNCTION)
+def drain(req: func.HttpRequest) -> func.HttpResponse:
+    drained = jobs.drain_queue()
+    return func.HttpResponse(
+        json.dumps({"status": "ok", "drained": drained}),
+        status_code=200,
+        mimetype="application/json",
+    )

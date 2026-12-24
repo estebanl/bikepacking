@@ -4,8 +4,9 @@
 //                            the sign-in service below.
 //   Sign-in Function App   : small OAuth server, Google is the only login,
 //                            invite-only (riders table). Own storage + vault.
-//   Function App (Flex)    : Python worker, managed identity. Queue trigger for
-//                            key changes / refreshes, timer every morning.
+//   Function App (Flex)    : Python worker, managed identity. HTTP-only
+//                            (no idle storage polling); invoked by Logic Apps
+//                            for the morning refresh and on-demand queue drain.
 //   Storage (private)      : queue "jobs", table "profiles", blobs for tracks,
 //                            heatmaps and the public wrap key.
 //   Key Vault (RBAC)       : one secret per rider's Garmin key + an RSA key the
@@ -215,6 +216,7 @@ resource swaSettings 'Microsoft.Web/staticSites/config@2023-12-01' = {
     AUTH_CLIENT_ID: 'heatmap-site'
     API_AUDIENCE: apiAudience
     MCP_URL: mcpUrl
+    WORKER_WAKE_URL: listCallbackUrl('${wakeWorkerLogicApp.id}/triggers/manual', '2019-05-01').value
   }
 }
 
@@ -414,6 +416,165 @@ resource authApp 'Microsoft.Web/sites@2024-04-01' = {
   }
 }
 
+// ---------------------------------------------------------------- schedulers & async queue wake-up (Logic Apps Consumption)
+// Replacing Functions timer/queue triggers with HTTP triggers invoked by
+// Consumption Logic Apps eliminates ~10s background storage polling while
+// keeping the Function Apps scaled to zero. Function keys are passed via
+// securestring parameters and HTTP action secureData so they are never logged.
+resource dailyRefreshLogicApp 'Microsoft.Logic/workflows@2019-05-01' = {
+  name: 'logic-${prefix}-refresh-${suffix}'
+  location: location
+  tags: tags
+  properties: {
+    state: 'Enabled'
+    definition: {
+      '$schema': 'https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#'
+      contentVersion: '1.0.0.0'
+      parameters: {
+        workerKey: { type: 'securestring' }
+      }
+      triggers: {
+        Recurrence: {
+          type: 'Recurrence'
+          recurrence: {
+            frequency: 'Day'
+            interval: 1
+            timeZone: 'UTC'
+            schedule: {
+              hours: [11]
+              minutes: [0]
+            }
+          }
+        }
+      }
+      actions: {
+        Call_Morning_Refresh: {
+          type: 'Http'
+          inputs: {
+            method: 'POST'
+            uri: 'https://${worker.properties.defaultHostName}/api/morning-refresh'
+            headers: {
+              'x-functions-key': '@parameters(\'workerKey\')'
+            }
+            retryPolicy: { type: 'none' }
+          }
+          runtimeConfiguration: {
+            secureData: {
+              properties: ['inputs', 'outputs']
+            }
+          }
+        }
+      }
+    }
+    parameters: {
+      workerKey: {
+        value: listKeys('${worker.id}/host/default', '2024-04-01').functionKeys.default
+      }
+    }
+  }
+}
+
+resource dailyCleanupLogicApp 'Microsoft.Logic/workflows@2019-05-01' = {
+  name: 'logic-${prefix}-cleanup-${suffix}'
+  location: location
+  tags: tags
+  properties: {
+    state: 'Enabled'
+    definition: {
+      '$schema': 'https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#'
+      contentVersion: '1.0.0.0'
+      parameters: {
+        authKey: { type: 'securestring' }
+      }
+      triggers: {
+        Recurrence: {
+          type: 'Recurrence'
+          recurrence: {
+            frequency: 'Day'
+            interval: 1
+            timeZone: 'UTC'
+            schedule: {
+              hours: [3]
+              minutes: [30]
+            }
+          }
+        }
+      }
+      actions: {
+        Call_Auth_Cleanup: {
+          type: 'Http'
+          inputs: {
+            method: 'POST'
+            uri: 'https://${authApp.properties.defaultHostName}/internal/cleanup'
+            headers: {
+              'x-functions-key': '@parameters(\'authKey\')'
+            }
+            retryPolicy: { type: 'none' }
+          }
+          runtimeConfiguration: {
+            secureData: {
+              properties: ['inputs', 'outputs']
+            }
+          }
+        }
+      }
+    }
+    parameters: {
+      authKey: {
+        value: listKeys('${authApp.id}/host/default', '2024-04-01').functionKeys.default
+      }
+    }
+  }
+}
+
+// Receives an empty POST from the SWA API after enqueueing a job, returns 202
+// immediately, and calls the worker's /api/drain endpoint asynchronously.
+resource wakeWorkerLogicApp 'Microsoft.Logic/workflows@2019-05-01' = {
+  name: 'logic-${prefix}-wake-${suffix}'
+  location: location
+  tags: tags
+  properties: {
+    state: 'Enabled'
+    definition: {
+      '$schema': 'https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#'
+      contentVersion: '1.0.0.0'
+      parameters: {
+        workerKey: { type: 'securestring' }
+      }
+      triggers: {
+        manual: {
+          type: 'Request'
+          kind: 'Http'
+          inputs: {}
+        }
+      }
+      actions: {
+        Drain_Jobs_Queue: {
+          type: 'Http'
+          inputs: {
+            method: 'POST'
+            uri: 'https://${worker.properties.defaultHostName}/api/drain'
+            headers: {
+              'x-functions-key': '@parameters(\'workerKey\')'
+            }
+            retryPolicy: { type: 'none' }
+          }
+          runtimeConfiguration: {
+            secureData: {
+              properties: ['inputs', 'outputs']
+            }
+          }
+        }
+      }
+    }
+    parameters: {
+      workerKey: {
+        value: listKeys('${worker.id}/host/default', '2024-04-01').functionKeys.default
+      }
+    }
+  }
+}
+
 // ---------------------------------------------------------------- RBAC for the worker identity
 // Every role this template assigns. ci-access.bicep reads the same file to
 // limit which roles the CI identity may assign, so add new ones here.
@@ -496,6 +657,7 @@ output authStorageName string = authStorage.name
 output authKeyVaultName string = authVault.name
 output storageName string = storage.name
 output keyVaultName string = vault.name
+output wakeLogicAppName string = wakeWorkerLogicApp.name
 output tenantId string = subscription().tenantId
 output subscriptionId string = subscription().subscriptionId
 // Managed identities main.bicep assigns roles to. bootstrap-ci.sh pins the CI

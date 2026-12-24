@@ -45,7 +45,7 @@ case "$mode" in
     # ProviderNoRbac checks read access only, so a read-only identity can run it.
     az deployment group what-if -g "$RG" -n heatmap -f main.bicep -p "${params[@]}" \
       --validation-level ProviderNoRbac --exclude-change-types Ignore NoChange \
-      | sed -E 's/(InstrumentationKey|ApplicationId)=[^;"'"'"' ]*/\1=***/g'
+      | sed -E 's/(InstrumentationKey|ApplicationId|sig)=[^;&"'"'"' ]*/\1=***/g; s/(x-functions-key["'"'"' :]*)[^"'"'"' ]+/\1***/g'
     ;;
   create)
     az deployment group create -g "$RG" -n heatmap -f main.bicep -p "${params[@]}" \
