@@ -35,6 +35,12 @@ echo "==> sign-in service -> $AUTH_FUNC"
 echo "==> ask the worker to publish the Key Vault wrap key"
 az storage message put --account-name "$ST" --auth-mode key --queue-name jobs \
   --content "$(printf '{"op":"publish-key"}' | base64)" -o none
+WAKE_LOGIC=$(o wakeLogicAppName)
+WAKE_URL=$(az rest --method post \
+  --url "https://management.azure.com/subscriptions/$(o subscriptionId)/resourceGroups/$RG/providers/Microsoft.Logic/workflows/$WAKE_LOGIC/triggers/manual/listCallbackUrl?api-version=2019-05-01" \
+  --query value -o tsv)
+curl -fsS -X POST "$WAKE_URL" >/dev/null
+unset WAKE_URL
 
 echo "==> site + API -> $SWA"
 (cd api && npm ci --omit=dev --no-audit --no-fund --loglevel=error)

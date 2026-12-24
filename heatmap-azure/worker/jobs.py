@@ -27,6 +27,7 @@ from azure.keyvault.keys import KeyClient
 from azure.keyvault.keys.crypto import CryptographyClient, EncryptionAlgorithm
 from azure.keyvault.secrets import SecretClient
 from azure.storage.blob import BlobServiceClient, ContentSettings
+from azure.storage.queue import QueueClient
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -50,6 +51,7 @@ with open(heatmap_core.__file__, "rb") as _f:   # algorithm changes force a rebu
 
 _cred = DefaultAzureCredential()
 _blobs = BlobServiceClient(f"https://{ACCOUNT}.blob.core.windows.net", credential=_cred)
+_queue = QueueClient(f"https://{ACCOUNT}.queue.core.windows.net", "jobs", credential=_cred)
 _profiles = TableClient(f"https://{ACCOUNT}.table.core.windows.net", "profiles", credential=_cred)
 _secrets = SecretClient(VAULT, _cred)
 _keys = KeyClient(VAULT, _cred)
@@ -506,6 +508,41 @@ def handle(msg):
         except (Gone, ResourceNotFoundError):
             pass
         raise
+
+
+def drain_queue(max_dequeue_count=3, visibility_timeout=600):
+    """Process all messages currently waiting on the jobs queue."""
+    processed = 0
+    seen = set()
+    while True:
+        batch = list(_queue.receive_messages(messages_per_page=1, visibility_timeout=visibility_timeout))
+        if not batch:
+            break
+        m = batch[0]
+        if m.id in seen:
+            break
+        seen.add(m.id)
+        try:
+            raw = m.content
+            try:
+                payload = json.loads(base64.b64decode(raw, validate=True))
+            except Exception:
+                payload = json.loads(raw)
+        except Exception:
+            log.exception("dropping malformed queue message %s", m.id)
+            _queue.delete_message(m)
+            continue
+        try:
+            handle(payload)
+            _queue.delete_message(m)
+            processed += 1
+        except Exception:
+            if (m.dequeue_count or 0) >= max_dequeue_count:
+                log.error("dropping job %s after %d attempts", m.id, m.dequeue_count)
+                _queue.delete_message(m)
+            else:
+                log.warning("leaving job %s on queue for retry (attempt %s)", m.id, m.dequeue_count)
+    return processed
 
 
 def refresh_all():
